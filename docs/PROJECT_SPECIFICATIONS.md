@@ -209,7 +209,7 @@ v2 capability:
 | NFR-09 | **File fidelity** | Real-world corpus round-trips idempotently; 33/33 exported corpus workbooks reopen in desktop Excel 16.0 build 20625 without repair; unknown parts/raw XML preserved |
 | NFR-10 | **Cancellation and rollback** | `CalculateContext` cancellation polls VM/loops; failed/aborted wave leaves consistent pre-wave snapshot; latency ~11–43 µs |
 | NFR-11 | **Maintainability and quality gates** | `gofmt -l .` clean; `go vet ./...`; `go test ./...`; `go test -race ./...`; 577 Go test functions across 145 test files; CI runs all gates |
-| NFR-12 | **Documentation** | Package and exported-identifier Godoc; consolidated documentation set; CONTRIBUTING/CHANGELOG/VERSIONING maintained |
+| NFR-12 | **Documentation** | Package and exported-identifier Godoc; consolidated documentation set; HOW_TO_USE/VERSIONING maintained |
 | NFR-13 | **Observability without dependencies** | `EngineStats`, `SheetCalcStats`, sorted `RecalcPatch`; optional OTel deferred |
 | NFR-14 | **Licensing** | PolyForm Internal Use License 1.0.0: free internal/commercial use; third-party distribution forbidden; not OSI open source |
 | NFR-15 | **Versioning governance** | Semantic Versioning; `VERSION` source of truth; pre-1.0 API unstable; `2.0.0` requires `/v2` module suffix; release checklist in `VERSIONING.md` |

@@ -57,7 +57,7 @@ core (v1) before risky subsystems:
 | Performance (historical 8-core/16 GB dev, `GOMAXPROCS=8`; gate now 6-core/14 GB at `GOMAXPROCS=6`) | Historical: `LinearChain_100k` ~20 ms (<25 ms); `FanOut_100k` ~11–12 ms (<20 ms); `ColumnarSum_1M` ~1.25 ms (<5 ms); 1M cells ~18 MB heap / 0.02 ms GC pause |
 | Test suite | 577 test functions across 145 `_test.go` files; `go test ./...` and `-race` green; CI gates configured |
 | Post-1.4.1 app/analytics work | JSON-friendly patch/viewport API (`EncodePatch`, `ViewportCells`), benchmark sign-off harness (`tools/benchsignoff`), optional `columnar` analytics package with snapshot/table bridges |
-| Documentation | Consolidated 5-document set under `docs/`; Godoc/package comments; README/CONTRIBUTING/CHANGELOG/VERSIONING retained |
+| Documentation | Consolidated 5-document set under `docs/`; Godoc/package comments; README/HOW_TO_USE/VERSIONING retained |
 | Remaining gate | None; `1.5.0` Production Readiness sign-off recorded below, `1.6.0` compatibility/models release verified, `1.7.0` relational release verified, `1.8.0` table workflow/reporting output/OOXML authoring release verified, `1.9.0` AutoFilter/table extras/content & layout authoring/formula parity release verified, `1.10.0` formula breadth expansion release verified, `1.11.0` chart authoring depth release verified, `1.12.0` pivot/robustness/CLI release verified, `1.13.0` 3D/external references release verified, `1.14.0` CLI/server hardening release verified, `1.15.0` OOXML modeling depth release verified, `1.16.0` conditional-formatting breadth/calculation-mode fidelity release verified, `1.17.0` semantic and structural fidelity release verified, `1.18.0` protection and table sort-state fidelity release verified, and `1.19.0` style and theme fidelity release verified |
 | Next improvement | None currently scheduled; optional future work is tracked separately |
 
@@ -580,7 +580,7 @@ the mutation/calculation architecture; later slices are independent.
   `tools/oracle/reopen.sh` verifying 33/33 exported corpus workbooks reopen in
   desktop Excel without repair.
 - Supporting documentation: consolidated docs under `docs/`, package/API Godoc,
-  README/CONTRIBUTING/CHANGELOG/VERSIONING.
+  README/HOW_TO_USE/VERSIONING.
 
 ### Post-1.4.1 app-enablement & analytics additions (implemented)
 
@@ -649,7 +649,7 @@ No new capability; the release gate:
    integers/booleans/strings/dates/errors, `1e-12` for transcendental/financial,
    `1e-7` for iterative solvers (851 Excel-authored golden cases across 15 fixtures).
 
-Supporting work: README quickstart, Godoc for public APIs, CONTRIBUTING.md with
+Supporting work: README quickstart, Godoc for public APIs, HOW_TO_USE.md with
 the adding-a-function checklist, and architecture/implementation/test/
 documentation docs (complete).
 

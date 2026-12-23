@@ -86,10 +86,9 @@ Design constraints:
 ```text
 .
 ├── AGENTS.md                 # graphify knowledge-graph usage rules
-├── CHANGELOG.md              # Keep a Changelog history
-├── CONTRIBUTING.md           # Build/test workflow, adding functions, oracle/corpus
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── README.md                 # Project overview, quickstart, doc links
+├── HOW_TO_USE.md             # Tutorial and maintainer workflow
 ├── VERSION                   # 1.19.1
 ├── VERSIONING.md             # Semantic-versioning and release policy
 ├── go.mod                    # Module path and Go version
@@ -3024,9 +3023,8 @@ formulas and requires every registered built-in to appear as a call.
 | `docs/IMPLEMENTATION_PLAN.md` | v1–v5/UX track roadmap, gates, status, remaining work |
 | `docs/TEST_PLAN.md` | Test strategy, oracle, golden/corpus cases, fuzzing, benchmarks, full inventory |
 | `README.md` | Project overview, quickstart, package list |
-| `CONTRIBUTING.md` | Build/test workflow, adding a function, oracle/corpus conventions |
+| `HOW_TO_USE.md` | Tutorial, examples and maintainer workflow |
 | `AGENTS.md` | graphify knowledge-graph usage rules |
-| `CHANGELOG.md` | Keep-a-Changelog history |
 | `VERSIONING.md` | SemVer policy and release checklist |
 | `VERSION` | Current version (`1.19.1`) |
 
@@ -4167,7 +4165,7 @@ Current documented gaps:
 
 ### Root
 
-`AGENTS.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `LICENSE`, `README.md`,
+`AGENTS.md`, `HOW_TO_USE.md`, `LICENSE`, `README.md`,
 `VERSION`, `VERSIONING.md`, `go.mod`, `.gitignore`,
 `.github/workflows/ci.yml`.
 

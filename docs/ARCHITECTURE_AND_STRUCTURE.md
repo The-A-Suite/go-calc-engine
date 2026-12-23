@@ -91,8 +91,7 @@ formula package owns all parsing/evaluation semantics.
 ```text
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
-├── CONTRIBUTING.md           # Build/test workflow, adding functions, oracle
-├── CHANGELOG.md              # Keep a Changelog history
+├── HOW_TO_USE.md             # Tutorial and maintainer workflow
 ├── VERSION                   # Current version (1.19.1)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0

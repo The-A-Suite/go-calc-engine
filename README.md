@@ -172,7 +172,6 @@ HTTP endpoints: `/healthz`, `/v1/evaluate`, `/v1/recalc`, `/metrics` — with bo
 | 🗺️ [Implementation Plan](docs/IMPLEMENTATION_PLAN.md) | Delivery roadmap, gates, evidence and status |
 | 🧪 [Test Plan](docs/TEST_PLAN.md) | Oracle strategy, golden/corpus fixtures, fuzzing, benchmarks, test inventory |
 | 📖 [Project Documentation](docs/PROJECT_DOCUMENTATION.md) | Complete reference: packages, APIs, functions, opcodes and limitations |
-| 🤝 [Contributing](CONTRIBUTING.md) | Build/test workflow, adding built-ins, oracle and corpus conventions |
 | 🏷️ [Versioning](VERSIONING.md) | API stability and release policy |
 
 ---
