@@ -1,0 +1,939 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "Name"
+    },
+    {
+      "coord": "B1",
+      "kind": "text",
+      "text": "Region"
+    },
+    {
+      "coord": "C1",
+      "kind": "text",
+      "text": "Sales"
+    },
+    {
+      "coord": "A2",
+      "kind": "text",
+      "text": "Apple"
+    },
+    {
+      "coord": "B2",
+      "kind": "text",
+      "text": "East"
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "A3",
+      "kind": "text",
+      "text": "Banana"
+    },
+    {
+      "coord": "B3",
+      "kind": "text",
+      "text": "West"
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "A4",
+      "kind": "text",
+      "text": "Cherry"
+    },
+    {
+      "coord": "B4",
+      "kind": "text",
+      "text": "East"
+    },
+    {
+      "coord": "C4",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "E1",
+      "kind": "text",
+      "text": "Region"
+    },
+    {
+      "coord": "F1",
+      "kind": "text",
+      "text": "Sales"
+    },
+    {
+      "coord": "E2",
+      "kind": "text",
+      "text": "East"
+    },
+    {
+      "coord": "F2",
+      "kind": "text",
+      "text": ">0"
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "Name"
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "Apple"
+    },
+    {
+      "coord": "A10",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "A11",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "A12",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "A13",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "East"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "West"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "East"
+    },
+    {
+      "coord": "H4",
+      "kind": "text",
+      "text": "West"
+    },
+    {
+      "coord": "I1",
+      "kind": "text",
+      "text": "A"
+    },
+    {
+      "coord": "I2",
+      "kind": "text",
+      "text": "A"
+    },
+    {
+      "coord": "I3",
+      "kind": "text",
+      "text": "B"
+    },
+    {
+      "coord": "I4",
+      "kind": "text",
+      "text": "B"
+    },
+    {
+      "coord": "J1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "J2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "J3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "J4",
+      "kind": "number",
+      "number": 4
+    }
+  ],
+  "cases": [
+    {
+      "id": "reg-mmult",
+      "formula": "=SUM(MMULT({1,2;3,4},{1;2}))",
+      "kind": "number",
+      "number": 16,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-transpose",
+      "formula": "=INDEX(TRANSPOSE({1,2;3,4}),2,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-munit",
+      "formula": "=SUM(MUNIT(2))",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-prob",
+      "formula": "=PROB({0,1,2,3},{0.2,0.3,0.1,0.4},2)",
+      "kind": "number",
+      "number": 0.1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-pearson",
+      "formula": "=PEARSON({1,2,3},{2,4,6})",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-concatenate",
+      "formula": "=CONCATENATE(\"a\",1,TRUE)",
+      "kind": "text",
+      "text": "a1TRUE"
+    },
+    {
+      "id": "reg-textsplit",
+      "formula": "=INDEX(TEXTSPLIT(\"a,b;c,d\",\",\",\";\"),2,2)",
+      "kind": "text",
+      "text": "d"
+    },
+    {
+      "id": "reg-textbefore",
+      "formula": "=TEXTBEFORE(\"one-two-three\",\"-\",2)",
+      "kind": "text",
+      "text": "one-two"
+    },
+    {
+      "id": "reg-textafter",
+      "formula": "=TEXTAFTER(\"one-two-three\",\"-\",-1)",
+      "kind": "text",
+      "text": "three"
+    },
+    {
+      "id": "reg-valuetotext",
+      "formula": "=VALUETOTEXT(\"hi\")",
+      "kind": "text",
+      "text": "hi"
+    },
+    {
+      "id": "reg-arraytotext",
+      "formula": "=ARRAYTOTEXT({1,2;3,4},1)",
+      "kind": "text",
+      "text": "{1,2;3,4}"
+    },
+    {
+      "id": "reg-sequence",
+      "formula": "=SUM(SEQUENCE(3,2))",
+      "kind": "number",
+      "number": 21,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-filter",
+      "formula": "=SUM(FILTER({1;2;3;4},{TRUE;FALSE;TRUE;FALSE}))",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-sort",
+      "formula": "=INDEX(SORT({3;1;2}),1,1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-sortby",
+      "formula": "=INDEX(SORTBY({30;10;20},{3;1;2}),1,1)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-unique",
+      "formula": "=ROWS(UNIQUE({1;2;1;3}))",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-hstack",
+      "formula": "=SUM(HSTACK({1;2},{3;4}))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-vstack",
+      "formula": "=SUM(VSTACK({1,2},{3,4}))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-tocol",
+      "formula": "=SUM(TOCOL({1,2;3,4}))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-torow",
+      "formula": "=SUM(TOROW({1,2;3,4}))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-wrapcols",
+      "formula": "=SUM(WRAPCOLS({1,2,3,4},2))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-wraprows",
+      "formula": "=SUM(WRAPROWS({1,2,3,4},2))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-take",
+      "formula": "=SUM(TAKE({1,2;3,4;5,6},-2,1))",
+      "kind": "number",
+      "number": 8,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-drop",
+      "formula": "=SUM(DROP({1,2;3,4;5,6},1))",
+      "kind": "number",
+      "number": 18,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-expand",
+      "formula": "=SUM(EXPAND({1,2},2,3,0))",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-choosecols",
+      "formula": "=SUM(CHOOSECOLS({1,2,3;4,5,6},1,-1))",
+      "kind": "number",
+      "number": 14,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-chooserows",
+      "formula": "=SUM(CHOOSEROWS({1,2;3,4;5,6},1,-1))",
+      "kind": "number",
+      "number": 14,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-isomitted",
+      "formula": "=LAMBDA(x,[y],IF(ISOMITTED(y),x*2,x+y))(3)",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-map",
+      "formula": "=SUM(MAP({1,2;3,4},LAMBDA(x,x*10)))",
+      "kind": "number",
+      "number": 100,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-reduce",
+      "formula": "=REDUCE(0,{1,2,3},LAMBDA(a,b,a+b))",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-scan",
+      "formula": "=SUM(SCAN(0,{1;2;3},LAMBDA(a,b,a+b)))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-byrow",
+      "formula": "=SUM(BYROW({1,2;3,4},LAMBDA(r,SUM(r))))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-bycol",
+      "formula": "=SUM(BYCOL({1,2;3,4},LAMBDA(c,SUM(c))))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-makearray",
+      "formula": "=SUM(MAKEARRAY(2,3,LAMBDA(r,c,r*10+c)))",
+      "kind": "number",
+      "number": 102,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-networkdays-intl",
+      "formula": "=NETWORKDAYS.INTL(45292,45298)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-workday-intl",
+      "formula": "=WORKDAY.INTL(45292,5)",
+      "kind": "number",
+      "number": 45299,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-xlookup",
+      "formula": "=XLOOKUP(2,{1,2,3},{\"one\",\"two\",\"three\"})",
+      "kind": "text",
+      "text": "two"
+    },
+    {
+      "id": "reg-xmatch",
+      "formula": "=XMATCH(\"b\",{\"a\",\"b\",\"c\"})",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-vdb",
+      "formula": "=VDB(2400,300,10,0,1)",
+      "kind": "number",
+      "number": 480,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-dollarde",
+      "formula": "=DOLLARDE(1.02,16)",
+      "kind": "number",
+      "number": 1.125,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dollarfr",
+      "formula": "=DOLLARFR(1.125,16)",
+      "kind": "number",
+      "number": 1.02,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-disc",
+      "formula": "=DISC(DATE(2020,1,1),DATE(2020,7,1),97.5,100,0)",
+      "kind": "number",
+      "number": 0.050000000000000044,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-pricedisc",
+      "formula": "=PRICEDISC(DATE(2020,1,1),DATE(2020,7,1),0.05,100,0)",
+      "kind": "number",
+      "number": 97.5,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-yielddisc",
+      "formula": "=YIELDDISC(DATE(2020,1,1),DATE(2020,7,1),97.5,100,0)",
+      "kind": "number",
+      "number": 0.05128205128205128,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-intrate",
+      "formula": "=INTRATE(DATE(2020,1,1),DATE(2020,7,1),100,103,0)",
+      "kind": "number",
+      "number": 0.06,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-received",
+      "formula": "=RECEIVED(DATE(2020,1,1),DATE(2020,7,1),100,0.05,0)",
+      "kind": "number",
+      "number": 102.56410256410257,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-dsum",
+      "formula": "=DSUM(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 40,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-daverage",
+      "formula": "=DAVERAGE(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dcount",
+      "formula": "=DCOUNT(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dcounta",
+      "formula": "=DCOUNTA(A1:C4,\"Name\",E1:F2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dget",
+      "formula": "=DGET(A1:C4,\"Name\",G1:G2)",
+      "kind": "text",
+      "text": "Apple"
+    },
+    {
+      "id": "reg-dmax",
+      "formula": "=DMAX(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 30,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dmin",
+      "formula": "=DMIN(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dproduct",
+      "formula": "=DPRODUCT(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 300,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-dstdev",
+      "formula": "=DSTDEV(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 14.142135623730951,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-dstdevp",
+      "formula": "=DSTDEVP(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-dvar",
+      "formula": "=DVAR(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 200,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-dvarp",
+      "formula": "=DVARP(A1:C4,\"Sales\",E1:F2)",
+      "kind": "number",
+      "number": 100,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-roman",
+      "formula": "=ROMAN(1994)",
+      "kind": "text",
+      "text": "MCMXCIV"
+    },
+    {
+      "id": "reg-arabic",
+      "formula": "=ARABIC(\"MCMXCIV\")",
+      "kind": "number",
+      "number": 1994,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-base",
+      "formula": "=BASE(255,16,4)",
+      "kind": "text",
+      "text": "00FF"
+    },
+    {
+      "id": "reg-decimal",
+      "formula": "=DECIMAL(\"FF\",16)",
+      "kind": "number",
+      "number": 255,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-fixed",
+      "formula": "=FIXED(1234.567,1)",
+      "kind": "text",
+      "text": "1,234.6"
+    },
+    {
+      "id": "reg-dollar",
+      "formula": "=DOLLAR(-1234.567,2)",
+      "kind": "text",
+      "text": "($1,234.57)"
+    },
+    {
+      "id": "reg-bin2oct",
+      "formula": "=BIN2OCT(\"1010\")",
+      "kind": "text",
+      "text": "12"
+    },
+    {
+      "id": "reg-dec2oct",
+      "formula": "=DEC2OCT(100)",
+      "kind": "text",
+      "text": "144"
+    },
+    {
+      "id": "reg-hex2bin",
+      "formula": "=HEX2BIN(\"1FF\")",
+      "kind": "text",
+      "text": "111111111"
+    },
+    {
+      "id": "reg-hex2oct",
+      "formula": "=HEX2OCT(\"FF\")",
+      "kind": "text",
+      "text": "377"
+    },
+    {
+      "id": "reg-oct2bin",
+      "formula": "=OCT2BIN(\"12\")",
+      "kind": "text",
+      "text": "1010"
+    },
+    {
+      "id": "reg-oct2hex",
+      "formula": "=OCT2HEX(\"7777777777\")",
+      "kind": "text",
+      "text": "FFFFFFFFFF"
+    },
+    {
+      "id": "reg-imargument",
+      "formula": "=IMARGUMENT(\"3+4i\")",
+      "kind": "number",
+      "number": 0.9272952180016122,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imsub",
+      "formula": "=IMSUB(\"3+4i\",\"1+2i\")",
+      "kind": "text",
+      "text": "2+2i"
+    },
+    {
+      "id": "reg-imln",
+      "formula": "=IMLN(\"1\")",
+      "kind": "text",
+      "text": "0"
+    },
+    {
+      "id": "reg-imlog10",
+      "formula": "=IMLOG10(\"100\")",
+      "kind": "text",
+      "text": "2"
+    },
+    {
+      "id": "reg-imlog2",
+      "formula": "=IMLOG2(\"8\")",
+      "kind": "text",
+      "text": "3"
+    },
+    {
+      "id": "reg-imsqrt",
+      "formula": "=IMREAL(IMSQRT(\"3+4i\"))",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imcos",
+      "formula": "=IMCOS(\"0\")",
+      "kind": "text",
+      "text": "1"
+    },
+    {
+      "id": "reg-imcosh",
+      "formula": "=IMREAL(IMCOSH(\"i\"))",
+      "kind": "number",
+      "number": 0.54030230586814,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imsin",
+      "formula": "=IMSIN(\"0\")",
+      "kind": "text",
+      "text": "0"
+    },
+    {
+      "id": "reg-imsinh",
+      "formula": "=IMREAL(IMSINH(\"i\"))",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imtan",
+      "formula": "=IMTAN(\"0\")",
+      "kind": "text",
+      "text": "0"
+    },
+    {
+      "id": "reg-imcot",
+      "formula": "=IMREAL(IMCOT(\"1\"))",
+      "kind": "number",
+      "number": 0.642092615934331,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imsec",
+      "formula": "=IMREAL(IMSEC(\"0\"))",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imcsc",
+      "formula": "=IMREAL(IMCSC(\"1\"))",
+      "kind": "number",
+      "number": 1.18839510577812,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imsech",
+      "formula": "=IMREAL(IMSECH(\"0\"))",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-imcsch",
+      "formula": "=IMAGINARY(IMCSCH(\"1\"))",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-erfc-precise",
+      "formula": "=ERFC.PRECISE(1)",
+      "kind": "number",
+      "number": 0.15729920705028513,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-gammaln-precise",
+      "formula": "=GAMMALN.PRECISE(5)",
+      "kind": "number",
+      "number": 3.1780538303479458,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-frequency",
+      "formula": "=SUM(FREQUENCY({1,2,3,4,5},{2,4}))",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-rank",
+      "formula": "=RANK(3,A10:A13)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-norminv",
+      "formula": "=NORMINV(0.5,0,1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-normsinv",
+      "formula": "=NORMSINV(0.5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-tdist",
+      "formula": "=TDIST(2.228138851986274,10,2)",
+      "kind": "number",
+      "number": 0.0500000000000004,
+      "tolerance": 0.0001
+    },
+    {
+      "id": "reg-fdist",
+      "formula": "=FDIST(2,3,8)",
+      "kind": "number",
+      "number": 0.19265742650299034,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-chidist",
+      "formula": "=CHIDIST(3.841458820694124,1)",
+      "kind": "number",
+      "number": 0.05000000000000017,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "reg-critbinom",
+      "formula": "=CRITBINOM(10,0.5,0.5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-lognormdist",
+      "formula": "=LOGNORMDIST(2,0,1)",
+      "kind": "number",
+      "number": 0.7558914042144174,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-loginv",
+      "formula": "=LOGINV(0.8,0,1)",
+      "kind": "number",
+      "number": 2.320125394504319,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-gammainv",
+      "formula": "=GAMMAINV(0.4,3,2)",
+      "kind": "number",
+      "number": 4.570153808006762,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-negbinomdist",
+      "formula": "=NEGBINOMDIST(10,5,0.25)",
+      "kind": "number",
+      "number": 0.05504866037517785,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-betainv",
+      "formula": "=BETAINV(0.5,2,2)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-lognorm-inv",
+      "formula": "=LOGNORM.INV(0.8,0,1)",
+      "kind": "number",
+      "number": 2.320125394504319,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "reg-replaceb",
+      "formula": "=REPLACEB(\"abcdef\",3,2,\"X\")",
+      "kind": "text",
+      "text": "abXef"
+    },
+    {
+      "id": "reg-findb",
+      "formula": "=FINDB(\"c\",\"abcdef\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-searchb",
+      "formula": "=SEARCHB(\"?d\",\"abcdef\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-oddlprice",
+      "formula": "=ODDLPRICE(DATE(2008,2,7),DATE(2008,6,15),DATE(2007,10,15),0.0375,0.0405,100,2,0)",
+      "kind": "number",
+      "number": 99.87828601472134,
+      "tolerance": 0.0001
+    },
+    {
+      "id": "reg-percentof",
+      "formula": "=PERCENTOF(A10:A11,A10:A13)",
+      "kind": "number",
+      "number": 0.3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-regextest",
+      "formula": "=REGEXTEST(\"abc123\",\"\\d+\")",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "id": "reg-regexextract",
+      "formula": "=REGEXEXTRACT(\"abc123\",\"\\d+\")",
+      "kind": "text",
+      "text": "123"
+    },
+    {
+      "id": "reg-regexreplace",
+      "formula": "=REGEXREPLACE(\"abc123\",\"\\d+\",\"X\")",
+      "kind": "text",
+      "text": "abcX"
+    },
+    {
+      "id": "reg-groupby",
+      "formula": "=INDEX(GROUPBY(H1:H4,I1:I4,LAMBDA(x,SUM(x)),0),1,2)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "reg-pivotby",
+      "formula": "=INDEX(PIVOTBY(H1:H4,I1:I4,J1:J4,LAMBDA(x,SUM(x))),3,3)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    }
+  ]
+}

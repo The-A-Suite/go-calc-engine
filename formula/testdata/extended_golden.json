@@ -1,0 +1,489 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "G3",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H3",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "G4",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H4",
+      "kind": "number",
+      "number": 3
+    }
+  ],
+  "cases": [
+    {
+      "id": "dist-norm-dist-pdf",
+      "formula": "=NORM.DIST(42,40,1.5,FALSE)",
+      "kind": "number",
+      "number": 0.10934004978399575
+    },
+    {
+      "id": "dist-norm-dist-cdf",
+      "formula": "=NORM.DIST(42,40,1.5,TRUE)",
+      "kind": "number",
+      "number": 0.9087887802741321
+    },
+    {
+      "id": "dist-norm-inv",
+      "formula": "=NORM.INV(0.9,10,2)",
+      "kind": "number",
+      "number": 12.563103131089202
+    },
+    {
+      "id": "dist-norm-s-dist-pdf",
+      "formula": "=NORM.S.DIST(0,FALSE)",
+      "kind": "number",
+      "number": 0.3989422804014327
+    },
+    {
+      "id": "dist-norm-s-dist-cdf",
+      "formula": "=NORM.S.DIST(0,TRUE)",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "id": "dist-norm-s-inv",
+      "formula": "=NORM.S.INV(0.975)",
+      "kind": "number",
+      "number": 1.9599639845400536
+    },
+    {
+      "id": "dist-t-dist-pdf",
+      "formula": "=T.DIST(2,10,FALSE)",
+      "kind": "number",
+      "number": 0.06114576632121818
+    },
+    {
+      "id": "dist-t-dist-cdf",
+      "formula": "=T.DIST(2,10,TRUE)",
+      "kind": "number",
+      "number": 0.9633059826146297
+    },
+    {
+      "id": "dist-t-inv",
+      "formula": "=T.INV(0.975,10)",
+      "kind": "number",
+      "number": 2.2281388519862744
+    },
+    {
+      "id": "dist-chisq-pdf",
+      "formula": "=CHISQ.DIST(4,4,FALSE)",
+      "kind": "number",
+      "number": 0.13533528323661273
+    },
+    {
+      "id": "dist-chisq-cdf",
+      "formula": "=CHISQ.DIST(2,2,TRUE)",
+      "kind": "number",
+      "number": 0.6321205588285577
+    },
+    {
+      "id": "dist-f-pdf",
+      "formula": "=F.DIST(2,2,4,FALSE)",
+      "kind": "number",
+      "number": 0.12500000000000003
+    },
+    {
+      "id": "dist-f-cdf",
+      "formula": "=F.DIST(3,2,4,TRUE)",
+      "kind": "number",
+      "number": 0.84
+    },
+    {
+      "id": "dep-db",
+      "formula": "=DB(1000000,100000,6,1,7)",
+      "kind": "number",
+      "number": 186083.33333333334
+    },
+    {
+      "id": "dep-db-full",
+      "formula": "=DB(1000,100,5,1)",
+      "kind": "number",
+      "number": 369
+    },
+    {
+      "id": "dep-db-final",
+      "formula": "=DB(1000000,100000,6,7,7)",
+      "kind": "number",
+      "number": 15845.098473848073
+    },
+    {
+      "id": "dep-ddb",
+      "formula": "=DDB(2400,300,10,1,2)",
+      "kind": "number",
+      "number": 480
+    },
+    {
+      "id": "dep-ddb-floor",
+      "formula": "=DDB(2400,300,10,10,2)",
+      "kind": "number",
+      "number": 22.12254720000027
+    },
+    {
+      "id": "dep-ddb-factor",
+      "formula": "=DDB(2400,300,10,3,1.5)",
+      "kind": "number",
+      "number": 260.09999999999997
+    },
+    {
+      "id": "stats-minifs",
+      "formula": "=MINIFS(F1:F4,G1:G4,\"a\")",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "stats-maxifs",
+      "formula": "=MAXIFS(F1:F4,G1:G4,\"a\")",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "id": "stats-rank-avg",
+      "formula": "=RANK.AVG(2,H1:H4)",
+      "kind": "number",
+      "number": 2.5
+    },
+    {
+      "id": "stats-mode-mult-index",
+      "formula": "=INDEX(MODE.MULT(1,2,2,3,3),2,1)",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "id": "stats-percentile-exc",
+      "formula": "=PERCENTILE.EXC({1,2,3,4},0.5)",
+      "kind": "number",
+      "number": 2.5
+    },
+    {
+      "id": "stats-quartile-exc",
+      "formula": "=QUARTILE.EXC({1,2,3,4},1)",
+      "kind": "number",
+      "number": 1.25
+    },
+    {
+      "id": "stats-correl",
+      "formula": "=CORREL({1,2,3},{2,4,7})",
+      "kind": "number",
+      "number": 0.9933992677987827
+    },
+    {
+      "id": "stats-cov-p",
+      "formula": "=COVARIANCE.P({1,2,3},{2,4,6})",
+      "kind": "number",
+      "number": 1.3333333333333333
+    },
+    {
+      "id": "stats-cov-s",
+      "formula": "=COVARIANCE.S({1,2,3},{2,4,6})",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "stats-slope",
+      "formula": "=SLOPE({2,4,6},{1,2,3})",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "stats-intercept",
+      "formula": "=INTERCEPT({2,4,6},{1,2,3})",
+      "kind": "number",
+      "number": 0
+    },
+    {
+      "id": "stats-rsq",
+      "formula": "=RSQ({1,2,3},{2,4,6})",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "stats-forecast",
+      "formula": "=FORECAST.LINEAR(4,{2,4,6},{1,2,3})",
+      "kind": "number",
+      "number": 8
+    },
+    {
+      "id": "date-days360",
+      "formula": "=DAYS360(DATE(2024,1,1),DATE(2024,12,31))",
+      "kind": "number",
+      "number": 360
+    },
+    {
+      "id": "date-days360-eu",
+      "formula": "=DAYS360(DATE(2024,1,1),DATE(2024,12,31),TRUE)",
+      "kind": "number",
+      "number": 359
+    },
+    {
+      "id": "date-weeknum",
+      "formula": "=WEEKNUM(DATE(2024,1,1),1)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "date-weeknum-mon",
+      "formula": "=WEEKNUM(DATE(2024,1,8),2)",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "date-isoweeknum",
+      "formula": "=ISOWEEKNUM(DATE(2024,1,1))",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "date-datevalue",
+      "formula": "=DATEVALUE(\"2024-01-01\")",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "id": "date-timevalue",
+      "formula": "=TIMEVALUE(\"12:00\")",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "id": "date-yearfrac-actual",
+      "formula": "=YEARFRAC(DATE(2023,1,1),DATE(2024,1,1),1)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "date-yearfrac-360",
+      "formula": "=YEARFRAC(DATE(2023,1,1),DATE(2024,1,1),2)",
+      "kind": "number",
+      "number": 1.0138888888888888
+    },
+    {
+      "id": "date-yearfrac-365",
+      "formula": "=YEARFRAC(DATE(2023,1,1),DATE(2024,1,1),3)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "date-yearfrac-eu",
+      "formula": "=YEARFRAC(DATE(2023,1,1),DATE(2024,1,1),4)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "fin-sln",
+      "formula": "=SLN(1000,100,5)",
+      "kind": "number",
+      "number": 180
+    },
+    {
+      "id": "fin-syd",
+      "formula": "=SYD(1000,100,5,2)",
+      "kind": "number",
+      "number": 240
+    },
+    {
+      "id": "fin-effect",
+      "formula": "=EFFECT(0.12,12)",
+      "kind": "number",
+      "number": 0.12682503013196977
+    },
+    {
+      "id": "fin-nominal",
+      "formula": "=NOMINAL(0.12,12)",
+      "kind": "number",
+      "number": 0.11386551521499655
+    },
+    {
+      "id": "fin-mirr",
+      "formula": "=MIRR({-100,50,60},0.1,0.12)",
+      "kind": "number",
+      "number": 0.07703296142690075
+    },
+    {
+      "id": "fin-xnpv",
+      "formula": "=XNPV(0.1,{-100,50,60},{45292,45293,45294})",
+      "kind": "number",
+      "number": 9.955618842694982
+    },
+    {
+      "id": "fin-xirr",
+      "formula": "=XIRR({-100,50,60},{45292,45657,46023})",
+      "kind": "number",
+      "number": 0.0638785034418106,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "text-clean",
+      "formula": "=CLEAN(\"a\"&CHAR(7)&\"b\")",
+      "kind": "text",
+      "text": "ab"
+    },
+    {
+      "id": "text-unichar",
+      "formula": "=UNICHAR(9731)",
+      "kind": "text",
+      "text": "☃"
+    },
+    {
+      "id": "text-unicode",
+      "formula": "=UNICODE(\"A\")",
+      "kind": "number",
+      "number": 65
+    },
+    {
+      "id": "text-isnontext",
+      "formula": "=ISNONTEXT(1)",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "id": "text-t-number",
+      "formula": "=T(123)",
+      "kind": "text",
+      "text": ""
+    },
+    {
+      "id": "text-t-text",
+      "formula": "=T(\"abc\")",
+      "kind": "text",
+      "text": "abc"
+    },
+    {
+      "id": "tier1-aggregate-sum",
+      "formula": "=AGGREGATE(9,4,F1:F4)",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "id": "tier1-aggregate-avg",
+      "formula": "=AGGREGATE(1,4,F1:F4)",
+      "kind": "number",
+      "number": 2.5
+    },
+    {
+      "id": "tier1-aggregate-count",
+      "formula": "=AGGREGATE(2,4,F1:F4)",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "id": "tier1-aggregate-max",
+      "formula": "=AGGREGATE(4,4,F1:F4)",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "id": "tier1-aggregate-min",
+      "formula": "=AGGREGATE(5,4,F1:F4)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "tier1-aggregate-large",
+      "formula": "=AGGREGATE(14,4,{1,2,3,4},2)",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "id": "tier1-aggregate-percentile",
+      "formula": "=AGGREGATE(16,4,{1,2,3,4},0.5)",
+      "kind": "number",
+      "number": 2.5
+    },
+    {
+      "id": "tier1-isref",
+      "formula": "=ISREF(F1)",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "id": "tier1-isref-scalar",
+      "formula": "=ISREF(1)",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "id": "tier1-areas",
+      "formula": "=AREAS(F1:F4)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "tier1-hyperlink-friendly",
+      "formula": "=HYPERLINK(\"http://example.com\",\"Click\")",
+      "kind": "text",
+      "text": "Click"
+    },
+    {
+      "id": "tier1-hyperlink-plain",
+      "formula": "=HYPERLINK(\"http://example.com\")",
+      "kind": "text",
+      "text": "http://example.com"
+    },
+    {
+      "id": "tier1-info-recalc",
+      "formula": "=INFO(\"recalc\")",
+      "kind": "text",
+      "text": "Automatic"
+    }
+  ]
+}

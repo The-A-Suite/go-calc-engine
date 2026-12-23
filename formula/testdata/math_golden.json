@@ -1,0 +1,1412 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "group": "math",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "x"
+    },
+    {
+      "coord": "AA1",
+      "kind": "text",
+      "text": "  Hello World  "
+    },
+    {
+      "coord": "AB1",
+      "kind": "number",
+      "number": 43831
+    },
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "C1",
+      "kind": "number",
+      "number": 0.3
+    },
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "P1",
+      "kind": "number",
+      "number": 0.25
+    },
+    {
+      "coord": "Q1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "R1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "S1",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "T1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "V1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "W1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "X1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y1",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "Z1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "AA2",
+      "kind": "text",
+      "text": "a,b,c"
+    },
+    {
+      "coord": "AB2",
+      "kind": "number",
+      "number": 44197
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "P2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "Q2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "R2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "S2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "T2",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "V2",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "AA3",
+      "kind": "text",
+      "text": "123.45"
+    },
+    {
+      "coord": "AB3",
+      "kind": "number",
+      "number": 44562
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "G3",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    },
+    {
+      "coord": "P3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "Q3",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "R3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "S3",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "T3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "V3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W3",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "X3",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y3",
+      "kind": "number",
+      "number": 15
+    },
+    {
+      "coord": "Z3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "AA4",
+      "kind": "text",
+      "text": "2024-01-02"
+    },
+    {
+      "coord": "AB4",
+      "kind": "number",
+      "number": 44927
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "G4",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "Q4",
+      "kind": "text",
+      "text": "date"
+    },
+    {
+      "coord": "R4",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "S4",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "T4",
+      "kind": "number",
+      "number": 7
+    },
+    {
+      "coord": "V4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X4",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "Y4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "AA5",
+      "kind": "text",
+      "text": "AbC dEf"
+    },
+    {
+      "coord": "AB5",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "V5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W5",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "X5",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y5",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "AB6",
+      "kind": "number",
+      "number": 45658
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    }
+  ],
+  "cases": [
+    {
+      "id": "round-0",
+      "formula": "=ROUND(2.345,2)",
+      "kind": "number",
+      "number": 2.35,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "round-1",
+      "formula": "=ROUND(-2.345,2)",
+      "kind": "number",
+      "number": -2.35,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "round-2",
+      "formula": "=ROUND(2.5,0)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "round-3",
+      "formula": "=ROUND(-2.5,0)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "round-4",
+      "formula": "=ROUND(1234.5678,-2)",
+      "kind": "number",
+      "number": 1200,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "round-5",
+      "formula": "=ROUND(0.125,2)",
+      "kind": "number",
+      "number": 0.13,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-0",
+      "formula": "=ROUNDUP(2.345,2)",
+      "kind": "number",
+      "number": 2.3499999999999996,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-1",
+      "formula": "=ROUNDUP(-2.345,2)",
+      "kind": "number",
+      "number": -2.3499999999999996,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-2",
+      "formula": "=ROUNDUP(2.5,0)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-3",
+      "formula": "=ROUNDUP(-2.5,0)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-4",
+      "formula": "=ROUNDUP(1234.5678,-2)",
+      "kind": "number",
+      "number": 1300,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "roundup-5",
+      "formula": "=ROUNDUP(0.125,2)",
+      "kind": "number",
+      "number": 0.13,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-0",
+      "formula": "=ROUNDDOWN(2.345,2)",
+      "kind": "number",
+      "number": 2.34,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-1",
+      "formula": "=ROUNDDOWN(-2.345,2)",
+      "kind": "number",
+      "number": -2.34,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-2",
+      "formula": "=ROUNDDOWN(2.5,0)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-3",
+      "formula": "=ROUNDDOWN(-2.5,0)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-4",
+      "formula": "=ROUNDDOWN(1234.5678,-2)",
+      "kind": "number",
+      "number": 1200,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rounddown-5",
+      "formula": "=ROUNDDOWN(0.125,2)",
+      "kind": "number",
+      "number": 0.12,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-0",
+      "formula": "=TRUNC(2.345,2)",
+      "kind": "number",
+      "number": 2.34,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-1",
+      "formula": "=TRUNC(-2.345,2)",
+      "kind": "number",
+      "number": -2.34,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-2",
+      "formula": "=TRUNC(2.5,0)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-3",
+      "formula": "=TRUNC(-2.5,0)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-4",
+      "formula": "=TRUNC(1234.5678,-2)",
+      "kind": "number",
+      "number": 1200,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-5",
+      "formula": "=TRUNC(0.125,2)",
+      "kind": "number",
+      "number": 0.12,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "int-2-5",
+      "formula": "=INT(2.5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sign-2-5",
+      "formula": "=SIGN(2.5)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "abs-2-5",
+      "formula": "=ABS(2.5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-default-2-5",
+      "formula": "=TRUNC(2.5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "int-2-5-2",
+      "formula": "=INT(-2.5)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sign-2-5-2",
+      "formula": "=SIGN(-2.5)",
+      "kind": "number",
+      "number": -1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "abs-2-5-2",
+      "formula": "=ABS(-2.5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-default-2-5-2",
+      "formula": "=TRUNC(-2.5)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "int-0-1",
+      "formula": "=INT(0.1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sign-0-1",
+      "formula": "=SIGN(0.1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "abs-0-1",
+      "formula": "=ABS(0.1)",
+      "kind": "number",
+      "number": 0.1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-default-0-1",
+      "formula": "=TRUNC(0.1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "int-15-75",
+      "formula": "=INT(15.75)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sign-15-75",
+      "formula": "=SIGN(15.75)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "abs-15-75",
+      "formula": "=ABS(15.75)",
+      "kind": "number",
+      "number": 15.75,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trunc-default-15-75",
+      "formula": "=TRUNC(15.75)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-0",
+      "formula": "=SQRT(0)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-1",
+      "formula": "=SQRT(1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-2-25",
+      "formula": "=SQRT(2.25)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-4",
+      "formula": "=SQRT(4)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-9",
+      "formula": "=SQRT(9)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrt-100",
+      "formula": "=SQRT(100)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "exp-1",
+      "formula": "=EXP(-1)",
+      "kind": "number",
+      "number": 0.36787944117144233,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "exp-0",
+      "formula": "=EXP(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "exp-1-2",
+      "formula": "=EXP(1)",
+      "kind": "number",
+      "number": 2.718281828459045,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ln-1-2",
+      "formula": "=LN(1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "log10-1-2",
+      "formula": "=LOG10(1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "exp-2",
+      "formula": "=EXP(2)",
+      "kind": "number",
+      "number": 7.38905609893065,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ln-2",
+      "formula": "=LN(2)",
+      "kind": "number",
+      "number": 0.6931471805599453,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "log10-2",
+      "formula": "=LOG10(2)",
+      "kind": "number",
+      "number": 0.3010299956639812,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "log-base2",
+      "formula": "=LOG(8,2)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "log-base10",
+      "formula": "=LOG(100)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "power-pos",
+      "formula": "=POWER(2,10)",
+      "kind": "number",
+      "number": 1024,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "power-neg",
+      "formula": "=POWER(9,0.5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "power-zero",
+      "formula": "=POWER(0,0)",
+      "kind": "error",
+      "error": "#NUM!",
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mod-pos",
+      "formula": "=MOD(10,3)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mod-neg",
+      "formula": "=MOD(-10,3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mod-divzero",
+      "formula": "=MOD(5,0)",
+      "kind": "error",
+      "error": "#DIV/0!"
+    },
+    {
+      "id": "quotient-pos",
+      "formula": "=QUOTIENT(10,3)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quotient-neg",
+      "formula": "=QUOTIENT(-10,3)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mround-up",
+      "formula": "=MROUND(10,3)",
+      "kind": "number",
+      "number": 9,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mround-down",
+      "formula": "=MROUND(10,4)",
+      "kind": "number",
+      "number": 12,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mround-neg",
+      "formula": "=MROUND(-10,-3)",
+      "kind": "number",
+      "number": -9,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-basic",
+      "formula": "=CEILING(2.5,1)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-sign",
+      "formula": "=CEILING(-2.5,-2)",
+      "kind": "number",
+      "number": -4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-math-basic",
+      "formula": "=CEILING.MATH(2.5,1)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-math-neg",
+      "formula": "=CEILING.MATH(-2.5,1)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-math-mode",
+      "formula": "=CEILING.MATH(-2.5,1,1)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-basic",
+      "formula": "=FLOOR(2.5,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-sign",
+      "formula": "=FLOOR(-2.5,-2)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-math-basic",
+      "formula": "=FLOOR.MATH(2.5,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-math-neg",
+      "formula": "=FLOOR.MATH(-2.5,1)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-math-mode",
+      "formula": "=FLOOR.MATH(-2.5,1,1)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "even-pos",
+      "formula": "=EVEN(1.5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "even-neg",
+      "formula": "=EVEN(-1.5)",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "odd-pos",
+      "formula": "=ODD(1.5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "odd-neg",
+      "formula": "=ODD(-1.5)",
+      "kind": "number",
+      "number": -3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gcd-two",
+      "formula": "=GCD(12,8)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gcd-many",
+      "formula": "=GCD(24,36,60)",
+      "kind": "number",
+      "number": 12,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "lcm-two",
+      "formula": "=LCM(4,6)",
+      "kind": "number",
+      "number": 12,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "lcm-many",
+      "formula": "=LCM(3,4,5)",
+      "kind": "number",
+      "number": 60,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "fact-zero",
+      "formula": "=FACT(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "fact-five",
+      "formula": "=FACT(5)",
+      "kind": "number",
+      "number": 120,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "factdouble-six",
+      "formula": "=FACTDOUBLE(6)",
+      "kind": "number",
+      "number": 48,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "factdouble-seven",
+      "formula": "=FACTDOUBLE(7)",
+      "kind": "number",
+      "number": 105,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "combin",
+      "formula": "=COMBIN(8,2)",
+      "kind": "number",
+      "number": 28,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "permut",
+      "formula": "=PERMUT(8,2)",
+      "kind": "number",
+      "number": 56,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "pi",
+      "formula": "=PI()",
+      "kind": "number",
+      "number": 3.141592653589793,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "radians-180",
+      "formula": "=RADIANS(180)",
+      "kind": "number",
+      "number": 3.141592653589793,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "degrees-pi",
+      "formula": "=DEGREES(PI())",
+      "kind": "number",
+      "number": 180,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sin-zero",
+      "formula": "=SIN(0)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sin-halfpi",
+      "formula": "=SIN(PI()/2)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "cos-zero",
+      "formula": "=COS(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "cos-pi",
+      "formula": "=COS(PI())",
+      "kind": "number",
+      "number": -1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "tan-quarter",
+      "formula": "=TAN(PI()/4)",
+      "kind": "number",
+      "number": 0.9999999999999999,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "asin-half",
+      "formula": "=ASIN(0.5)",
+      "kind": "number",
+      "number": 0.5235987755982989,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "acos-half",
+      "formula": "=ACOS(0.5)",
+      "kind": "number",
+      "number": 1.0471975511965976,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "atan-one",
+      "formula": "=ATAN(1)",
+      "kind": "number",
+      "number": 0.7853981633974483,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "atan2",
+      "formula": "=ATAN2(1,1)",
+      "kind": "number",
+      "number": 0.7853981633974483,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "atan2-zero",
+      "formula": "=ATAN2(0,1)",
+      "kind": "number",
+      "number": 1.5707963267948966,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sinh-one",
+      "formula": "=SINH(1)",
+      "kind": "number",
+      "number": 1.1752011936438014,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "cosh-zero",
+      "formula": "=COSH(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "tanh-one",
+      "formula": "=TANH(1)",
+      "kind": "number",
+      "number": 0.7615941559557649,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "product-literals",
+      "formula": "=PRODUCT(2,3,4)",
+      "kind": "number",
+      "number": 24,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "product-range",
+      "formula": "=PRODUCT(F1:F5)",
+      "kind": "number",
+      "number": 120,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumproduct-same",
+      "formula": "=SUMPRODUCT(F1:F3,I1:I3)",
+      "kind": "number",
+      "number": 140,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumproduct-matrix",
+      "formula": "=SUMPRODUCT(M1:O3,M1:O3)",
+      "kind": "number",
+      "number": 141414,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumproduct-scalar",
+      "formula": "=SUMPRODUCT(2,3)",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-sum",
+      "formula": "=SUBTOTAL(9,F1:F5)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-avg",
+      "formula": "=SUBTOTAL(1,F1:F5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-count",
+      "formula": "=SUBTOTAL(2,F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-counta",
+      "formula": "=SUBTOTAL(3,F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-max",
+      "formula": "=SUBTOTAL(4,F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-min",
+      "formula": "=SUBTOTAL(5,F1:F5)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-product",
+      "formula": "=SUBTOTAL(6,F1:F5)",
+      "kind": "number",
+      "number": 120,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-stdev",
+      "formula": "=SUBTOTAL(7,F1:F5)",
+      "kind": "number",
+      "number": 1.5811388300841898,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-stdevp",
+      "formula": "=SUBTOTAL(8,F1:F5)",
+      "kind": "number",
+      "number": 1.4142135623730951,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-var",
+      "formula": "=SUBTOTAL(10,F1:F5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "subtotal-varp",
+      "formula": "=SUBTOTAL(11,F1:F5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-sum",
+      "formula": "=AGGREGATE(9,6,F1:F5)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-average",
+      "formula": "=AGGREGATE(1,6,F1:F5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-count",
+      "formula": "=AGGREGATE(2,6,F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-max",
+      "formula": "=AGGREGATE(4,6,F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-min",
+      "formula": "=AGGREGATE(5,6,F1:F5)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-product",
+      "formula": "=AGGREGATE(6,6,F1:F5)",
+      "kind": "number",
+      "number": 120,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-large",
+      "formula": "=AGGREGATE(14,6,F1:F5,2)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "aggregate-small",
+      "formula": "=AGGREGATE(15,6,F1:F5,2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sum-mixed-text",
+      "formula": "=SUM(F1:F5,10,-2.5)",
+      "kind": "number",
+      "number": 22.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sum-negative",
+      "formula": "=SUM(-1,-2,-3)",
+      "kind": "number",
+      "number": -6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sum-empty-trailing",
+      "formula": "=SUM(F1:F5,Z1:Z5)",
+      "kind": "number",
+      "number": 19,
+      "tolerance": 1e-12
+    }
+  ]
+}

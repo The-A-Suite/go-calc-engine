@@ -1,0 +1,706 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "group": "criteria",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "x"
+    },
+    {
+      "coord": "AA1",
+      "kind": "text",
+      "text": "  Hello World  "
+    },
+    {
+      "coord": "AB1",
+      "kind": "number",
+      "number": 43831
+    },
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "C1",
+      "kind": "number",
+      "number": 0.3
+    },
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "P1",
+      "kind": "number",
+      "number": 0.25
+    },
+    {
+      "coord": "Q1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "R1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "S1",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "T1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "V1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "W1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "X1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y1",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "Z1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "AA2",
+      "kind": "text",
+      "text": "a,b,c"
+    },
+    {
+      "coord": "AB2",
+      "kind": "number",
+      "number": 44197
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "P2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "Q2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "R2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "S2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "T2",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "V2",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "AA3",
+      "kind": "text",
+      "text": "123.45"
+    },
+    {
+      "coord": "AB3",
+      "kind": "number",
+      "number": 44562
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "G3",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    },
+    {
+      "coord": "P3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "Q3",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "R3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "S3",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "T3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "V3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W3",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "X3",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y3",
+      "kind": "number",
+      "number": 15
+    },
+    {
+      "coord": "Z3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "AA4",
+      "kind": "text",
+      "text": "2024-01-02"
+    },
+    {
+      "coord": "AB4",
+      "kind": "number",
+      "number": 44927
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "G4",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "Q4",
+      "kind": "text",
+      "text": "date"
+    },
+    {
+      "coord": "R4",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "S4",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "T4",
+      "kind": "number",
+      "number": 7
+    },
+    {
+      "coord": "V4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X4",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "Y4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "AA5",
+      "kind": "text",
+      "text": "AbC dEf"
+    },
+    {
+      "coord": "AB5",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "V5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W5",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "X5",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y5",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "AB6",
+      "kind": "number",
+      "number": 45658
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    }
+  ],
+  "cases": [
+    {
+      "id": "countif-exact",
+      "formula": "=COUNTIF(X1:X5,\"apple\")",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-wildcard-star",
+      "formula": "=COUNTIF(X1:X5,\"a*\")",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-wildcard-middle",
+      "formula": "=COUNTIF(X1:X5,\"*an*\")",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-wildcard-q",
+      "formula": "=COUNTIF(X1:X5,\"?????\")",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-gt",
+      "formula": "=COUNTIF(Y1:Y5,\">10\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-ge",
+      "formula": "=COUNTIF(Y1:Y5,\">=15\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-lt",
+      "formula": "=COUNTIF(Y1:Y5,\"<20\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-neq-text",
+      "formula": "=COUNTIF(X1:X5,\"<>apple\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-neq-num",
+      "formula": "=COUNTIF(Y1:Y5,\"<>15\")",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-expr",
+      "formula": "=COUNTIF(Y1:Y5,\">\"&10)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-blank",
+      "formula": "=COUNTIF(Z1:Z5,\"\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-num-eq",
+      "formula": "=COUNTIF(Y1:Y5,15)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countifs-two-text",
+      "formula": "=COUNTIFS(X1:X5,\"apple\",Y1:Y5,\">10\")",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countifs-two-num",
+      "formula": "=COUNTIFS(Y1:Y5,\">=10\",Y1:Y5,\"<=20\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-one",
+      "formula": "=SUMIF(X1:X5,\"apple\",Y1:Y5)",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-gt",
+      "formula": "=SUMIF(Y1:Y5,\">10\",Y1:Y5)",
+      "kind": "number",
+      "number": 60,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-wildcard",
+      "formula": "=SUMIF(X1:X5,\"b*\",Y1:Y5)",
+      "kind": "number",
+      "number": 35,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-no-sum-range",
+      "formula": "=SUMIF(Y1:Y5,\">10\")",
+      "kind": "number",
+      "number": 60,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumifs-two",
+      "formula": "=SUMIFS(Y1:Y5,X1:X5,\"apple\",Y1:Y5,\">5\")",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumifs-text",
+      "formula": "=SUMIFS(Y1:Y5,X1:X5,\"banana\")",
+      "kind": "number",
+      "number": 35,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "averageif-one",
+      "formula": "=AVERAGEIF(X1:X5,\"apple\",Y1:Y5)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "averageif-gt",
+      "formula": "=AVERAGEIF(Y1:Y5,\">10\",Y1:Y5)",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "averageif-no-sum",
+      "formula": "=AVERAGEIF(Y1:Y5,\">=15\")",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "averageifs",
+      "formula": "=AVERAGEIFS(Y1:Y5,X1:X5,\"apple\",Y1:Y5,\">5\")",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "maxifs",
+      "formula": "=MAXIFS(Y1:Y5,X1:X5,\"apple\")",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "minifs",
+      "formula": "=MINIFS(Y1:Y5,X1:X5,\"apple\")",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "maxifs-multi",
+      "formula": "=MAXIFS(Y1:Y5,X1:X5,\"banana\",Y1:Y5,\"<25\")",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-empty-criteria",
+      "formula": "=SUMIF(X1:X5,\"\",Y1:Y5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-criteria-cell",
+      "formula": "=COUNTIF(Y1:Y5,\">\"&Y3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-criteria-cell",
+      "formula": "=SUMIF(Y1:Y5,\">\"&Y3)",
+      "kind": "number",
+      "number": 45,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-escaped-star",
+      "formula": "=COUNTIF(X1:X5,\"a~*\")",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countif-unsorted",
+      "formula": "=COUNTIF(Q1:Q4,\"b*\")",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumif-range-offset",
+      "formula": "=SUMIF(X1:X5,\"apple\",F1:F5)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    }
+  ]
+}

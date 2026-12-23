@@ -1,0 +1,322 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    }
+  ],
+  "cases": [
+    {
+      "id": "date-basic",
+      "formula": "=DATE(2024,1,1)",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "id": "date-month-overflow",
+      "formula": "=DATE(2024,13,1)",
+      "kind": "number",
+      "number": 45658
+    },
+    {
+      "id": "year",
+      "formula": "=YEAR(45292)",
+      "kind": "number",
+      "number": 2024
+    },
+    {
+      "id": "month",
+      "formula": "=MONTH(45292)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "day",
+      "formula": "=DAY(45292)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "weekday-sun",
+      "formula": "=WEEKDAY(45292)",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "weekday-mon",
+      "formula": "=WEEKDAY(45292,2)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "weekday-1900-quirk",
+      "formula": "=WEEKDAY(1)",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "edate-plus",
+      "formula": "=EDATE(45292,1)",
+      "kind": "number",
+      "number": 45323
+    },
+    {
+      "id": "edate-clamp",
+      "formula": "=EDATE(45322,1)",
+      "kind": "number",
+      "number": 45351
+    },
+    {
+      "id": "eomonth",
+      "formula": "=EOMONTH(45292,1)",
+      "kind": "number",
+      "number": 45351
+    },
+    {
+      "id": "eomonth-minus",
+      "formula": "=EOMONTH(45292,-1)",
+      "kind": "number",
+      "number": 45291
+    },
+    {
+      "id": "days",
+      "formula": "=DAYS(45323,45292)",
+      "kind": "number",
+      "number": 31
+    },
+    {
+      "id": "networkdays",
+      "formula": "=NETWORKDAYS(45292,45323)",
+      "kind": "number",
+      "number": 24
+    },
+    {
+      "id": "workday",
+      "formula": "=WORKDAY(45292,5)",
+      "kind": "number",
+      "number": 45299
+    },
+    {
+      "id": "time",
+      "formula": "=TIME(13,45,30)",
+      "kind": "number",
+      "number": 0.5732638888888889
+    },
+    {
+      "id": "hour",
+      "formula": "=HOUR(TIME(13,45,30))",
+      "kind": "number",
+      "number": 13
+    },
+    {
+      "id": "minute",
+      "formula": "=MINUTE(TIME(13,45,30))",
+      "kind": "number",
+      "number": 45
+    },
+    {
+      "id": "second",
+      "formula": "=SECOND(TIME(13,45,30))",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "id": "datedif-y",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"Y\")",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "id": "datedif-m",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"M\")",
+      "kind": "number",
+      "number": 49
+    },
+    {
+      "id": "datedif-d",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"D\")",
+      "kind": "number",
+      "number": 1491
+    },
+    {
+      "id": "datedif-md",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"MD\")",
+      "kind": "number",
+      "number": -1
+    },
+    {
+      "id": "datedif-ym",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"YM\")",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "id": "datedif-yd",
+      "formula": "=DATEDIF(DATE(2020,1,31),DATE(2024,3,1),\"YD\")",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "id": "text-iso",
+      "formula": "=TEXT(45292,\"yyyy-mm-dd\")",
+      "kind": "text",
+      "text": "2024-01-01"
+    },
+    {
+      "id": "text-weekday",
+      "formula": "=TEXT(45292,\"dddd\")",
+      "kind": "text",
+      "text": "Monday"
+    },
+    {
+      "id": "value-iso",
+      "formula": "=VALUE(\"2024-01-01\")",
+      "kind": "number",
+      "number": 45292
+    }
+  ]
+}

@@ -1,0 +1,965 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "group": "stats",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "x"
+    },
+    {
+      "coord": "AA1",
+      "kind": "text",
+      "text": "  Hello World  "
+    },
+    {
+      "coord": "AB1",
+      "kind": "number",
+      "number": 43831
+    },
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "C1",
+      "kind": "number",
+      "number": 0.3
+    },
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "P1",
+      "kind": "number",
+      "number": 0.25
+    },
+    {
+      "coord": "Q1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "R1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "S1",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "T1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "V1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "W1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "X1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y1",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "Z1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "AA2",
+      "kind": "text",
+      "text": "a,b,c"
+    },
+    {
+      "coord": "AB2",
+      "kind": "number",
+      "number": 44197
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "P2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "Q2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "R2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "S2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "T2",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "V2",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "AA3",
+      "kind": "text",
+      "text": "123.45"
+    },
+    {
+      "coord": "AB3",
+      "kind": "number",
+      "number": 44562
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "G3",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    },
+    {
+      "coord": "P3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "Q3",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "R3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "S3",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "T3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "V3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W3",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "X3",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y3",
+      "kind": "number",
+      "number": 15
+    },
+    {
+      "coord": "Z3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "AA4",
+      "kind": "text",
+      "text": "2024-01-02"
+    },
+    {
+      "coord": "AB4",
+      "kind": "number",
+      "number": 44927
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "G4",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "Q4",
+      "kind": "text",
+      "text": "date"
+    },
+    {
+      "coord": "R4",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "S4",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "T4",
+      "kind": "number",
+      "number": 7
+    },
+    {
+      "coord": "V4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X4",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "Y4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "AA5",
+      "kind": "text",
+      "text": "AbC dEf"
+    },
+    {
+      "coord": "AB5",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "V5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W5",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "X5",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y5",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "AB6",
+      "kind": "number",
+      "number": 45658
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    }
+  ],
+  "cases": [
+    {
+      "id": "sum-f",
+      "formula": "=SUM(F1:F5)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sum-literals",
+      "formula": "=SUM(1,2,3,4,5)",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "average-f",
+      "formula": "=AVERAGE(F1:F5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "average-literals",
+      "formula": "=AVERAGE(1,2,3,4,5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "min-f",
+      "formula": "=MIN(F1:F5)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "min-literals",
+      "formula": "=MIN(1,2,3,4,5)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "max-f",
+      "formula": "=MAX(F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "max-literals",
+      "formula": "=MAX(1,2,3,4,5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "count-f",
+      "formula": "=COUNT(F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "count-literals",
+      "formula": "=COUNT(1,2,3,4,5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "counta-f",
+      "formula": "=COUNTA(F1:F5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "counta-literals",
+      "formula": "=COUNTA(1,2,3,4,5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "median-f",
+      "formula": "=MEDIAN(F1:F5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "median-literals",
+      "formula": "=MEDIAN(1,2,3,4,5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-s-f",
+      "formula": "=VAR.S(F1:F5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-s-literals",
+      "formula": "=VAR.S(1,2,3,4,5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-p-f",
+      "formula": "=VAR.P(F1:F5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-p-literals",
+      "formula": "=VAR.P(1,2,3,4,5)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-s-f",
+      "formula": "=STDEV.S(F1:F5)",
+      "kind": "number",
+      "number": 1.5811388300841898,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-s-literals",
+      "formula": "=STDEV.S(1,2,3,4,5)",
+      "kind": "number",
+      "number": 1.5811388300841898,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-p-f",
+      "formula": "=STDEV.P(F1:F5)",
+      "kind": "number",
+      "number": 1.4142135623730951,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-p-literals",
+      "formula": "=STDEV.P(1,2,3,4,5)",
+      "kind": "number",
+      "number": 1.4142135623730951,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "avedev-f",
+      "formula": "=AVEDEV(F1:F5)",
+      "kind": "number",
+      "number": 1.2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "avedev-literals",
+      "formula": "=AVEDEV(1,2,3,4,5)",
+      "kind": "number",
+      "number": 1.2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "devsq-f",
+      "formula": "=DEVSQ(F1:F5)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "devsq-literals",
+      "formula": "=DEVSQ(1,2,3,4,5)",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-sngl-dupes",
+      "formula": "=MODE.SNGL(1,2,2,3,3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "max-dupes",
+      "formula": "=MAX(1,2,2,3,3)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "min-dupes",
+      "formula": "=MIN(1,2,2,3,3)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "average-ignore-text",
+      "formula": "=AVERAGE(F1:F5,X1:X5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "count-ignore-text",
+      "formula": "=COUNT(X1:X5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "counta-text",
+      "formula": "=COUNTA(X1:X5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countblank-z",
+      "formula": "=COUNTBLANK(Z1:Z5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "countblank-full",
+      "formula": "=COUNTBLANK(F1:F5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "large-first",
+      "formula": "=LARGE(F1:F5,1)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "large-third",
+      "formula": "=LARGE(F1:F5,3)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "small-first",
+      "formula": "=SMALL(F1:F5,1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "small-second",
+      "formula": "=SMALL(F1:F5,2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-inc",
+      "formula": "=PERCENTILE.INC(F1:F5,0.25)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-inc-med",
+      "formula": "=PERCENTILE.INC(F1:F5,0.5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-inc-90",
+      "formula": "=PERCENTILE.INC(F1:F5,0.9)",
+      "kind": "number",
+      "number": 4.6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-exc",
+      "formula": "=PERCENTILE.EXC(F1:F5,0.25)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-inc-1",
+      "formula": "=QUARTILE.INC(F1:F5,0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-inc-2",
+      "formula": "=QUARTILE.INC(F1:F5,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-inc-3",
+      "formula": "=QUARTILE.INC(F1:F5,2)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-inc-4",
+      "formula": "=QUARTILE.INC(F1:F5,3)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-inc-5",
+      "formula": "=QUARTILE.INC(F1:F5,4)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-exc-1",
+      "formula": "=QUARTILE.EXC(F1:F5,1)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-eq-asc",
+      "formula": "=RANK.EQ(3,F1:F5,1)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-eq-desc",
+      "formula": "=RANK.EQ(3,F1:F5,0)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-avg",
+      "formula": "=RANK.AVG(3,F1:F5,1)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-avg-dupes",
+      "formula": "=RANK.AVG(4,V1:V5,1)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-eq-dupes",
+      "formula": "=RANK.EQ(4,V1:V5,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-avg-desc-dupes",
+      "formula": "=RANK.AVG(5,V1:V5,0)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "correl",
+      "formula": "=CORREL(F1:F5,V1:V5)",
+      "kind": "number",
+      "number": 0.7745966692414833,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "covariance-p",
+      "formula": "=COVARIANCE.P(F1:F5,V1:V5)",
+      "kind": "number",
+      "number": 1.2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "covariance-s",
+      "formula": "=COVARIANCE.S(F1:F5,V1:V5)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "slope",
+      "formula": "=SLOPE(V1:V5,F1:F5)",
+      "kind": "number",
+      "number": 0.6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "intercept",
+      "formula": "=INTERCEPT(V1:V5,F1:F5)",
+      "kind": "number",
+      "number": 2.2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rsq",
+      "formula": "=RSQ(V1:V5,F1:F5)",
+      "kind": "number",
+      "number": 0.6000000000000001,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "forecast-linear",
+      "formula": "=FORECAST.LINEAR(6,V1:V5,F1:F5)",
+      "kind": "number",
+      "number": 5.8,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-sngl-range",
+      "formula": "=MODE.SNGL(V1:V5)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-sngl-text-free",
+      "formula": "=MODE.SNGL(5,5,5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-s-range-vi",
+      "formula": "=VAR.S(V1:W1)",
+      "kind": "number",
+      "number": 32,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-s-range",
+      "formula": "=STDEV.S(V1:V5)",
+      "kind": "number",
+      "number": 1.224744871391589,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-p-range",
+      "formula": "=VAR.P(V1:V5)",
+      "kind": "number",
+      "number": 1.2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-p-range",
+      "formula": "=STDEV.P(V1:V5)",
+      "kind": "number",
+      "number": 1.0954451150103321,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "avedev-range",
+      "formula": "=AVEDEV(V1:V5)",
+      "kind": "number",
+      "number": 0.8,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "devsq-range",
+      "formula": "=DEVSQ(V1:V5)",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "geomean-skip",
+      "formula": "=AVERAGE(P1:P3)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    }
+  ]
+}

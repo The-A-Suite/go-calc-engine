@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    }
+  ],
+  "cases": [
+    {
+      "id": "hlookup-exact",
+      "formula": "=HLOOKUP(2,M1:O3,2,FALSE)",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "id": "hlookup-approx",
+      "formula": "=HLOOKUP(2.5,M1:O3,2,TRUE)",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "id": "vlookup",
+      "formula": "=VLOOKUP(10,M1:N3,2,FALSE)",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "id": "index",
+      "formula": "=INDEX(M1:O3,2,2)",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "id": "match",
+      "formula": "=MATCH(10,M1:M3,0)",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "rows",
+      "formula": "=ROWS(M1:O3)",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "id": "columns",
+      "formula": "=COLUMNS(M1:O3)",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "id": "row",
+      "formula": "=ROW(M2)",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "id": "column",
+      "formula": "=COLUMN(N1)",
+      "kind": "number",
+      "number": 14
+    },
+    {
+      "id": "address",
+      "formula": "=ADDRESS(2,2,4)",
+      "kind": "text",
+      "text": "B2"
+    },
+    {
+      "id": "offset",
+      "formula": "=OFFSET(M1,1,1)",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "id": "indirect",
+      "formula": "=INDIRECT(\"N2\")",
+      "kind": "number",
+      "number": 20
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "x"
+    },
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "C1",
+      "kind": "number",
+      "number": 0.3
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 0.75
+    }
+  ],
+  "cases": [
+    {
+      "id": "median-even",
+      "formula": "=MEDIAN(1,2,3,4)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "median-odd",
+      "formula": "=MEDIAN(1,2,3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "median-range",
+      "formula": "=MEDIAN(B1:B4)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-first-tie",
+      "formula": "=MODE.SNGL(3,3,2,2)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-tie",
+      "formula": "=MODE.SNGL(1,2,2,3,3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-s",
+      "formula": "=VAR.S(1,2,3,4)",
+      "kind": "number",
+      "number": 1.6666666666666667,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-p",
+      "formula": "=VAR.P(1,2,3,4)",
+      "kind": "number",
+      "number": 1.25,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-s",
+      "formula": "=STDEV.S(1,2,3,4)",
+      "kind": "number",
+      "number": 1.2909944487358056,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-p",
+      "formula": "=STDEV.P(1,2,3,4)",
+      "kind": "number",
+      "number": 1.118033988749895,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-p-single",
+      "formula": "=STDEV.P(5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdev-s-single",
+      "formula": "=STDEV.S(5)",
+      "kind": "error",
+      "error": "#DIV/0!",
+      "tolerance": 0
+    },
+    {
+      "id": "large-2",
+      "formula": "=LARGE(B1:B4,2)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "small-2",
+      "formula": "=SMALL(B1:B4,2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-desc",
+      "formula": "=RANK.EQ(3,B1:B4)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-asc",
+      "formula": "=RANK.EQ(3,B1:B4,1)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rank-missing",
+      "formula": "=RANK.EQ(5,B1:B4)",
+      "kind": "error",
+      "error": "#N/A",
+      "tolerance": 0
+    },
+    {
+      "id": "rank-float-exact",
+      "formula": "=RANK.EQ(0.1+0.2,C1:C1)",
+      "kind": "error",
+      "error": "#N/A",
+      "tolerance": 0
+    },
+    {
+      "id": "percentile-25",
+      "formula": "=PERCENTILE.INC(B1:B4,0.25)",
+      "kind": "number",
+      "number": 1.75,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-50",
+      "formula": "=PERCENTILE.INC(B1:B4,0.5)",
+      "kind": "number",
+      "number": 2.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-1",
+      "formula": "=QUARTILE.INC(B1:B4,1)",
+      "kind": "number",
+      "number": 1.75,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-3",
+      "formula": "=QUARTILE.INC(B1:B4,3)",
+      "kind": "number",
+      "number": 3.25,
+      "tolerance": 1e-12
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+{
+  "note": "Real-world .xlsx corpus for Prod-ready round-trip gate (TEST-ORACLE tertiary corpora)",
+  "files": [
+    {
+      "file": "SimpleScatterChart.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/SimpleScatterChart.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "WithChartSheet.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/WithChartSheet.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "WithDrawing.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/WithDrawing.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "ExcelPivotTableSample.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/ExcelPivotTableSample.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "WithTable.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/WithTable.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "ExcelTables.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/ExcelTables.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "comments.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/comments.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "WithConditionalFormatting.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/WithConditionalFormatting.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "DataValidations-49244.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/DataValidations-49244.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "shared_formulas.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/shared_formulas.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "FormulaEvalTestData_Copy.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/FormulaEvalTestData_Copy.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "Themes.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/Themes.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "unicodeSheetName.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/unicodeSheetName.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "DateFormatTests.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/DateFormatTests.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "MatrixFormulaEvalTestData.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/MatrixFormulaEvalTestData.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "62629_toMerge.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/62629_toMerge.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "CustomXMLMapping-singleattributenamespace.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/CustomXMLMapping-singleattributenamespace.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "sharedhyperlink.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/sharedhyperlink.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "NewlineInFormulas.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/NewlineInFormulas.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "noSharedStringTable.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/noSharedStringTable.xlsx",
+      "license": "Apache-2.0"
+    },
+    {
+      "file": "WithTwoCharts.xlsx",
+      "source": "apache/poi test-data/spreadsheet",
+      "url": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/WithTwoCharts.xlsx",
+      "license": "Apache-2.0"
+    }
+  ]
+}

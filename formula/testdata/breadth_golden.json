@@ -1,0 +1,1461 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "B5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 7
+    },
+    {
+      "coord": "G3",
+      "kind": "number",
+      "number": 9
+    },
+    {
+      "coord": "J1",
+      "kind": "text",
+      "text": "{\"Price\": 12.5, \"Name\": \"Widget\"}"
+    },
+    {
+      "coord": "J2",
+      "kind": "text",
+      "text": "Name"
+    },
+    {
+      "coord": "K1",
+      "kind": "text",
+      "text": "Qty: 4\nPrice: 9.5"
+    },
+    {
+      "coord": "K2",
+      "kind": "text",
+      "text": "<books><book id=\"1\"><title>Go</title></book><book id=\"2\"><title>Calc</title></book></books>"
+    }
+  ],
+  "cases": [
+    {
+      "id": "bit-and",
+      "formula": "=BITAND(13,25)",
+      "kind": "number",
+      "number": 9,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bit-or",
+      "formula": "=BITOR(13,25)",
+      "kind": "number",
+      "number": 29,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bit-xor",
+      "formula": "=BITXOR(13,25)",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bit-lshift",
+      "formula": "=BITLSHIFT(4,2)",
+      "kind": "number",
+      "number": 16,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bit-rshift",
+      "formula": "=BITRSHIFT(13,2)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bin2dec",
+      "formula": "=BIN2DEC(\"1100100\")",
+      "kind": "number",
+      "number": 100,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "bin2dec-neg",
+      "formula": "=BIN2DEC(\"1111111111\")",
+      "kind": "number",
+      "number": -1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "hex2dec",
+      "formula": "=HEX2DEC(\"FF\")",
+      "kind": "number",
+      "number": 255,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "hex2dec-neg",
+      "formula": "=HEX2DEC(\"FFFFFFFFFF\")",
+      "kind": "number",
+      "number": -1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "oct2dec",
+      "formula": "=OCT2DEC(\"144\")",
+      "kind": "number",
+      "number": 100,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "imabs",
+      "formula": "=IMABS(\"3+4i\")",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "imreal",
+      "formula": "=IMREAL(\"3+4i\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "imaginary",
+      "formula": "=IMAGINARY(\"3+4i\")",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "imreal-exp",
+      "formula": "=IMREAL(IMEXP(\"i\"))",
+      "kind": "number",
+      "number": 0.54030230586814,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "imag-div",
+      "formula": "=IMAGINARY(IMDIV(\"3+4i\",\"1+2i\"))",
+      "kind": "number",
+      "number": -0.4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "delta-eq",
+      "formula": "=DELTA(1,1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "delta-ne",
+      "formula": "=DELTA(1,2)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gestep-ge",
+      "formula": "=GESTEP(5,4)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gestep-lt",
+      "formula": "=GESTEP(-1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "convert-lbm-kg",
+      "formula": "=CONVERT(1,\"lbm\",\"kg\")",
+      "kind": "number",
+      "number": 0.45359237,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "convert-c-f",
+      "formula": "=CONVERT(100,\"C\",\"F\")",
+      "kind": "number",
+      "number": 212,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "convert-km-m",
+      "formula": "=CONVERT(1,\"km\",\"m\")",
+      "kind": "number",
+      "number": 1000,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "convert-day-hr",
+      "formula": "=CONVERT(1,\"day\",\"hr\")",
+      "kind": "number",
+      "number": 24,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "besselj0",
+      "formula": "=BESSELJ(1,0)",
+      "kind": "number",
+      "number": 0.7651976837548592,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "besseli0",
+      "formula": "=BESSELI(1,0)",
+      "kind": "number",
+      "number": 1.2660658480342601,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "bessely0",
+      "formula": "=BESSELY(1,0)",
+      "kind": "number",
+      "number": 0.08825697139770806,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "besselk0",
+      "formula": "=BESSELK(1,0)",
+      "kind": "number",
+      "number": 0.421024421083418,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "erf-05",
+      "formula": "=ERF(0.5)",
+      "kind": "number",
+      "number": 0.5204998778130465,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "erf-0-1",
+      "formula": "=ERF(0,1)",
+      "kind": "number",
+      "number": 0.8427007929497149,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "erfc-0",
+      "formula": "=ERFC(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "erf-precise",
+      "formula": "=ERF.PRECISE(0.5)",
+      "kind": "number",
+      "number": 0.5204998778130465,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "dec2bin-neg",
+      "formula": "=DEC2BIN(-1)",
+      "kind": "text",
+      "text": "1111111111"
+    },
+    {
+      "id": "dec2bin-pad",
+      "formula": "=DEC2BIN(9,4)",
+      "kind": "text",
+      "text": "1001"
+    },
+    {
+      "id": "dec2hex-pad",
+      "formula": "=DEC2HEX(255,4)",
+      "kind": "text",
+      "text": "00FF"
+    },
+    {
+      "id": "bin2hex-neg",
+      "formula": "=BIN2HEX(\"1111111111\")",
+      "kind": "text",
+      "text": "FFFFFFFFFF"
+    },
+    {
+      "id": "complex",
+      "formula": "=COMPLEX(3,4)",
+      "kind": "text",
+      "text": "3+4i"
+    },
+    {
+      "id": "complex-j",
+      "formula": "=COMPLEX(3,-4,\"j\")",
+      "kind": "text",
+      "text": "3-4j"
+    },
+    {
+      "id": "imsum",
+      "formula": "=IMSUM(\"3+4i\",\"5-3i\")",
+      "kind": "text",
+      "text": "8+i"
+    },
+    {
+      "id": "improduct",
+      "formula": "=IMPRODUCT(\"3+4i\",\"1-2i\")",
+      "kind": "text",
+      "text": "11-2i"
+    },
+    {
+      "id": "impower",
+      "formula": "=IMPOWER(\"3+4i\",2)",
+      "kind": "text",
+      "text": "-7+24i"
+    },
+    {
+      "id": "imconjugate",
+      "formula": "=IMCONJUGATE(\"3+4i\")",
+      "kind": "text",
+      "text": "3-4i"
+    },
+    {
+      "id": "sumsq",
+      "formula": "=SUMSQ(3,4)",
+      "kind": "number",
+      "number": 25,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumx2my2",
+      "formula": "=SUMX2MY2({2,3,9},{6,5,11})",
+      "kind": "number",
+      "number": -88,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumx2py2",
+      "formula": "=SUMX2PY2({2,3,9},{6,5,11})",
+      "kind": "number",
+      "number": 276,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sumxmy2",
+      "formula": "=SUMXMY2({2,3,9},{6,5,11})",
+      "kind": "number",
+      "number": 24,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "seriessum",
+      "formula": "=SERIESSUM(2,0,1,{1,2,3})",
+      "kind": "number",
+      "number": 17,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sqrtpi",
+      "formula": "=SQRTPI(1)",
+      "kind": "number",
+      "number": 1.7724538509055159,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "multinomial",
+      "formula": "=MULTINOMIAL(2,3,4)",
+      "kind": "number",
+      "number": 1259.999999999999,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "combina",
+      "formula": "=COMBINA(4,3)",
+      "kind": "number",
+      "number": 20,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "permutationa",
+      "formula": "=PERMUTATIONA(3,2)",
+      "kind": "number",
+      "number": 9,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "iso-ceiling",
+      "formula": "=ISO.CEILING(4.3,2)",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "ceiling-precise",
+      "formula": "=CEILING.PRECISE(-4.3,2)",
+      "kind": "number",
+      "number": -4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "floor-precise",
+      "formula": "=FLOOR.PRECISE(-4.3,2)",
+      "kind": "number",
+      "number": -6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "asinh1",
+      "formula": "=ASINH(1)",
+      "kind": "number",
+      "number": 0.8813735870195429,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "acosh2",
+      "formula": "=ACOSH(2)",
+      "kind": "number",
+      "number": 1.3169578969248166,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "atanh05",
+      "formula": "=ATANH(0.5)",
+      "kind": "number",
+      "number": 0.5493061443340549,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "acot1",
+      "formula": "=ACOT(1)",
+      "kind": "number",
+      "number": 0.7853981633974483,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "acot-neg1",
+      "formula": "=ACOT(-1)",
+      "kind": "number",
+      "number": 2.356194490192345,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "acoth2",
+      "formula": "=ACOTH(2)",
+      "kind": "number",
+      "number": 0.5493061443340549,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "cot-pi4",
+      "formula": "=COT(PI()/4)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sec0",
+      "formula": "=SEC(0)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "csc-pi2",
+      "formula": "=CSC(PI()/2)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coth1",
+      "formula": "=COTH(1)",
+      "kind": "number",
+      "number": 1.3130352854993315,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "sech1",
+      "formula": "=SECH(1)",
+      "kind": "number",
+      "number": 0.6480542736638855,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "csch1",
+      "formula": "=CSCH(1)",
+      "kind": "number",
+      "number": 0.8509181282393216,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mdeterm2",
+      "formula": "=MDETERM({1,2;3,4})",
+      "kind": "number",
+      "number": -2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "minverse-det",
+      "formula": "=MDETERM(MINVERSE({4,7;2,6}))",
+      "kind": "number",
+      "number": 0.10000000000000002,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "sqrtpi-neg-err",
+      "formula": "=SQRTPI(-1)",
+      "kind": "error",
+      "error": "#NUM!"
+    },
+    {
+      "id": "atanh-one-err",
+      "formula": "=ATANH(1)",
+      "kind": "error",
+      "error": "#NUM!"
+    },
+    {
+      "id": "mdeterm-shape-err",
+      "formula": "=MDETERM({1,2,3;4,5,6})",
+      "kind": "error",
+      "error": "#VALUE!"
+    },
+    {
+      "id": "beta-cdf",
+      "formula": "=BETA.DIST(0.5,2,2,TRUE)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "beta-pdf",
+      "formula": "=BETA.DIST(0.5,2,2,FALSE)",
+      "kind": "number",
+      "number": 1.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "beta-inv",
+      "formula": "=BETA.INV(0.5,2,2)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "binom-pdf",
+      "formula": "=BINOM.DIST(6,10,0.5,FALSE)",
+      "kind": "number",
+      "number": 0.20507812500000006,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "binom-cdf",
+      "formula": "=BINOM.DIST(6,10,0.5,TRUE)",
+      "kind": "number",
+      "number": 0.828125,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "binom-range",
+      "formula": "=BINOM.DIST.RANGE(10,0.5,4,6)",
+      "kind": "number",
+      "number": 0.65625,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "binom-inv",
+      "formula": "=BINOM.INV(10,0.5,0.5)",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "chisq-inv",
+      "formula": "=CHISQ.INV(0.95,1)",
+      "kind": "number",
+      "number": 3.8414588206941236,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "chisq-inv-rt",
+      "formula": "=CHISQ.INV.RT(0.05,1)",
+      "kind": "number",
+      "number": 3.8414588206941236,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "chisq-dist-rt",
+      "formula": "=CHISQ.DIST.RT(3.841458820694124,1)",
+      "kind": "number",
+      "number": 0.05000000000000017,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "chisq-test",
+      "formula": "=CHISQ.TEST({10,20},{12,18})",
+      "kind": "number",
+      "number": 0.45605654025025594,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "conf-norm",
+      "formula": "=CONFIDENCE.NORM(0.05,2.5,50)",
+      "kind": "number",
+      "number": 0.6929519121748386,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "expon-true",
+      "formula": "=EXPON.DIST(1,0.5,TRUE)",
+      "kind": "number",
+      "number": 0.3934693402873666,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "expon-false",
+      "formula": "=EXPON.DIST(1,0.5,FALSE)",
+      "kind": "number",
+      "number": 0.3032653298563167,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gamma5",
+      "formula": "=GAMMA(5)",
+      "kind": "number",
+      "number": 24,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gammaln5",
+      "formula": "=GAMMALN(5)",
+      "kind": "number",
+      "number": 3.1780538303479458,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gamma-dist",
+      "formula": "=GAMMA.DIST(2,3,2,TRUE)",
+      "kind": "number",
+      "number": 0.08030139707139419,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "hypgeom-cdf",
+      "formula": "=HYPGEOM.DIST(1,4,8,20,TRUE)",
+      "kind": "number",
+      "number": 0.46542827657378727,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "negbinom-pdf",
+      "formula": "=NEGBINOM.DIST(10,5,0.25,FALSE)",
+      "kind": "number",
+      "number": 0.05504866037517785,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "poisson-pdf",
+      "formula": "=POISSON.DIST(2,5,FALSE)",
+      "kind": "number",
+      "number": 0.08422433748856833,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "poisson-cdf",
+      "formula": "=POISSON.DIST(2,5,TRUE)",
+      "kind": "number",
+      "number": 0.12465201948308113,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weibull-true",
+      "formula": "=WEIBULL.DIST(105,20,100,TRUE)",
+      "kind": "number",
+      "number": 0.929581390069277,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "fisher075",
+      "formula": "=FISHER(0.75)",
+      "kind": "number",
+      "number": 0.9729550745276566,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "fisher-roundtrip",
+      "formula": "=FISHERINV(FISHER(0.75))",
+      "kind": "number",
+      "number": 0.75,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "lognorm-cdf",
+      "formula": "=LOGNORM.DIST(2,0,1,TRUE)",
+      "kind": "number",
+      "number": 0.7558914042144174,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "f-inv-cdf",
+      "formula": "=F.DIST(F.INV(0.7,3,8),3,8,TRUE)",
+      "kind": "number",
+      "number": 0.7,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "f-inv-tail",
+      "formula": "=F.DIST.RT(F.INV(0.7,3,8),3,8)",
+      "kind": "number",
+      "number": 0.30000000000000004,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "f-invrt-match",
+      "formula": "=F.INV.RT(0.3,3,8)-F.INV(0.7,3,8)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "gamma-inv-roundtrip",
+      "formula": "=GAMMA.INV(GAMMA.DIST(2,3,2,TRUE),3,2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "lognorm-norm",
+      "formula": "=LOGNORM.DIST(2,0,1,TRUE)-NORM.DIST(LN(2),0,1,TRUE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "t-dist-rt",
+      "formula": "=T.DIST.RT(T.INV(0.975,10),10)",
+      "kind": "number",
+      "number": 0.025000000000000005,
+      "tolerance": 0.000001
+    },
+    {
+      "id": "t-dist-2t",
+      "formula": "=T.DIST.2T(T.INV.2T(0.05,10),10)",
+      "kind": "number",
+      "number": 0.05000000000000001,
+      "tolerance": 0.000001
+    },
+    {
+      "id": "t-test-tails",
+      "formula": "=T.TEST({1,2,3,4},{2,4,5,8},2,1)-2*T.TEST({1,2,3,4},{2,4,5,8},1,1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "conf-t-match",
+      "formula": "=CONFIDENCE.T(0.05,2.5,50)-T.INV.2T(0.05,49)*2.5/SQRT(50)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "ztest-match",
+      "formula": "=Z.TEST({3,6,7,8,6,5,4,2,1,9},4)-(1-NORM.S.DIST((AVERAGE(3,6,7,8,6,5,4,2,1,9)-4)/(STDEV(3,6,7,8,6,5,4,2,1,9)/SQRT(10)),TRUE))",
+      "kind": "number",
+      "number": 1.1102230246251565e-16,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "chisq-test-err",
+      "formula": "=CHISQ.TEST({10,20},{12})",
+      "kind": "error",
+      "error": "#N/A"
+    },
+    {
+      "id": "f-test-err",
+      "formula": "=F.TEST({1},{2})",
+      "kind": "error",
+      "error": "#DIV/0!"
+    },
+    {
+      "id": "geomean",
+      "formula": "=GEOMEAN(4,9)",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "harmean",
+      "formula": "=HARMEAN(4,9)",
+      "kind": "number",
+      "number": 5.538461538461538,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trimmean",
+      "formula": "=TRIMMEAN({1,2,3,4,100},0.4)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "skew",
+      "formula": "=SKEW(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "skew-p",
+      "formula": "=SKEW.P(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "kurt",
+      "formula": "=KURT(1,2,3,4,5)",
+      "kind": "number",
+      "number": -1.1999999999999984,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "standardize",
+      "formula": "=STANDARDIZE(42,40,1.5)",
+      "kind": "number",
+      "number": 1.3333333333333333,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentrank-inc",
+      "formula": "=PERCENTRANK.INC(B1:B5,3)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentrank-inc-mid",
+      "formula": "=PERCENTRANK.INC(B1:B5,2.5)",
+      "kind": "number",
+      "number": 0.375,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentrank-exc",
+      "formula": "=PERCENTRANK.EXC(B1:B5,3)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentrank-exc-mid",
+      "formula": "=PERCENTRANK.EXC(B1:B5,2.5)",
+      "kind": "number",
+      "number": 0.416,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "linest-slope",
+      "formula": "=INDEX(LINEST({2,4,6,8},{1,2,3,4}),1,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "linest-intercept",
+      "formula": "=INDEX(LINEST({2,4,6,8},{1,2,3,4}),1,2)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "linest-r2",
+      "formula": "=INDEX(LINEST({2,4,6,8},{1,2,3,4},TRUE,TRUE),3,1)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "linest-df",
+      "formula": "=INDEX(LINEST({2,4,6,8},{1,2,3,4},TRUE,TRUE),4,2)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "logest-m",
+      "formula": "=INDEX(LOGEST({6,18,54,162},{1,2,3,4}),1,1)",
+      "kind": "number",
+      "number": 2.9999999999999996,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "logest-b",
+      "formula": "=INDEX(LOGEST({6,18,54,162},{1,2,3,4}),1,2)",
+      "kind": "number",
+      "number": 2.000000000000001,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "trend-sum",
+      "formula": "=SUM(TREND({2,4,6,8},{1,2,3,4},{5,6}))",
+      "kind": "number",
+      "number": 22,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "growth-sum",
+      "formula": "=SUM(GROWTH({2,4,8,16},{1,2,3,4},{5,6}))",
+      "kind": "number",
+      "number": 95.99999999999996,
+      "tolerance": 0.000001
+    },
+    {
+      "id": "steyx",
+      "formula": "=STEYX({1,2,3,3},{1,2,3,4})",
+      "kind": "number",
+      "number": 0.3872983346207416,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "stdev-alias",
+      "formula": "=STDEV(1,2,3,4,5)-STDEV.S(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdevp-alias",
+      "formula": "=STDEVP(1,2,3,4,5)-STDEV.P(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "var-alias",
+      "formula": "=VAR(1,2,3,4,5)-VAR.S(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "varp-alias",
+      "formula": "=VARP(1,2,3,4,5)-VAR.P(1,2,3,4,5)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "mode-alias",
+      "formula": "=MODE(1,2,2,3)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentile-alias",
+      "formula": "=PERCENTILE(B1:B5,0.5)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "quartile-alias",
+      "formula": "=QUARTILE(B1:B5,1)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "percentrank-alias",
+      "formula": "=PERCENTRANK(B1:B5,3)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "covar-alias",
+      "formula": "=COVAR({1,2,3},{2,4,6})",
+      "kind": "number",
+      "number": 1.3333333333333333,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "forecast-alias",
+      "formula": "=FORECAST(5,{2,4,6,8},{1,2,3,4})",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "normdist-alias",
+      "formula": "=NORMDIST(0,0,1,TRUE)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "normsdist-alias",
+      "formula": "=NORMSDIST(0)",
+      "kind": "number",
+      "number": 0.5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "tinv-alias",
+      "formula": "=TINV(0.05,10)-T.INV.2T(0.05,10)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "chiinv-alias",
+      "formula": "=CHIINV(0.05,1)-CHISQ.INV.RT(0.05,1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "finv-alias",
+      "formula": "=FINV(0.05,3,8)-F.INV.RT(0.05,3,8)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "binomdist-alias",
+      "formula": "=BINOMDIST(6,10,0.5,FALSE)-BINOM.DIST(6,10,0.5,FALSE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "poisson-alias",
+      "formula": "=POISSON(2,5,FALSE)-POISSON.DIST(2,5,FALSE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "expondist-alias",
+      "formula": "=EXPONDIST(1,0.5,TRUE)-EXPON.DIST(1,0.5,TRUE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weibull-alias",
+      "formula": "=WEIBULL(105,20,100,TRUE)-WEIBULL.DIST(105,20,100,TRUE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "gammadist-alias",
+      "formula": "=GAMMADIST(2,3,2,TRUE)-GAMMA.DIST(2,3,2,TRUE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "hypgeomdist-alias",
+      "formula": "=HYPGEOMDIST(1,4,8,20)-HYPGEOM.DIST(1,4,8,20,FALSE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "betadist-alias",
+      "formula": "=BETADIST(0.5,2,2)-BETA.DIST(0.5,2,2,TRUE)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "confidence-alias",
+      "formula": "=CONFIDENCE(0.05,2.5,50)-CONFIDENCE.NORM(0.05,2.5,50)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdeva",
+      "formula": "=STDEVA(1,2,TRUE)",
+      "kind": "number",
+      "number": 0.5773502691896258,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "vara",
+      "formula": "=VARA(1,2,TRUE)",
+      "kind": "number",
+      "number": 0.3333333333333335,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "stdevpa",
+      "formula": "=STDEVPA(1,2,TRUE)",
+      "kind": "number",
+      "number": 0.4714045207910317,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "varpa",
+      "formula": "=VARPA(1,2,TRUE)",
+      "kind": "number",
+      "number": 0.2222222222222222,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "price-par",
+      "formula": "=PRICE(DATE(2020,1,1),DATE(2022,1,1),0.05,0.05,100,2,0)",
+      "kind": "number",
+      "number": 100.00000000000003,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "yield-roundtrip",
+      "formula": "=YIELD(DATE(2020,1,1),DATE(2022,1,1),0.05,PRICE(DATE(2020,1,1),DATE(2022,1,1),0.05,0.06,100,2,0),100,2,0)",
+      "kind": "number",
+      "number": 0.06000000000000019,
+      "tolerance": 1e-7
+    },
+    {
+      "id": "coupon-ncd",
+      "formula": "=COUPNCD(DATE(2020,3,1),DATE(2022,1,1),2,0)-DATE(2020,7,1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coupon-pcd",
+      "formula": "=COUPPCD(DATE(2020,3,1),DATE(2022,1,1),2,0)-DATE(2020,1,1)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coupon-num",
+      "formula": "=COUPNUM(DATE(2020,3,1),DATE(2022,1,1),2,0)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coupon-days",
+      "formula": "=COUPDAYS(DATE(2020,3,1),DATE(2022,1,1),2,0)",
+      "kind": "number",
+      "number": 180,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coupon-daybs",
+      "formula": "=COUPDAYBS(DATE(2020,3,1),DATE(2022,1,1),2,0)",
+      "kind": "number",
+      "number": 60,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "coupon-daysnc",
+      "formula": "=COUPDAYSNC(DATE(2020,3,1),DATE(2022,1,1),2,0)",
+      "kind": "number",
+      "number": 120,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "duration",
+      "formula": "=DURATION(DATE(2020,1,1),DATE(2022,1,1),0,0.04,2,0)",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "mduration",
+      "formula": "=MDURATION(DATE(2020,1,1),DATE(2022,1,1),0,0.04,2,0)",
+      "kind": "number",
+      "number": 1.9607843137254901,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "accrint",
+      "formula": "=ACCRINT(DATE(2020,1,1),DATE(2020,7,1),DATE(2020,4,1),0.1,1000,2,0)",
+      "kind": "number",
+      "number": 25,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "accrintm",
+      "formula": "=ACCRINTM(DATE(2020,1,1),DATE(2020,4,1),0.1,1000,0)",
+      "kind": "number",
+      "number": 25,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "amordegrc-default",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,1,0.15,1)",
+      "kind": "number",
+      "number": 776,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-period0",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,0,0.15,1)",
+      "kind": "number",
+      "number": 330,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-period5",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,5,0.15,1)",
+      "kind": "number",
+      "number": 158,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-salvage0",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),0,6,0.15,1)",
+      "kind": "number",
+      "number": 158,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-gap",
+      "formula": "=AMORDEGRC(9940.54,DATE(2019,3,31),DATE(2020,3,30),4677,1,0.441321,0)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-doc",
+      "formula": "=AMORDEGRC(50000,DATE(2003,1,1),DATE(2003,12,31),500,6,0.15,1)",
+      "kind": "number",
+      "number": 2388,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amordegrc-basis4",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,0,0.15,4)",
+      "kind": "number",
+      "number": 328,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "amorlinc",
+      "formula": "=AMORLINC(50000,DATE(2003,1,1),DATE(2003,12,31),500,1,0.15,1)",
+      "kind": "number",
+      "number": 7500,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "tbillprice",
+      "formula": "=TBILLPRICE(DATE(2020,1,1),DATE(2020,4,1),0.05)",
+      "kind": "number",
+      "number": 98.73611111111111,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "tbilleq",
+      "formula": "=TBILLEQ(DATE(2020,1,1),DATE(2020,4,1),0.05)",
+      "kind": "number",
+      "number": 0.05134336756224504,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "tbillyield",
+      "formula": "=TBILLYIELD(DATE(2020,1,1),DATE(2020,4,1),98.73611111111111)",
+      "kind": "number",
+      "number": 0.05064003376002296,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "cumipmt-princ",
+      "formula": "=CUMIPMT(0.1/12,360,100000,1,12,0)+CUMPRINC(0.1/12,360,100000,1,12,0)-PMT(0.1/12,360,100000)*12",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-8
+    },
+    {
+      "id": "ispmt",
+      "formula": "=ISPMT(0.1,1,4,1000)",
+      "kind": "number",
+      "number": -75,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "pduration",
+      "formula": "=PDURATION(0.05,100,200)",
+      "kind": "number",
+      "number": 14.206699082890445,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "rri",
+      "formula": "=RRI(10,100,200)",
+      "kind": "number",
+      "number": 0.07177346253629313,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "fvschedule",
+      "formula": "=FVSCHEDULE(100,{0.05,0.1})",
+      "kind": "number",
+      "number": 115.50000000000001,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "pricemat-yieldmat",
+      "formula": "=YIELDMAT(DATE(2020,1,1),DATE(2020,7,1),DATE(2019,7,1),0.05,PRICEMAT(DATE(2020,1,1),DATE(2020,7,1),DATE(2019,7,1),0.05,0.06,0),0)-0.06",
+      "kind": "number",
+      "number": 1.0408340855860843e-16,
+      "tolerance": 1e-9
+    },
+    {
+      "id": "oddfyield-roundtrip",
+      "formula": "=ODDFYIELD(DATE(2020,1,1),DATE(2022,1,1),DATE(2019,7,1),DATE(2020,7,1),0.05,ODDFPRICE(DATE(2020,1,1),DATE(2022,1,1),DATE(2019,7,1),DATE(2020,7,1),0.05,0.06,100,2,0),100,2,0)",
+      "kind": "number",
+      "number": 0.06000000000070099,
+      "tolerance": 0.00001
+    },
+    {
+      "id": "amordegrc-life-err",
+      "formula": "=AMORDEGRC(2400,DATE(2008,8,19),DATE(2008,12,31),300,1,0.5,1)",
+      "kind": "error",
+      "error": "#NUM!"
+    },
+    {
+      "id": "encodeurl",
+      "formula": "=ENCODEURL(\"Hello World/ä\")",
+      "kind": "text",
+      "text": "Hello%20World%2F%C3%A4"
+    },
+    {
+      "id": "bahttext-0",
+      "formula": "=BAHTTEXT(0)",
+      "kind": "text",
+      "text": "ศูนย์บาทถ้วน"
+    },
+    {
+      "id": "bahttext-21",
+      "formula": "=BAHTTEXT(21)",
+      "kind": "text",
+      "text": "ยี่สิบเอ็ดบาทถ้วน"
+    },
+    {
+      "id": "bahttext-100",
+      "formula": "=BAHTTEXT(100)",
+      "kind": "text",
+      "text": "หนึ่งร้อยบาทถ้วน"
+    },
+    {
+      "id": "bahttext-neg",
+      "formula": "=BAHTTEXT(-5.25)",
+      "kind": "text",
+      "text": "ลบห้าบาทยี่สิบห้าสตางค์"
+    },
+    {
+      "id": "leftb",
+      "formula": "=LEFTB(\"abcdef\",3)",
+      "kind": "text",
+      "text": "abc"
+    },
+    {
+      "id": "rightb",
+      "formula": "=RIGHTB(\"abcdef\",2)",
+      "kind": "text",
+      "text": "ef"
+    },
+    {
+      "id": "midb",
+      "formula": "=MIDB(\"abcdef\",2,3)",
+      "kind": "text",
+      "text": "bcd"
+    },
+    {
+      "id": "filterxml-single",
+      "formula": "=FILTERXML(K2,\"//book[@id='2']/title\")",
+      "kind": "text",
+      "text": "Calc"
+    },
+    {
+      "id": "lenb",
+      "formula": "=LENB(\"abc\")",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "filterxml-array-1",
+      "formula": "=INDEX(FILTERXML(K2,\"//book/title\"),1,1)",
+      "kind": "text",
+      "text": "Go"
+    },
+    {
+      "id": "filterxml-array-2",
+      "formula": "=INDEX(FILTERXML(K2,\"//book/title\"),2,1)",
+      "kind": "text",
+      "text": "Calc"
+    },
+    {
+      "id": "trimrange-rows",
+      "formula": "=ROWS(TRIMRANGE(E1:H4))",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trimrange-cols",
+      "formula": "=COLUMNS(TRIMRANGE(E1:H4))",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trimrange-value",
+      "formula": "=INDEX(TRIMRANGE(E1:H4),1,1)",
+      "kind": "number",
+      "number": 7,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "trimrange-leading",
+      "formula": "=ROWS(TRIMRANGE(E1:H4,1,0))",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "filterxml-missing-err",
+      "formula": "=FILTERXML(K2,\"//nope\")",
+      "kind": "error",
+      "error": "#VALUE!"
+    },
+    {
+      "id": "fieldvalue-missing-err",
+      "formula": "=FIELDVALUE(J1,\"Missing\")",
+      "kind": "error",
+      "error": "#FIELD!"
+    }
+  ]
+}

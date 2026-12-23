@@ -1,0 +1,33 @@
+# Graphify is local developer tooling, not part of the shipped library.
+graphify-out/
+AGENTS.md
+
+# Screenshot / tool scratch output
+.screenshots/
+
+# Excel oracle scratch output
+.oracle-tmp/
+
+# Go build and test artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+*.prof
+coverage.*
+
+# Dependencies and local workspace files
+/vendor/
+go.work
+go.work.sum
+
+# Editor and OS metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

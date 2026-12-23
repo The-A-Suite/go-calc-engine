@@ -1,0 +1,45 @@
+package formula
+
+import "github.com/The-A-Suite/go-calc-engine/cell"
+
+func builtinDate(vm *VM, args []Value) cell.CellValue {
+	y, errv := vm.intArg(args[0])
+	if errv != nil {
+		return *errv
+	}
+	m, errv := vm.intArg(args[1])
+	if errv != nil {
+		return *errv
+	}
+	d, errv := vm.intArg(args[2])
+	if errv != nil {
+		return *errv
+	}
+	serial, ec := vm.dateToSerial(y, m, d)
+	if ec != cell.ErrNone {
+		return cell.NewError(ec)
+	}
+	return cell.NewNumber(float64(serial))
+}
+
+func builtinYear(vm *VM, args []Value) cell.CellValue  { return datePart(vm, args[0], 0) }
+func builtinMonth(vm *VM, args []Value) cell.CellValue { return datePart(vm, args[0], 1) }
+func builtinDay(vm *VM, args []Value) cell.CellValue   { return datePart(vm, args[0], 2) }
+
+func datePart(vm *VM, v Value, part int) cell.CellValue {
+	f, errv := vm.numOf(v)
+	if errv != nil {
+		return *errv
+	}
+	y, m, d, ec := vm.serialToDate(f)
+	if ec != cell.ErrNone {
+		return cell.NewError(ec)
+	}
+	switch part {
+	case 0:
+		return cell.NewNumber(float64(y))
+	case 1:
+		return cell.NewNumber(float64(m))
+	}
+	return cell.NewNumber(float64(d))
+}

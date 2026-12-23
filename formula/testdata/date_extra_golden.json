@@ -1,0 +1,832 @@
+{
+  "meta": {
+    "dateSystem": "1900",
+    "excelVersion": "16.0 (build 20625)",
+    "generated": "2026-12-22",
+    "group": "date",
+    "locale": "en-US",
+    "role": "ground truth (Microsoft Excel desktop via Windows VM, ADR-0007)",
+    "source": "desktop-vm"
+  },
+  "layout": [
+    {
+      "coord": "A1",
+      "kind": "text",
+      "text": "x"
+    },
+    {
+      "coord": "AA1",
+      "kind": "text",
+      "text": "  Hello World  "
+    },
+    {
+      "coord": "AB1",
+      "kind": "number",
+      "number": 43831
+    },
+    {
+      "coord": "B1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "C1",
+      "kind": "number",
+      "number": 0.3
+    },
+    {
+      "coord": "F1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "G1",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H1",
+      "kind": "text",
+      "text": "alpha"
+    },
+    {
+      "coord": "I1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "J1",
+      "kind": "bool",
+      "bool": true
+    },
+    {
+      "coord": "K1",
+      "kind": "number",
+      "number": -70000
+    },
+    {
+      "coord": "M1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "N1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "O1",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "P1",
+      "kind": "number",
+      "number": 0.25
+    },
+    {
+      "coord": "Q1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "R1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "S1",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "T1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "V1",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "W1",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "X1",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y1",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "Z1",
+      "kind": "number",
+      "number": 1
+    },
+    {
+      "coord": "AA2",
+      "kind": "text",
+      "text": "a,b,c"
+    },
+    {
+      "coord": "AB2",
+      "kind": "number",
+      "number": 44197
+    },
+    {
+      "coord": "B2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "C2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "F2",
+      "kind": "number",
+      "number": 2
+    },
+    {
+      "coord": "G2",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "H2",
+      "kind": "text",
+      "text": "beta"
+    },
+    {
+      "coord": "I2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "J2",
+      "kind": "bool",
+      "bool": false
+    },
+    {
+      "coord": "K2",
+      "kind": "number",
+      "number": 12000
+    },
+    {
+      "coord": "M2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "N2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "O2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "P2",
+      "kind": "number",
+      "number": 0.5
+    },
+    {
+      "coord": "Q2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "R2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "S2",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "T2",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "V2",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W2",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X2",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y2",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "AA3",
+      "kind": "text",
+      "text": "123.45"
+    },
+    {
+      "coord": "AB3",
+      "kind": "number",
+      "number": 44562
+    },
+    {
+      "coord": "B3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "C3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "F3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "G3",
+      "kind": "text",
+      "text": "a"
+    },
+    {
+      "coord": "H3",
+      "kind": "text",
+      "text": "gamma"
+    },
+    {
+      "coord": "I3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "K3",
+      "kind": "number",
+      "number": 15000
+    },
+    {
+      "coord": "M3",
+      "kind": "number",
+      "number": 100
+    },
+    {
+      "coord": "N3",
+      "kind": "number",
+      "number": 200
+    },
+    {
+      "coord": "O3",
+      "kind": "number",
+      "number": 300
+    },
+    {
+      "coord": "P3",
+      "kind": "number",
+      "number": 0.75
+    },
+    {
+      "coord": "Q3",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "R3",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "S3",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "T3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "V3",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W3",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "X3",
+      "kind": "text",
+      "text": "apple"
+    },
+    {
+      "coord": "Y3",
+      "kind": "number",
+      "number": 15
+    },
+    {
+      "coord": "Z3",
+      "kind": "number",
+      "number": 3
+    },
+    {
+      "coord": "AA4",
+      "kind": "text",
+      "text": "2024-01-02"
+    },
+    {
+      "coord": "AB4",
+      "kind": "number",
+      "number": 44927
+    },
+    {
+      "coord": "B4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "F4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "G4",
+      "kind": "text",
+      "text": "b"
+    },
+    {
+      "coord": "K4",
+      "kind": "number",
+      "number": 18000
+    },
+    {
+      "coord": "Q4",
+      "kind": "text",
+      "text": "date"
+    },
+    {
+      "coord": "R4",
+      "kind": "number",
+      "number": 40
+    },
+    {
+      "coord": "S4",
+      "kind": "number",
+      "number": 10
+    },
+    {
+      "coord": "T4",
+      "kind": "number",
+      "number": 7
+    },
+    {
+      "coord": "V4",
+      "kind": "number",
+      "number": 4
+    },
+    {
+      "coord": "W4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "X4",
+      "kind": "text",
+      "text": "cherry"
+    },
+    {
+      "coord": "Y4",
+      "kind": "number",
+      "number": 20
+    },
+    {
+      "coord": "AA5",
+      "kind": "text",
+      "text": "AbC dEf"
+    },
+    {
+      "coord": "AB5",
+      "kind": "number",
+      "number": 45292
+    },
+    {
+      "coord": "F5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "K5",
+      "kind": "number",
+      "number": 21000
+    },
+    {
+      "coord": "V5",
+      "kind": "number",
+      "number": 5
+    },
+    {
+      "coord": "W5",
+      "kind": "number",
+      "number": 30
+    },
+    {
+      "coord": "X5",
+      "kind": "text",
+      "text": "banana"
+    },
+    {
+      "coord": "Y5",
+      "kind": "number",
+      "number": 25
+    },
+    {
+      "coord": "AB6",
+      "kind": "number",
+      "number": 45658
+    },
+    {
+      "coord": "K6",
+      "kind": "number",
+      "number": 26000
+    }
+  ],
+  "cases": [
+    {
+      "id": "date-basic",
+      "formula": "=DATE(2024,1,1)",
+      "kind": "number",
+      "number": 45292,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-month-overflow",
+      "formula": "=DATE(2024,13,1)",
+      "kind": "number",
+      "number": 45658,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-month-underflow",
+      "formula": "=DATE(2024,0,15)",
+      "kind": "number",
+      "number": 45275,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-day-overflow",
+      "formula": "=DATE(2024,1,32)",
+      "kind": "number",
+      "number": 45323,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-leap",
+      "formula": "=DATE(2024,2,29)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-nonleap",
+      "formula": "=DATE(2023,2,29)",
+      "kind": "number",
+      "number": 44986,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "year",
+      "formula": "=YEAR(DATE(2024,6,15))",
+      "kind": "number",
+      "number": 2024,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "month",
+      "formula": "=MONTH(DATE(2024,6,15))",
+      "kind": "number",
+      "number": 6,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "day",
+      "formula": "=DAY(DATE(2024,6,15))",
+      "kind": "number",
+      "number": 15,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "time-basic",
+      "formula": "=TIME(12,30,0)",
+      "kind": "number",
+      "number": 0.5208333333333334,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "time-overflow",
+      "formula": "=TIME(25,0,0)",
+      "kind": "number",
+      "number": 0.04166666666666674,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "hour",
+      "formula": "=HOUR(TIME(13,45,30))",
+      "kind": "number",
+      "number": 13,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "minute",
+      "formula": "=MINUTE(TIME(13,45,30))",
+      "kind": "number",
+      "number": 45,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "second",
+      "formula": "=SECOND(TIME(13,45,30))",
+      "kind": "number",
+      "number": 30,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weekday-sun",
+      "formula": "=WEEKDAY(DATE(2024,1,1))",
+      "kind": "number",
+      "number": 2,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weekday-mon",
+      "formula": "=WEEKDAY(DATE(2024,1,1),2)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weekday-mon-zero",
+      "formula": "=WEEKDAY(DATE(2024,1,1),3)",
+      "kind": "number",
+      "number": 0,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weekday-tue",
+      "formula": "=WEEKDAY(DATE(2024,1,1),11)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weekday-tue2",
+      "formula": "=WEEKDAY(DATE(2024,1,1),16)",
+      "kind": "number",
+      "number": 3,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weeknum",
+      "formula": "=WEEKNUM(DATE(2024,1,1))",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "weeknum-monday",
+      "formula": "=WEEKNUM(DATE(2024,1,1),2)",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "isoweeknum",
+      "formula": "=ISOWEEKNUM(DATE(2024,1,1))",
+      "kind": "number",
+      "number": 1,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "edate-pos",
+      "formula": "=EDATE(DATE(2024,1,31),1)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "edate-neg",
+      "formula": "=EDATE(DATE(2024,3,31),-1)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "edate-zero",
+      "formula": "=EDATE(DATE(2024,2,29),0)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "eomonth-pos",
+      "formula": "=EOMONTH(DATE(2024,1,15),1)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "eomonth-leap",
+      "formula": "=EOMONTH(DATE(2024,1,15),1)",
+      "kind": "number",
+      "number": 45351,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "eomonth-neg",
+      "formula": "=EOMONTH(DATE(2024,1,15),-1)",
+      "kind": "number",
+      "number": 45291,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-y",
+      "formula": "=DATEDIF(DATE(2020,1,1),DATE(2024,6,15),\"Y\")",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-m",
+      "formula": "=DATEDIF(DATE(2020,1,15),DATE(2024,6,15),\"M\")",
+      "kind": "number",
+      "number": 53,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-d",
+      "formula": "=DATEDIF(DATE(2020,1,1),DATE(2024,6,15),\"D\")",
+      "kind": "number",
+      "number": 1627,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-md",
+      "formula": "=DATEDIF(DATE(2020,1,10),DATE(2024,6,15),\"MD\")",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-ym",
+      "formula": "=DATEDIF(DATE(2020,1,10),DATE(2024,6,15),\"YM\")",
+      "kind": "number",
+      "number": 5,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datedif-yd",
+      "formula": "=DATEDIF(DATE(2020,1,10),DATE(2024,6,15),\"YD\")",
+      "kind": "number",
+      "number": 157,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "days360-us",
+      "formula": "=DAYS360(DATE(2024,1,31),DATE(2024,6,15))",
+      "kind": "number",
+      "number": 135,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "days360-eu",
+      "formula": "=DAYS360(DATE(2024,1,31),DATE(2024,6,15),TRUE)",
+      "kind": "number",
+      "number": 135,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "yearfrac-30",
+      "formula": "=YEARFRAC(DATE(2020,1,1),DATE(2024,1,1))",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "yearfrac-actual",
+      "formula": "=YEARFRAC(DATE(2020,1,1),DATE(2024,1,1),1)",
+      "kind": "number",
+      "number": 3.9983579638752054,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "yearfrac-actual2",
+      "formula": "=YEARFRAC(DATE(2020,1,1),DATE(2024,1,1),3)",
+      "kind": "number",
+      "number": 4.002739726027397,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "yearfrac-eu",
+      "formula": "=YEARFRAC(DATE(2020,1,1),DATE(2024,1,1),4)",
+      "kind": "number",
+      "number": 4,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "networkdays",
+      "formula": "=NETWORKDAYS(DATE(2024,1,1),DATE(2024,1,15))",
+      "kind": "number",
+      "number": 11,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "networkdays-holiday",
+      "formula": "=NETWORKDAYS(DATE(2024,1,1),DATE(2024,1,15),DATE(2024,1,2))",
+      "kind": "number",
+      "number": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "workday",
+      "formula": "=WORKDAY(DATE(2024,1,1),5)",
+      "kind": "number",
+      "number": 45299,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "workday-negative",
+      "formula": "=WORKDAY(DATE(2024,1,15),-5)",
+      "kind": "number",
+      "number": 45299,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "workday-holiday",
+      "formula": "=WORKDAY(DATE(2024,1,1),5,DATE(2024,1,2))",
+      "kind": "number",
+      "number": 45300,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "datevalue",
+      "formula": "=DATEVALUE(AA4)",
+      "kind": "number",
+      "number": 45293,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "timevalue",
+      "formula": "=TIMEVALUE(\"13:45:30\")",
+      "kind": "number",
+      "number": 0.5732638888888889,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-add-days",
+      "formula": "=DATE(2024,1,1)+31",
+      "kind": "number",
+      "number": 45323,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-diff-serial",
+      "formula": "=DATE(2024,1,1)-DATE(2023,1,1)",
+      "kind": "number",
+      "number": 365,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "time-fraction",
+      "formula": "=1/24",
+      "kind": "number",
+      "number": 0.041666666666666664,
+      "tolerance": 1e-12
+    },
+    {
+      "id": "date-huge",
+      "formula": "=DATE(2024,12,31)",
+      "kind": "number",
+      "number": 45657,
+      "tolerance": 1e-12
+    }
+  ]
+}
