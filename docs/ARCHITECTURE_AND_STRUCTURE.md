@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.20.0)
+├── VERSION                   # Current version (1.21.0)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
@@ -105,6 +105,8 @@ formula package owns all parsing/evaluation semantics.
 ├── cmd/calc-engine/          # headless CLI and JSON HTTP server
 ├── cell/                     # coord.go, value.go, coerce.go, date.go, tests
 ├── columnar/                 # optional typed nullable column tables/analytics
+├── csv/                      # CSV/TSV reader-writer: encoding, sniffing, parse, write
+├── ods/                      # OpenDocument Spreadsheet reader-writer + OpenFormula/styles
 ├── engine/                   # workbook, calc/dirty, spills, structure, undo,
 │                             # display, serialize/viewport, columnar bridge,
 │                             # what-if, calcbin, tests, benchmarks
@@ -116,6 +118,7 @@ formula package owns all parsing/evaluation semantics.
 │   └── xnum/                 # Excel 15-significant-digit numeric helpers
 ├── pkg/format/               # number/date/text formatting, locales, calendars
 ├── storage/                  # tiles, column segments, slabs
+├── xls/                      # BIFF8/OLE2 read-only import (cfb, biff, formula, style)
 ├── xlsx/                     # read/write/stream/shared/ooxml + corpus tests
 │   └── testdata/
 │       ├── corpus/           # 12 synthetic workbooks
@@ -132,12 +135,15 @@ formula package owns all parsing/evaluation semantics.
 | `cmd/calc-engine` | `main.go` | Headless CLI (`eval`, `recalc`, `batch`, `serve`, `version`), JSON evaluation and xlsx-recalc handlers with request limits, JSON-stream batch mode, bearer auth, concurrency cap, request timeouts via `EvaluateContext`/`CalculateContext`, and `/metrics` counters |
 | `cell` | `coord.go`, `value.go`, `coerce.go`, `date.go` | 50-bit coordinates, 16-byte values, errors, coercion/compare/arithmetic, date serials |
 | `columnar` | `column.go`, `table.go`, `aggregate.go` | Immutable typed nullable columns, builders, filter/select/take/sort, column aggregates, grouped aggregation |
+| `csv` | `csv.go`, `encoding.go`, `parse.go`, `write.go` | CSV/TSV codec: `Open`/`Read`/`Save`/`Write`/`Marshal`/`Sniff`, delimiter/decimal/encoding detection (comma/semicolon/tab/pipe; UTF-8/BOM/UTF-16/Latin-1), quoted fields, locale number coercion, `TextOnly`, `QuoteAll`, line endings |
+| `ods` | `ods.go`, `read.go`, `write.go`, `formula.go`, `styles.go` | ODF 1.3 reader/writer: streaming `content.xml`, OpenFormula ↔ Excel translation, cell/number/date styles, merges, layout metadata, hidden sheets, style deduplication |
+| `xls` | `xls.go`, `cfb.go`, `biff.go`, `formula.go`, `style.go` | Read-only legacy Excel 97–2003 import: OLE2 CFB streams, BIFF8 globals/worksheets, SST/CONTINUE strings, shared/3-D formulas, styles, merges, layout |
 | `storage` | `tile.go`, `segment.go`, `slab.go` | 64×64 tiles + masks, promoted column segments, generational slabs and copy-promotion |
 | `intern` | `interner.go` | Concurrent string interning, reserved empty string, byte ceiling/epoch sweep |
 | `formula` | `lexer.go`, `parser.go`, `ast.go`, `compiler.go`, `bytecode.go`, `vm.go`, `lambda.go`, `arrays.go`, `slab.go`, `builtins*.go` (incl. `builtins_sheets.go`, `builtins_query.go`, `builtins_more.go`), `external.go`, `relational.go`, `rewrite.go`, `shift.go`, `r1c1.go`, `locale.go`, `future.go`, `structured.go`, `errors.go`, `random.go` | Formula pipeline, function registry/built-ins, closures/combinators, database/modern-aggregation/parity functions, Sheets compatibility/`QUERY`/external/relational hooks, rewriting, localization |
 | `engine` | `engine.go`, `calc.go`, `dirty.go`, `mtc.go`, `spills.go`, `segment.go`, `rangeview.go`, `scan.go`, `names.go`, `namedfuncs.go`, `tables.go`, `table_rows.go`, `sheetmeta.go`, `styles.go`, `cell_style.go`, `autofilter.go`, `comments.go`, `hyperlinks.go`, `richruns.go`, `charts.go`, `structure.go`, `edit.go`, `paste.go`, `fill.go`, `sort.go`, `findreplace.go`, `undo.go`, `whatif.go`, `validation.go`, `conditional.go`, `protectedrange.go`, `filter.go`, `pivot.go`, `pivotrefresh.go`, `relational.go`, `relationships.go`, `joins.go`, `reports.go`, `reports_export.go`, `external.go`, `display.go`, `serialize.go`, `columnar.go`, `stats.go`, `diagnostics.go`, `calcbin.go`, `extras.go` | Workbook state, dependency graph/recalc, dynamic arrays, editing/structure, undo, what-if, Sheets models, table schema/row workflow/calculated columns/styles, AutoFilter, comments/hyperlinks/rich runs/charts, layout & print metadata, relational catalog/relationships/joins/reports/pivot refresh/extension hooks, reporting materialization/exports, authored styles, display, JSON/viewport projections, columnar bridge, persistence, telemetry |
 | `pkg/format` | `general.go`, `number.go`, `date.go`, `fraction.go`, `text.go`, `conditions.go`, `display.go`, `locale.go`, `calendars.go`, `precision.go` | Format parsing/rendering, locale/calendar tables, structured display metadata (JSON-tagged), LRU cache, rounding |
-| `xlsx` | `xlsx.go`, `read.go`, `write.go`, `stream.go`, `shared.go`, `ooxml.go`, `datavalidation.go`, `conditional.go`, `protectedrange.go`, `styles_augment.go`, `autofilter.go`, `comments.go`, `hyperlinks.go`, `columnar.go`, `sheetsmodels.go`, `relationalmodels.go`, `layout.go`, `charts.go`, `pivotwrite.go` | Streaming OOXML read/write, shared-formula compression, data-validation/conditional-format/protected-range/auto-filter mapping, styles-doc augmentation for authored styles/dxfs, comments/VML, links, columnar-table part round-trip, custom sheets-model part round-trip (filter views/render hints/protected-range actor metadata), custom relational-model part round-trip (relationships/joins/reports), page setup/outlines, authored charts and pivot layout export, package fidelity, OOXML escaping/ordering |
+| `xlsx` | `xlsx.go`, `read.go`, `write.go`, `stream.go`, `shared.go`, `ooxml.go`, `datavalidation.go`, `conditional.go`, `protectedrange.go`, `styles_augment.go`, `autofilter.go`, `comments.go`, `hyperlinks.go`, `columnar.go`, `sheetsmodels.go`, `relationalmodels.go`, `layout.go`, `charts.go`, `pivotwrite.go` | Streaming OOXML read/write, shared-formula compression, data-validation/conditional-format/protected-range/auto-filter mapping, styles-doc augmentation for authored styles/dxfs, comments/VML, links, columnar-table part round-trip, custom sheets-model part round-trip (filter views/render hints/protected-range actor metadata), custom relational-model part round-trip (relationships/joins/reports), page setup/outlines, authored charts and pivot layout export, package fidelity, XLSM macro preservation (`vbaProject.bin`/content type), OOXML escaping/ordering |
 | `tools/oracle` | `main.go`, `oracle.ps1`, `run.sh`, `reopen.ps1`, `reopen.sh` | Golden manifest emit/merge, Excel COM evaluation, workbook export/reopen check |
 | `tools/benchsignoff` | `main.go` | Pinned-GOMAXPROCS, multi-trial benchmark sign-off with hardware context and target checks |
 

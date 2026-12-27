@@ -38,15 +38,15 @@ governance, and the roadmap.
 | Language | Go |
 | Go version pinned in `go.mod` | `1.27.5` |
 | Third-party dependencies | None (standard library only) |
-| Current version | `1.20.0` (`VERSION`) |
-| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), style/theme fidelity (`1.19.0`), and authoring extras (`1.20.0`) delivered |
+| Current version | `1.21.0` (`VERSION`) |
+| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), style/theme fidelity (`1.19.0`), authoring extras (`1.20.0`), imported-style cache (`1.20.1`), and CSV/TSV/ODS/XLS codecs + XLSM macro preservation (`1.21.0`) delivered |
 | Production status | Production-ready under the documented scope limits |
 | License | PolyForm Internal Use License 1.0.0 (not OSI open source; internal/commercial use allowed, third-party distribution forbidden) |
 | Architecture | [`docs/ARCHITECTURE_AND_STRUCTURE.md`](ARCHITECTURE_AND_STRUCTURE.md) |
 | Specifications | [`docs/PROJECT_SPECIFICATIONS.md`](PROJECT_SPECIFICATIONS.md) |
 | Implementation plan | [`docs/IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md) |
 | Test plan | [`docs/TEST_PLAN.md`](TEST_PLAN.md) |
-| Public packages | `cell`, `columnar`, `engine`, `formula`, `intern`, `pkg/format`, `storage`, `xlsx` |
+| Public packages | `cell`, `columnar`, `csv`, `engine`, `formula`, `intern`, `ods`, `pkg/format`, `storage`, `xls`, `xlsx` |
 | Internal packages | `internal/xdate`, `internal/xnum` |
 | Built-in functions | **547** registered functions |
 | Go test functions | **577** across **145** `_test.go` files |
@@ -87,20 +87,23 @@ Design constraints:
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── README.md                 # Project overview, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # 1.20.0
+├── VERSION                   # 1.21.0
 ├── VERSIONING.md             # Semantic-versioning and release policy
 ├── go.mod                    # Module path and Go version
 ├── cmd/calc-engine/          # Optional headless CLI and JSON HTTP server
 ├── cell/                     # Coordinates, values, coercion, date serials
 ├── columnar/                 # Optional typed nullable column tables/analytics
+├── csv/                      # CSV/TSV reader/writer (dialect, encoding, decimals)
 ├── engine/                   # Workbook, calculation, names, styles, sheet metadata
 ├── formula/                  # Lexer, parser, AST, compiler, VM, built-ins
 ├── intern/                   # Concurrent string interner
 ├── internal/
 │   ├── xdate/                # 1900/1904 serial-date conversion
 │   └── xnum/                 # Excel 15-significant-digit numeric helpers
+├── ods/                      # OpenDocument Spreadsheet reader/writer + OpenFormula
 ├── pkg/format/               # Number/date/text formatter
 ├── storage/                  # Tiles, tile keys, segments, object slabs
+├── xls/                      # Legacy BIFF8/OLE2 .xls read-only import
 ├── xlsx/                     # OOXML reader/writer + synthetic/real-world corpora
 ├── tools/oracle/             # Excel golden oracle + reopen verification tooling
 ├── tools/benchsignoff/       # Repeatable multi-trial benchmark sign-off CLI

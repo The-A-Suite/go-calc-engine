@@ -274,13 +274,13 @@
 
 ## Remaining / follow-ups
 
-- [ ] Wire `csv`, `ods`, and `xls` codecs and XLSM open/save into the A Sheet bridge extension dispatch (`.xlsx`, `.xlsm`, `.xls`, `.csv`, `.tsv`, `.ods`).
-- [ ] Add CSV/ODS import-options dialog and multi-sheet CSV warning/active-sheet selection in A Sheet.
+- [x] Wire `csv`, `ods`, and `xls` codecs and XLSM open/save into the A Sheet bridge extension dispatch (`.xlsx`, `.xlsm`, `.xls`, `.csv`, `.tsv`, `.ods`).
+- [x] Add CSV/ODS import-options dialog and multi-sheet CSV warning/active-sheet selection in A Sheet.
 - [x] Add XLS (Excel 97–2003 / BIFF8) read-only import package.
 - [x] Add XLSM open/save with `vbaProject.bin` preservation and workbook macro-enabled content type.
-- [ ] Show the “macros preserved but not executed” notice (using `Workbook.HasVBAProject()`) in A Sheet.
-- [ ] Add PDF export from A Sheet print preview.
+- [x] Show the “macros preserved but not executed” notice (using `Workbook.HasVBAProject()`) in A Sheet.
+- [x] Add PDF export from A Sheet print preview.
 - [ ] Preserve unmodeled ODS features when needed: charts, pivot tables, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs.
 - [ ] Extend ODS formula translation for structured references, external workbook references, and exotic sheet spans.
 - [ ] Extend ODS number-format handling for multi-section negative/zero variants and less common formats.
-- [ ] Update README/docs public package lists and repository layout for `csv/`, `ods/`, and `xls/`.
+- [x] Update README/docs public package lists and repository layout for `csv/`, `ods/`, and `xls/`.

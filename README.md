@@ -2,17 +2,17 @@
 
 **A headless, embeddable, Excel-compatible spreadsheet engine in Go.**
 
-Zero third-party dependencies · deterministic recalculation · real `.xlsx` files · built for embedding in desktop, web, or server apps.
+Zero third-party dependencies · deterministic recalculation · real `.xlsx`, `.ods`, `.csv`/`.tsv`, and `.xls` (import) files · built for embedding in desktop, web, or server apps.
 
 ![Go 1.27.5](https://img.shields.io/badge/Go-1.27.5-00ADD8?logo=go&logoColor=white)
 ![Dependencies 0](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![Tests 577](https://img.shields.io/badge/tests-577%20passing-success)
 ![Excel 33/33](https://img.shields.io/badge/Excel%20reopen-33%2F33%20clean-success)
-![Version 1.20.0](https://img.shields.io/badge/version-1.20.0-blue)
+![Version 1.21.0](https://img.shields.io/badge/version-1.21.0-blue)
 ![License PolyForm](https://img.shields.io/badge/license-PolyForm%20Internal%20Use-orange)
 
 > [!NOTE]
-> Current version: **1.20.0**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
+> Current version: **1.21.0**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
 
 ---
 
@@ -70,9 +70,15 @@ Useful links: [How to Use](HOW_TO_USE.md) · [Features](#-feature-tour) · [Arch
 flowchart LR
     App["Your app / future UI"] --> ENG[engine]
     App --> XLSX[xlsx]
+    App --> CSV[csv]
+    App --> ODS[ods]
+    App --> XLS[xls]
     CLI[cmd/calc-engine] --> ENG
     CLI --> XLSX
     XLSX --> ENG
+    CSV --> ENG
+    ODS --> ENG
+    XLS --> ENG
     ENG --> FORM[formula]
     ENG --> CELL[cell]
     ENG --> FMT[pkg/format]
@@ -81,7 +87,7 @@ flowchart LR
     ENG --> COL[columnar]
 ```
 
-Design in one line: **`formula` evaluates expressions, `engine` owns workbook state and recalculation, `xlsx` maps the model to OOXML, and `storage`/`cell`/`format` provide the fast data layer.**
+Design in one line: **`formula` evaluates expressions, `engine` owns workbook state and recalculation, `xlsx`/`ods`/`csv`/`xls` map the model to/from file formats, and `storage`/`cell`/`format` provide the fast data layer.**
 
 ---
 
@@ -93,7 +99,8 @@ Design in one line: **`formula` evaluates expressions, `engine` owns workbook st
 | ⚡ | **Calculation engine** | Incremental dirty propagation, volatile/dynamic (`OFFSET`/`INDIRECT`) tracking, iterative cycle solving, deterministic workers, cancellation & rollback, calculation modes, batch coalescing, snapshots, `EngineStats`/`RecalcPatch` |
 | ✏️ | **Editing & what-if** | Row/column/sheet edits with formula rewriting, copy/move/paste, fill/sort/find-replace, undo/redo, goal seek, data tables, scenarios, merged cells, sheet visibility |
 | 📊 | **Tables, pivots & analytics** | Structured tables, relationships, hash joins, grouped reports, pivot tables + `GETPIVOTDATA` + pivots from joins, `RenderPivot`/`CreatePivotChart`, AutoFilter, filter views, columnar analytics |
-| 📄 | **XLSX & OOXML** | Streaming worksheet read/write, shared formulas, styles/themes, conditional formatting, data validation, comments/threaded comments, hyperlinks, rich text, charts/chart sheets, pivot regeneration, external links, unknown-part passthrough |
+| 📄 | **XLSX & OOXML** | Streaming worksheet read/write, shared formulas, styles/themes, conditional formatting, data validation, comments/threaded comments, hyperlinks, rich text, charts/chart sheets, pivot regeneration, external links, unknown-part passthrough, XLSM macro preservation (`vbaProject.bin` kept verbatim, never executed) |
+| 🔄 | **CSV, TSV, ODS & XLS** | CSV/TSV read/write with delimiter, encoding (UTF-8/BOM/UTF-16/Latin-1), decimal-separator and quoting detection; ODS read/write (ODF 1.3, OpenFormula translation, styles, merges, layout); legacy `.xls` (BIFF8/OLE2) read-only import |
 | 🔒 | **Protection & validation** | Worksheet/workbook protection flags, legacy/modern password hashes, per-cell locked/hidden styles, protected ranges with actor metadata, opt-in validation enforce/annotate/block modes |
 | 🛠️ | **Automation & integration** | Headless `cmd/calc-engine` CLI/JSON server, JSON patch/viewport projections, custom Go functions, external-data resolvers, render hints (`IMAGE`/`SPARKLINE`), CSV/JSON export |
 
@@ -157,7 +164,10 @@ HTTP endpoints: `/healthz`, `/v1/evaluate`, `/v1/recalc`, `/metrics` — with bo
 | `intern` | Concurrent string interner |
 | `pkg/format` | Excel number/date/text formatter |
 | `storage` | Tiles, tile keys, segment storage, generational slab |
-| `xlsx` | OOXML `.xlsx` reader/writer |
+| `csv` | CSV/TSV reader/writer (dialect/encoding/decimal handling) |
+| `ods` | OpenDocument Spreadsheet `.ods` reader/writer |
+| `xls` | Legacy Excel 97–2003 `.xls` (BIFF8) read-only import |
+| `xlsx` | OOXML `.xlsx`/`.xlsm` reader/writer (macro-preserving) |
 | `cmd/calc-engine` | Headless CLI and JSON HTTP server |
 
 ---
@@ -182,6 +192,8 @@ HTTP endpoints: `/healthz`, `/v1/evaluate`, `/v1/recalc`, `/metrics` — with bo
 - **Data-table bodies** are cached values; `CalcAutoExceptTables` defers them until `RecalculateTables` or `Calculate`.
 - **Host boundaries** — web/external-data functions (`WEBSERVICE`, `STOCKHISTORY`, `PY`, `CUBE*`, `IMPORT*`, etc.) use host resolvers; the engine makes no network or file-side-effect calls.
 - **Custom `.xlsx` parts** (`sheetsModels`, `relationalModels`, `scenarioModels`, `columnarTables`, table metadata extension) round-trip through this engine; desktop Excel ignores them.
+- **Format limits** — `.xls` is read-only (no writer); CSV/TSV are single-sheet values-only (formulas become their computed values, no styles); ODS round-trips modeled cells, formulas, styles, merges, and layout but does not preserve unmodeled ODF parts (charts, pivots, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs).
+- **Macros** — `.xlsm` VBA projects are preserved verbatim on round-trip and never executed.
 - **Approximation boundaries** — some ETS, odd-period bond, `FILTERXML`, `PHONETIC`, DBCS and `CONVERT` cases are documented approximations.
 - **OpenTelemetry** export is intentionally deferred to preserve the zero-dependency policy; telemetry is exposed via `EngineStats` and `RecalcPatch`.
 - **UI is separate** — interactive grid/chart/pivot UI and desktop shell live in a separate app project.
