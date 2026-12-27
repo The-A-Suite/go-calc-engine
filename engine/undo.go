@@ -917,6 +917,148 @@ func (wb *Workbook) trimUndoLocked() {
 	wb.undoStack = wb.undoStack[:wb.undoLimit]
 }
 
+// cellStyleChange records one cell's style override before and after a style
+// edit (0 means no override).
+type cellStyleChange struct {
+	coord cell.Coord
+	pre   uint32
+	post  uint32
+}
+
+// sheetStyleChange records one column or row default style before and after a
+// style edit (0 means no default).
+type sheetStyleChange struct {
+	sheet uint16
+	index uint32
+	pre   uint32
+	post  uint32
+}
+
+// styleSpecChange records a styleSpecs entry added or removed by a style edit.
+type styleSpecChange struct {
+	style   uint32
+	pre     CellStyleSpec
+	hasPre  bool
+	post    CellStyleSpec
+	hasPost bool
+}
+
+// styleDelta is a sparse undo record for style edits: changed per-cell style
+// overrides, changed column/row default entries, and styleSpecs entries that
+// were added or removed. Style-only edits use it instead of copying the full
+// workbook state, so a 3M-cell style command holds only the changed entries.
+type styleDelta struct {
+	cells []cellStyleChange
+	cols  []sheetStyleChange
+	rows  []sheetStyleChange
+	specs []styleSpecChange
+}
+
+func applySheetStyleDelta(store map[uint16]map[uint32]uint32, changes []sheetStyleChange, post bool) {
+	if store == nil {
+		return
+	}
+	for _, c := range changes {
+		style := c.pre
+		if post {
+			style = c.post
+		}
+		if style == 0 {
+			if m := store[c.sheet]; m != nil {
+				delete(m, c.index)
+				if len(m) == 0 {
+					delete(store, c.sheet)
+				}
+			}
+			continue
+		}
+		m := store[c.sheet]
+		if m == nil {
+			m = make(map[uint32]uint32)
+			store[c.sheet] = m
+		}
+		m[c.index] = style
+	}
+}
+
+// applyStyleDeltaLocked applies the pre (post=false) or post (post=true) side
+// of a style delta.
+func (wb *Workbook) applyStyleDeltaLocked(d *styleDelta, post bool) {
+	if d == nil {
+		return
+	}
+	for _, c := range d.cells {
+		style := c.pre
+		if post {
+			style = c.post
+		}
+		if style == 0 {
+			delete(wb.cellStyles, c.coord)
+		} else {
+			if wb.cellStyles == nil {
+				wb.cellStyles = make(map[cell.Coord]uint32)
+			}
+			wb.cellStyles[c.coord] = style
+		}
+	}
+	applySheetStyleDelta(wb.colStyles, d.cols, post)
+	applySheetStyleDelta(wb.rowStyles, d.rows, post)
+	for _, s := range d.specs {
+		spec, has := s.pre, s.hasPre
+		if post {
+			spec, has = s.post, s.hasPost
+		}
+		if !has {
+			delete(wb.styleSpecs, s.style)
+			continue
+		}
+		if wb.styleSpecs == nil {
+			wb.styleSpecs = make(map[uint32]CellStyleSpec)
+		}
+		wb.styleSpecs[s.style] = spec
+	}
+	wb.markAllDirtyLocked()
+}
+
+// commitStyleDeltaLocked records a style delta as one undo command (when undo
+// is enabled) and applies the automatic calculation policy.
+func (wb *Workbook) commitStyleDeltaLocked(name string, d *styleDelta) {
+	if d != nil && wb.undoEnabled {
+		cmd := EditCommand{Name: name}
+		cmd.applyPre = func() { wb.applyStyleDeltaLocked(d, false) }
+		cmd.applyPost = func() { wb.applyStyleDeltaLocked(d, true) }
+		wb.pushUndoLocked(cmd)
+	}
+	wb.maybeAutoCalcLocked()
+}
+
+// clearCellsLocked re-clears a set of cells (used to redo a ClearContents).
+func (wb *Workbook) clearCellsLocked(anchors []cell.Coord) {
+	for _, coord := range anchors {
+		wb.setValueLocked(coord, cell.NewEmpty())
+	}
+	wb.markAllDirtyLocked()
+	wb.invalidateGraphLocked()
+}
+
+// commitClearDeltaLocked records a clear-contents edit as a sparse cell delta:
+// pre holds the cleared cells and any spill/array footprints; redo re-clears
+// the anchors. PostDelta stays nil so the record only retains pre state.
+func (wb *Workbook) commitClearDeltaLocked(name string, anchors []cell.Coord, pre *cellDelta) {
+	if pre != nil && wb.undoEnabled {
+		cmd := EditCommand{
+			Name:        name,
+			PrePins:     deltaPins(pre),
+			PreSlabPins: deltaSlabPins(pre),
+			preDelta:    pre,
+		}
+		cmd.applyPre = func() { wb.applyCellDeltaLocked(pre) }
+		cmd.applyPost = func() { wb.clearCellsLocked(anchors) }
+		wb.pushUndoLocked(cmd)
+	}
+	wb.maybeAutoCalcLocked()
+}
+
 func (wb *Workbook) beginCellEditLocked(anchors ...cell.Coord) *cellDelta {
 	if !wb.undoEnabled {
 		return nil

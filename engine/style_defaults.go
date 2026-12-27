@@ -95,11 +95,12 @@ func (s *Snapshot) EffectiveStyle(c cell.Coord) uint32 {
 }
 
 // styleIndexForSpecLocked returns the shared style index for a normalized spec,
-// allocating a new styleSpecs entry when no equal spec exists.
-func (wb *Workbook) styleIndexForSpecLocked(norm CellStyleSpec) uint32 {
+// allocating a new styleSpecs entry when no equal spec exists. created reports
+// whether a new styleSpecs entry was allocated.
+func (wb *Workbook) styleIndexForSpecLocked(norm CellStyleSpec) (uint32, bool) {
 	for idx, existing := range wb.styleSpecs {
 		if existing == norm {
-			return idx
+			return idx, false
 		}
 	}
 	style := wb.nextStyleSpecIndexLocked()
@@ -107,7 +108,7 @@ func (wb *Workbook) styleIndexForSpecLocked(norm CellStyleSpec) uint32 {
 		wb.styleSpecs = make(map[uint32]CellStyleSpec)
 	}
 	wb.styleSpecs[style] = norm
-	return style
+	return style, true
 }
 
 func (wb *Workbook) checkDefaultStylePermissionsLocked(sheet uint16, cols, rows []uint32) error {
@@ -147,15 +148,29 @@ func (wb *Workbook) SetColumnStyle(sheet uint16, c1, c2 uint32, spec CellStyleSp
 	if err := wb.checkRangeFormatEditableLocked(sheet, 0, c1, cell.MaxRows-1, c2); err != nil {
 		return 0, err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	var style uint32
 	if !norm.isZero() {
-		style = wb.styleIndexForSpecLocked(norm)
+		var created bool
+		style, created = wb.styleIndexForSpecLocked(norm)
+		if created && delta != nil {
+			delta.specs = append(delta.specs, styleSpecChange{style: style, hasPost: true, post: norm})
+		}
+	}
+	if delta != nil {
+		for idx := c1; idx <= c2; idx++ {
+			if pre := wb.colStyles[sheet][idx]; pre != style {
+				delta.cols = append(delta.cols, sheetStyleChange{sheet: sheet, index: idx, pre: pre, post: style})
+			}
+		}
 	}
 	applyStyleRange(wb.colStyles, sheet, c1, c2, style)
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetColumnStyle", pre)
+	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return int(uint64(c2) - uint64(c1) + 1), nil
 }
 
@@ -179,15 +194,29 @@ func (wb *Workbook) SetRowStyle(sheet uint16, r1, r2 uint32, spec CellStyleSpec)
 	if err := wb.checkRangeFormatEditableLocked(sheet, r1, 0, r2, cell.MaxCols-1); err != nil {
 		return 0, err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	var style uint32
 	if !norm.isZero() {
-		style = wb.styleIndexForSpecLocked(norm)
+		var created bool
+		style, created = wb.styleIndexForSpecLocked(norm)
+		if created && delta != nil {
+			delta.specs = append(delta.specs, styleSpecChange{style: style, hasPost: true, post: norm})
+		}
+	}
+	if delta != nil {
+		for idx := r1; idx <= r2; idx++ {
+			if pre := wb.rowStyles[sheet][idx]; pre != style {
+				delta.rows = append(delta.rows, sheetStyleChange{sheet: sheet, index: idx, pre: pre, post: style})
+			}
+		}
 	}
 	applyStyleRange(wb.rowStyles, sheet, r1, r2, style)
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetRowStyle", pre)
+	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return int(uint64(r2) - uint64(r1) + 1), nil
 }
 
@@ -244,18 +273,30 @@ func (wb *Workbook) SetColumnStyleSpecs(sheet uint16, styles map[uint32]CellStyl
 	if err := wb.checkDefaultStylePermissionsLocked(sheet, keys, nil); err != nil {
 		return err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	for _, col := range keys {
 		norm := normalized[col]
 		var style uint32
 		if !norm.isZero() {
-			style = wb.styleIndexForSpecLocked(norm)
+			var created bool
+			style, created = wb.styleIndexForSpecLocked(norm)
+			if created && delta != nil {
+				delta.specs = append(delta.specs, styleSpecChange{style: style, hasPost: true, post: norm})
+			}
+		}
+		if delta != nil {
+			if pre := wb.colStyles[sheet][col]; pre != style {
+				delta.cols = append(delta.cols, sheetStyleChange{sheet: sheet, index: col, pre: pre, post: style})
+			}
 		}
 		applyStyleRange(wb.colStyles, sheet, col, col, style)
 	}
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetColumnStyle", pre)
+	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return nil
 }
 
@@ -288,18 +329,30 @@ func (wb *Workbook) SetRowStyleSpecs(sheet uint16, styles map[uint32]CellStyleSp
 	if err := wb.checkDefaultStylePermissionsLocked(sheet, nil, keys); err != nil {
 		return err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	for _, row := range keys {
 		norm := normalized[row]
 		var style uint32
 		if !norm.isZero() {
-			style = wb.styleIndexForSpecLocked(norm)
+			var created bool
+			style, created = wb.styleIndexForSpecLocked(norm)
+			if created && delta != nil {
+				delta.specs = append(delta.specs, styleSpecChange{style: style, hasPost: true, post: norm})
+			}
+		}
+		if delta != nil {
+			if pre := wb.rowStyles[sheet][row]; pre != style {
+				delta.rows = append(delta.rows, sheetStyleChange{sheet: sheet, index: row, pre: pre, post: style})
+			}
 		}
 		applyStyleRange(wb.rowStyles, sheet, row, row, style)
 	}
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetRowStyle", pre)
+	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return nil
 }
 
@@ -335,13 +388,22 @@ func (wb *Workbook) SetColumnStyleIndices(sheet uint16, styles map[uint32]uint32
 	if err := wb.checkDefaultStylePermissionsLocked(sheet, keys, nil); err != nil {
 		return err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	for _, col := range keys {
-		applyStyleRange(wb.colStyles, sheet, col, col, styles[col])
+		style := styles[col]
+		if delta != nil {
+			if pre := wb.colStyles[sheet][col]; pre != style {
+				delta.cols = append(delta.cols, sheetStyleChange{sheet: sheet, index: col, pre: pre, post: style})
+			}
+		}
+		applyStyleRange(wb.colStyles, sheet, col, col, style)
 	}
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetColumnStyle", pre)
+	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return nil
 }
 
@@ -376,13 +438,22 @@ func (wb *Workbook) SetRowStyleIndices(sheet uint16, styles map[uint32]uint32) e
 	if err := wb.checkDefaultStylePermissionsLocked(sheet, nil, keys); err != nil {
 		return err
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{}
+	}
 	for _, row := range keys {
-		applyStyleRange(wb.rowStyles, sheet, row, row, styles[row])
+		style := styles[row]
+		if delta != nil {
+			if pre := wb.rowStyles[sheet][row]; pre != style {
+				delta.rows = append(delta.rows, sheetStyleChange{sheet: sheet, index: row, pre: pre, post: style})
+			}
+		}
+		applyStyleRange(wb.rowStyles, sheet, row, row, style)
 	}
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetRowStyle", pre)
+	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return nil
 }
 

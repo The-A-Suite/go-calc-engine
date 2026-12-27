@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -329,19 +330,30 @@ func (wb *Workbook) SetCellStyleSpec(c cell.Coord, spec CellStyleSpec) (uint32, 
 		return 0, err
 	}
 	c = wb.mergeAnchorLocked(c)
-	pre := wb.beginFullEditLocked()
+	preStyle := wb.cellStyles[c]
 	if norm.isZero() {
+		var delta *styleDelta
+		if wb.undoEnabled {
+			delta = &styleDelta{cells: []cellStyleChange{{coord: c, pre: preStyle, post: 0}}}
+		}
 		delete(wb.cellStyles, c)
 		wb.markAllDirtyLocked()
 		wb.publishLocked()
-		wb.commitFullEditLocked("SetCellStyleSpec", pre)
+		wb.commitStyleDeltaLocked("SetCellStyleSpec", delta)
 		return 0, nil
 	}
-	style := wb.styleIndexForSpecLocked(norm)
+	style, created := wb.styleIndexForSpecLocked(norm)
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{cells: []cellStyleChange{{coord: c, pre: preStyle, post: style}}}
+		if created {
+			delta.specs = []styleSpecChange{{style: style, hasPost: true, post: norm}}
+		}
+	}
 	wb.cellStyles[c] = style
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetCellStyleSpec", pre)
+	wb.commitStyleDeltaLocked("SetCellStyleSpec", delta)
 	return style, nil
 }
 
@@ -427,7 +439,24 @@ func (wb *Workbook) SetCellStyleSpecRect(sheet uint16, r1, c1, r2, c2 uint32, re
 			assignments = append(assignments, rectStyle{coord: anchor, style: style})
 		}
 	}
-	pre := wb.beginFullEditLocked()
+	var delta *styleDelta
+	if wb.undoEnabled {
+		delta = &styleDelta{cells: make([]cellStyleChange, 0, len(assignments))}
+		for _, a := range assignments {
+			delta.cells = append(delta.cells, cellStyleChange{coord: a.coord, pre: wb.cellStyles[a.coord], post: a.style})
+		}
+		if len(newStyles) > 0 {
+			indices := make([]uint32, 0, len(newStyles))
+			for idx := range newStyles {
+				indices = append(indices, idx)
+			}
+			sort.Slice(indices, func(i, j int) bool { return indices[i] < indices[j] })
+			delta.specs = make([]styleSpecChange, 0, len(indices))
+			for _, idx := range indices {
+				delta.specs = append(delta.specs, styleSpecChange{style: idx, hasPost: true, post: newStyles[idx]})
+			}
+		}
+	}
 	if len(newStyles) > 0 {
 		if wb.styleSpecs == nil {
 			wb.styleSpecs = make(map[uint32]CellStyleSpec, len(newStyles))
@@ -448,7 +477,7 @@ func (wb *Workbook) SetCellStyleSpecRect(sheet uint16, r1, c1, r2, c2 uint32, re
 	}
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
-	wb.commitFullEditLocked("SetCellStyleSpecRect", pre)
+	wb.commitStyleDeltaLocked("SetCellStyleSpecRect", delta)
 	return len(assignments), nil
 }
 

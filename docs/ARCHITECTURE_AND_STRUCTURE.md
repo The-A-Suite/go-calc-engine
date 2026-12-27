@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.26.0)
+├── VERSION                   # Current version (1.26.1)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
@@ -465,7 +465,10 @@ runtime.
   ROW/COLINFO XF defaults). Effective style resolution is cell override → row
   default → column default; `SetColumnStyle`/`SetRowStyle` (and bulk/index
   variants) apply a default in one publish and undo record, and `ClearFormats`
-  clears defaults intersecting the cleared rectangle.
+  clears defaults intersecting the cleared rectangle. Style edits and
+  `ClearContents` record sparse undo deltas (`styleDelta`/`cellDelta` in
+  `engine/undo.go`) instead of full workbook-state snapshots, restoring exact
+  style indices, `styleSpecs` entries, and spill/array footprints.
 - `xlsx/conditional.go`, `xlsx/protectedrange.go`, and
   `xlsx/styles_augment.go` convert modeled conditional formatting/protected
   ranges to OOXML and back (including `iconSet`/`timePeriod` rules,

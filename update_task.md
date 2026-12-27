@@ -300,7 +300,7 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 ## Scope
 
 - [x] Column/row default styles (section 4) — O(1) whole-column/row formatting. (`engine/style_defaults.go`, tests, xlsx/ODS/XLS/CalcBin round-trip, released `1.26.0`.)
-- [ ] Delta undo for rectangle style and clear edits (section 7).
+- [x] Delta undo for rectangle style and clear edits (section 7). (`styleDelta`/`cellDelta` undo in `engine/undo.go`, tests, released `1.26.1`.)
 - [ ] Formula/tile storage compaction for comfortable 1M-row workbooks (section 8), only if the profile justifies it.
 - [x] Keep the module dependency-free (standard library only).
 - [x] Keep existing public API compatible (additive changes only; pre-2.0 minor bump).
@@ -355,25 +355,25 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 ### Problem
 
-- [ ] `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` capture the full workbook state (`captureStateLocked`) before/after; at 3M styled cells each undo record holds full map copies.
+- [x] `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` capture the full workbook state (`captureStateLocked`) before/after; at 3M styled cells each undo record holds full map copies.
 
 ### Implementation
 
-- [ ] Add a style-delta record (pre/post changed `cellStyles` entries, added/removed `styleSpecs`, plus column/row style maps from section 4) in `engine/undo.go`.
-- [ ] Wire `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` to use the delta instead of `captureStateLocked`.
-- [ ] Keep `UndoDepthLimit` / history-window behaviour and undo-group semantics (`BeginUndoGroup` / `EndUndoGroup`).
-- [ ] Restores must be exact: same style indices, same `styleSpecs` allocation/dedupe behaviour for later edits.
+- [x] Add a style-delta record (pre/post changed `cellStyles` entries, added/removed `styleSpecs`, plus column/row style maps from section 4) in `engine/undo.go`. (`styleDelta`/`cellStyleChange`/`sheetStyleChange`/`styleSpecChange`, single closure pair pre/post.)
+- [x] Wire `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` to use the delta instead of `captureStateLocked`. (`engine/cell_style.go`, `engine/paste.go`; `SetCellStyleSpec` and the column/row default setters also use `styleDelta`; `ClearContents` stores a sparse pre `cellDelta` with spill/array footprints and re-clears anchors on redo.)
+- [x] Keep `UndoDepthLimit` / history-window behaviour and undo-group semantics (`BeginUndoGroup` / `EndUndoGroup`). (`TestStyleDeltaHistoryWindowAndGroups`; delta commands go through `pushUndoLocked`, groups still capture full state.)
+- [x] Restores must be exact: same style indices, same `styleSpecs` allocation/dedupe behaviour for later edits. (`TestStyleDeltaUndoExactness`, `TestClearFormatsDeltaUndoExactness`.)
 
 ### Tests
 
-- [ ] Undo/redo of rect styles with mixed existing styles and newly allocated specs; clear formats; clear contents.
-- [ ] Interleaved edit/undo/redo sequences; undo-stack trimming beyond the limit.
-- [ ] Bench: 3M-cell format + clear peak RSS and held undo-stack bytes before/after (extend `/tmp/perf500k`).
-- [ ] Existing engine undo tests green.
+- [x] Undo/redo of rect styles with mixed existing styles and newly allocated specs; clear formats; clear contents. (`engine/undo_delta_test.go`: `TestStyleDeltaUndoExactness`, `TestClearFormatsDeltaUndoExactness`, `TestClearContentsDeltaUndo` incl. spills, dependent formulas, interner sweep.)
+- [x] Interleaved edit/undo/redo sequences; undo-stack trimming beyond the limit. (`TestStyleDeltaInterleavedEdits`, `TestStyleDeltaHistoryWindowAndGroups`.)
+- [x] Bench: 3M-cell format + clear peak RSS and held undo-stack bytes before/after (extend `/tmp/perf500k`). (`/tmp/perf500k undo:500000:1` / `undo:500000:6`: 500K-column style heap +44 MB live incl. published map, clear-style delta +9 MB; 3M-cell style heap +191 MB (incl. published 3M style map), clear-style delta +51 MB; style 2.75 s, clear 215 ms, undo/redo ~0.5 s. Earlier full-state per-cell run on 500K×1 spiked RSS +103 MB vs ~44 MB heap now; held undo-stack delta ≈ 16 bytes/changed cell, ~48 MB for 3M cells.)
+- [x] Existing engine undo tests green. (`go test -count=1 ./...` all green.)
 
 ### Release
 
-- [ ] Engine version (`1.26.1` or part of the next minor), same release checklist; bump A Sheet if any API changed.
+- [x] Engine version (`1.26.1` or part of the next minor), same release checklist; bump A Sheet if any API changed. (`1.26.1` released; no API change, A Sheet pin bumped to `v1.26.1`.)
 
 ---
 
@@ -413,3 +413,15 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
   `xls/style_defaults_test.go`. Benchmark: whole-column format on a 500K-row
   sheet ≈ 1.53 ms/op with no per-cell entries. `gofmt`, `go vet ./...`, and
   `go test ./...` green; A Sheet bumped to `v1.26.0`.
+- 2026-12-28 — **Section 7 (delta undo for style and clear edits) shipped in
+  `1.26.1`.** `engine/undo.go` gains `styleDelta` (changed cell overrides,
+  column/row defaults, added/removed `styleSpecs`) and `commitStyleDeltaLocked`;
+  `SetCellStyleSpec`, `SetCellStyleSpecRect`, `ClearFormats`, and all
+  column/row default setters record deltas instead of full-state snapshots.
+  `ClearContents` records a sparse pre `cellDelta` (spill/array footprints,
+  interner marking) and re-clears anchors on redo via `commitClearDeltaLocked`.
+  Tests: `engine/undo_delta_test.go` (exactness, clear formats/contents,
+  interleaved edits, history window, undo groups). Bench: `/tmp/perf500k undo`
+  (500K-column style heap +44 MB live, clear-style delta +9 MB; 3M-cell style
+  heap +191 MB, clear-style delta +51 MB; undo/redo ~0.5 s). `gofmt`,
+  `go vet ./...`, `go test ./...` green; A Sheet pin bumped to `v1.26.1`.

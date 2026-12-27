@@ -216,31 +216,25 @@ func (wb *Workbook) ClearContents(sheet uint16, r1, c1, r2, c2 uint32) error {
 	if err := wb.checkDestinationGhosts(sheet, r1, c1, r2-r1+1, c2-c1+1); err != nil {
 		return err
 	}
-	pre := wb.captureStateLocked()
-	rollback := func(err error) error {
-		wb.restoreStateLocked(pre)
-		return err
-	}
 	content := wb.collectRangeLocked(sheet, r1, c1, r2, c2, false)
-	changed := false
+	anchors := make([]cell.Coord, 0, len(content))
 	for _, item := range content {
 		if item.val.Type == cell.TypeEmpty && !item.hasFormula && len(item.rich) == 0 {
 			continue
 		}
-		wb.setValueLocked(item.coord, cell.NewEmpty())
-		changed = true
+		anchors = append(anchors, item.coord)
 	}
-	if !changed {
+	if len(anchors) == 0 {
 		return nil
 	}
-	wb.markAllDirtyLocked()
-	wb.invalidateGraphLocked()
+	pre := wb.captureCellDeltaLocked(anchors...)
+	wb.clearCellsLocked(anchors)
 	if _, err := wb.calculateLocked(context.Background()); err != nil {
-		return rollback(err)
+		wb.applyCellDeltaLocked(pre)
+		wb.invalidateGraphLocked()
+		return err
 	}
-	if wb.undoEnabled {
-		wb.commitFullEditLocked("Clear", pre)
-	}
+	wb.commitClearDeltaLocked("Clear", anchors, pre)
 	return nil
 }
 
@@ -258,21 +252,19 @@ func (wb *Workbook) ClearFormats(sheet uint16, r1, c1, r2, c2 uint32) error {
 	if err := wb.checkRangeFormatEditableLocked(sheet, r1, c1, r2, c2); err != nil {
 		return err
 	}
-	pre := wb.captureStateLocked()
-	rollback := func(err error) error {
-		wb.restoreStateLocked(pre)
-		return err
-	}
+	delta := &styleDelta{}
 	changed := false
-	for c := range wb.cellStyles {
+	for c, style := range wb.cellStyles {
 		if inRect(sheet, r1, c1, r2, c2, c) {
+			delta.cells = append(delta.cells, cellStyleChange{coord: c, pre: style, post: 0})
 			delete(wb.cellStyles, c)
 			changed = true
 		}
 	}
 	if cols := wb.colStyles[sheet]; len(cols) > 0 {
-		for col := range cols {
+		for col, style := range cols {
 			if col >= c1 && col <= c2 {
+				delta.cols = append(delta.cols, sheetStyleChange{sheet: sheet, index: col, pre: style, post: 0})
 				delete(cols, col)
 				changed = true
 			}
@@ -282,8 +274,9 @@ func (wb *Workbook) ClearFormats(sheet uint16, r1, c1, r2, c2 uint32) error {
 		}
 	}
 	if rows := wb.rowStyles[sheet]; len(rows) > 0 {
-		for row := range rows {
+		for row, style := range rows {
 			if row >= r1 && row <= r2 {
+				delta.rows = append(delta.rows, sheetStyleChange{sheet: sheet, index: row, pre: style, post: 0})
 				delete(rows, row)
 				changed = true
 			}
@@ -295,12 +288,17 @@ func (wb *Workbook) ClearFormats(sheet uint16, r1, c1, r2, c2 uint32) error {
 	if !changed {
 		return nil
 	}
+	rollback := func(err error) error {
+		wb.applyStyleDeltaLocked(delta, false)
+		wb.invalidateGraphLocked()
+		wb.markAllDirtyLocked()
+		_, _ = wb.calculateLocked(context.Background())
+		return err
+	}
 	wb.markAllDirtyLocked()
 	if _, err := wb.calculateLocked(context.Background()); err != nil {
 		return rollback(err)
 	}
-	if wb.undoEnabled {
-		wb.commitFullEditLocked("Clear", pre)
-	}
+	wb.commitStyleDeltaLocked("Clear", delta)
 	return nil
 }
