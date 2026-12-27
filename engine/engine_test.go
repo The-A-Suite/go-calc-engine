@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -69,6 +70,24 @@ func TestRangeDependency(t *testing.T) {
 	}
 	wantNumber(t, wb, at(0, 1), 6)
 	wantNumber(t, wb, at(0, 2), 12)
+}
+
+func TestRangePrecedentsAcrossFormulaColumns(t *testing.T) {
+	wb := New()
+	for r := uint32(0); r < 5; r++ {
+		mustSetValue(t, wb, at(r, 0), cell.NewNumber(float64(r+1)))
+		mustSetFormula(t, wb, at(r, 1), fmt.Sprintf("=A%d*2", r+1))
+	}
+	// Single-column range (narrow path) over formula cells.
+	mustSetFormula(t, wb, at(0, 2), "=SUM(B1:B5)") // C1 = 30
+	// Wide range spanning more columns than the formula-column index.
+	mustSetFormula(t, wb, at(0, 5), "=SUM(A1:E5)") // F1 = 15 + 30 + 30
+
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatalf("Calculate: %v", err)
+	}
+	wantNumber(t, wb, at(0, 2), 30)
+	wantNumber(t, wb, at(0, 5), 75)
 }
 
 func TestCycleBecomesZeroAndDownstreamEvaluates(t *testing.T) {

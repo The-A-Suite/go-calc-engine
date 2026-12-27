@@ -313,6 +313,7 @@ type Workbook struct {
 	staticAdjCache       map[cell.Coord][]cell.Coord
 	nodesCache           []cell.Coord
 	formulaCols          []colCount
+	formulaRangeIdx      *formulaRangeIndex
 	staticSchedule       []passTask
 	staticMaxSCC         int
 	stats                EngineStats
@@ -743,6 +744,7 @@ func (wb *Workbook) invalidateGraphLocked() {
 	wb.staticAdjCache = nil
 	wb.nodesCache = nil
 	wb.formulaCols = nil
+	wb.formulaRangeIdx = nil
 	wb.staticSchedule = nil
 	wb.staticMaxSCC = 0
 	wb.depIndex = nil

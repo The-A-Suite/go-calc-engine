@@ -744,16 +744,74 @@ func (wb *Workbook) collectPrecedents(nameSheet uint16, at cell.Coord, prog *for
 	}
 }
 
+// formulaRangeIndex maps each formula column to its sorted formula rows so
+// range-precedent lookups only touch formula columns intersected by a range.
+type formulaRangeIndex struct {
+	byCol map[storage.ColumnKey][]uint32
+	cols  []storage.ColumnKey
+}
+
+func (wb *Workbook) ensureFormulaRangeIndexLocked() *formulaRangeIndex {
+	if wb.formulaRangeIdx != nil {
+		return wb.formulaRangeIdx
+	}
+	idx := &formulaRangeIndex{byCol: make(map[storage.ColumnKey][]uint32)}
+	for c := range wb.formulas {
+		key := storage.ColumnKey{Sheet: c.Sheet(), Col: c.Col()}
+		idx.byCol[key] = append(idx.byCol[key], c.Row())
+	}
+	idx.cols = make([]storage.ColumnKey, 0, len(idx.byCol))
+	for key, rows := range idx.byCol {
+		sort.Slice(rows, func(i, j int) bool { return rows[i] < rows[j] })
+		idx.cols = append(idx.cols, key)
+	}
+	sort.Slice(idx.cols, func(i, j int) bool {
+		if idx.cols[i].Sheet != idx.cols[j].Sheet {
+			return idx.cols[i].Sheet < idx.cols[j].Sheet
+		}
+		return idx.cols[i].Col < idx.cols[j].Col
+	})
+	wb.formulaRangeIdx = idx
+	return idx
+}
+
 func (wb *Workbook) addRangePrecedentsLocked(r formula.RangeRect, set map[cell.Coord]struct{}) {
 	if len(wb.formulas) == 0 {
 		return
 	}
-	for c := range wb.formulas {
-		if c.Sheet() == r.Sheet &&
-			c.Row() >= r.R1 && c.Row() <= r.R2 &&
-			c.Col() >= r.C1 && c.Col() <= r.C2 {
-			set[c] = struct{}{}
+	if r.R1 > r.R2 {
+		r.R1, r.R2 = r.R2, r.R1
+	}
+	if r.C1 > r.C2 {
+		r.C1, r.C2 = r.C2, r.C1
+	}
+	idx := wb.ensureFormulaRangeIndexLocked()
+	addColumn := func(key storage.ColumnKey, rows []uint32) {
+		i := sort.Search(len(rows), func(i int) bool { return rows[i] >= r.R1 })
+		for ; i < len(rows) && rows[i] <= r.R2; i++ {
+			set[cell.MakeCoord(key.Sheet, rows[i], key.Col)] = struct{}{}
 		}
+	}
+	width := uint64(r.C2-r.C1) + 1
+	if width <= uint64(len(idx.cols)) {
+		for col := r.C1; col <= r.C2; col++ {
+			key := storage.ColumnKey{Sheet: r.Sheet, Col: col}
+			if rows := idx.byCol[key]; len(rows) > 0 {
+				addColumn(key, rows)
+			}
+		}
+		return
+	}
+	start := sort.Search(len(idx.cols), func(i int) bool {
+		k := idx.cols[i]
+		return k.Sheet > r.Sheet || (k.Sheet == r.Sheet && k.Col >= r.C1)
+	})
+	for i := start; i < len(idx.cols); i++ {
+		key := idx.cols[i]
+		if key.Sheet != r.Sheet || key.Col > r.C2 {
+			break
+		}
+		addColumn(key, idx.byCol[key])
 	}
 }
 

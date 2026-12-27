@@ -70,6 +70,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | ODS feature fidelity, formula spans/external/structured refs, multi-section number formats | `1.22.0` |
 | ODS icon-set/time-period conditional formats and cell-protection metadata | `1.23.0` |
 | ODS workbook-structure protection via `gce:` extension namespace | `1.24.0` |
+| Indexed range-precedent lookups (recalc scaling fix) | `1.24.1` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.
