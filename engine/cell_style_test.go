@@ -510,3 +510,129 @@ func TestApplyFilterViewHiddenRows(t *testing.T) {
 		t.Fatalf("HiddenRows after clear = %+v", wb.SheetMeta(0).HiddenRows)
 	}
 }
+
+func TestCellStyleSpecRect(t *testing.T) {
+	wb := New()
+	if _, err := wb.SetCellStyleSpec(cell.MakeCoord(0, 0, 0), CellStyleSpec{Bold: true}); err != nil {
+		t.Fatal(err)
+	}
+	undoBefore, _ := wb.UndoDepth()
+
+	// Patch-style pass over A1:C2: resolve sees each cell's existing spec.
+	applied, err := wb.SetCellStyleSpecRect(0, 0, 0, 1, 2, func(_ cell.Coord, existing CellStyleSpec) CellStyleSpec {
+		existing.Italic = true
+		return existing
+	})
+	if err != nil {
+		t.Fatalf("SetCellStyleSpecRect: %v", err)
+	}
+	if applied != 6 {
+		t.Fatalf("applied = %d, want 6", applied)
+	}
+	undoAfter, _ := wb.UndoDepth()
+	if undoAfter != undoBefore+1 {
+		t.Fatalf("undo depth = %d, want %d (one record for the whole rectangle)", undoAfter, undoBefore+1)
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 0, 0)); !ok || !got.Bold || !got.Italic {
+		t.Fatalf("A1 = %+v ok=%v, want bold+italic", got, ok)
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 1, 2)); !ok || got.Bold || !got.Italic {
+		t.Fatalf("C2 = %+v ok=%v, want italic only", got, ok)
+	}
+	if wb.CellStyle(cell.MakeCoord(0, 1, 0)) != wb.CellStyle(cell.MakeCoord(0, 1, 1)) {
+		t.Fatal("equal resolved specs did not share a style index")
+	}
+	if wb.CellStyle(cell.MakeCoord(0, 0, 0)) == wb.CellStyle(cell.MakeCoord(0, 1, 0)) {
+		t.Fatal("bold+italic cell reused the italic style index")
+	}
+	if got, ok := wb.PublishSnapshot().StyleSpecAt(cell.MakeCoord(0, 1, 2)); !ok || !got.Italic {
+		t.Fatalf("snapshot C2 = %+v ok=%v, want italic", got, ok)
+	}
+
+	// One undo reverts the whole rectangle; redo restores it.
+	if !wb.Undo() {
+		t.Fatal("undo failed")
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 0, 0)); !ok || !got.Bold || got.Italic {
+		t.Fatalf("A1 after undo = %+v ok=%v, want bold only", got, ok)
+	}
+	if _, ok := wb.StyleSpecAt(cell.MakeCoord(0, 1, 0)); ok {
+		t.Fatal("B1 style survived undo")
+	}
+	if !wb.Redo() {
+		t.Fatal("redo failed")
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 1, 2)); !ok || !got.Italic {
+		t.Fatalf("C2 after redo = %+v ok=%v, want italic", got, ok)
+	}
+
+	// A zero spec clears that cell's style.
+	if _, err := wb.SetCellStyleSpecRect(0, 0, 0, 2, 0, func(coord cell.Coord, existing CellStyleSpec) CellStyleSpec {
+		if coord.Row() == 1 {
+			return CellStyleSpec{}
+		}
+		existing.Underline = true
+		return existing
+	}); err != nil {
+		t.Fatalf("clear pass: %v", err)
+	}
+	if _, ok := wb.StyleSpecAt(cell.MakeCoord(0, 1, 0)); ok {
+		t.Fatal("B2 style remained after zero spec")
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 0, 0)); !ok || !got.Underline || !got.Bold || !got.Italic {
+		t.Fatalf("A1 = %+v ok=%v, want bold+italic+underline", got, ok)
+	}
+
+	// An invalid spec rejects the whole rectangle without changing any cell.
+	undoBefore, _ = wb.UndoDepth()
+	if _, err := wb.SetCellStyleSpecRect(0, 3, 0, 3, 2, func(coord cell.Coord, _ CellStyleSpec) CellStyleSpec {
+		if coord.Col() == 1 {
+			return CellStyleSpec{FontColor: "not-a-color"}
+		}
+		return CellStyleSpec{Bold: true}
+	}); err == nil {
+		t.Fatal("invalid spec accepted")
+	}
+	for c := uint32(0); c < 3; c++ {
+		if _, ok := wb.StyleSpecAt(cell.MakeCoord(0, 3, c)); ok {
+			t.Fatalf("cell row 3 col %d styled despite rejection", c)
+		}
+	}
+	if d, _ := wb.UndoDepth(); d != undoBefore {
+		t.Fatalf("undo depth changed on rejected rectangle: %d → %d", undoBefore, d)
+	}
+
+	// Merged cells resolve to their anchor.
+	if err := wb.MergeCells(0, 5, 1, 5, 3); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetCellStyleSpecRect(0, 5, 2, 5, 2, func(_ cell.Coord, existing CellStyleSpec) CellStyleSpec {
+		existing.Bold = true
+		return existing
+	}); err != nil {
+		t.Fatalf("merged rect: %v", err)
+	}
+	if got, ok := wb.StyleSpecAt(cell.MakeCoord(0, 5, 1)); !ok || !got.Bold {
+		t.Fatalf("merge anchor = %+v ok=%v, want bold", got, ok)
+	}
+
+	// A protected range rejects the whole rectangle atomically.
+	if _, err := wb.SetProtectedRange(ProtectedRange{Sheet: 0, R1: 7, C1: 0, R2: 7, C2: 0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetCellStyleSpecRect(0, 6, 0, 7, 1, func(_ cell.Coord, existing CellStyleSpec) CellStyleSpec {
+		existing.Bold = true
+		return existing
+	}); err != ErrRangeProtected {
+		t.Fatalf("protected rect err = %v, want ErrRangeProtected", err)
+	}
+	if _, ok := wb.StyleSpecAt(cell.MakeCoord(0, 6, 0)); ok {
+		t.Fatal("cell styled before protected cell rejected the rectangle")
+	}
+
+	if _, err := wb.SetCellStyleSpecRect(0, 0, 0, cell.MaxRows, 0, func(_ cell.Coord, existing CellStyleSpec) CellStyleSpec {
+		return existing
+	}); err == nil {
+		t.Fatal("out-of-bounds rectangle accepted")
+	}
+}

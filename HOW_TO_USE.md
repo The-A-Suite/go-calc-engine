@@ -2720,6 +2720,21 @@ _, _ = style, spec, disp
 // _ = wb.SetStyleSpec(1, imported)
 ```
 
+For range formatting use `SetCellStyleSpecRect`: the resolver sees each cell's
+current modeled style, and the whole rectangle is published and recorded as one
+undo step:
+
+```go
+// Patch every cell in A1:C10 in place (existing bold/fills are preserved).
+_, err := wb.SetCellStyleSpecRect(0, 0, 0, 9, 2, func(_ cell.Coord, existing engine.CellStyleSpec) engine.CellStyleSpec {
+	existing.WrapText = true
+	return existing
+})
+if err != nil {
+	panic(err)
+}
+```
+
 Imported `cellStyles` and `cellStyleXfs` definitions are modeled alongside
 cell-xf `apply*` flags. `StyleSpec`/`StyleSpecAt` resolve inherited base-style
 components, `CellStyleLink(style)` inspects the base link and apply flags, and

@@ -359,6 +359,113 @@ func (wb *Workbook) SetCellStyleSpec(c cell.Coord, spec CellStyleSpec) (uint32, 
 	return style, nil
 }
 
+// StyleSpecResolver computes the modeled style a rectangle style pass assigns
+// to one cell. existing is the cell's current modeled style (zero when the
+// cell has no modeled style).
+type StyleSpecResolver func(coord cell.Coord, existing CellStyleSpec) CellStyleSpec
+
+// SetCellStyleSpecRect authors modeled cell styles for every cell in the
+// inclusive rectangle on sheet as a single publish and one undo record. It is
+// the bulk counterpart of SetCellStyleSpec for range formatting: resolve is
+// called once per cell with that cell's current modeled style, and a returned
+// zero spec clears the cell's style. Merged cells resolve to their anchor. No
+// cell is changed when any cell in the rectangle rejects formatting or the
+// resolver returns an invalid spec. It returns the number of cells styled.
+func (wb *Workbook) SetCellStyleSpecRect(sheet uint16, r1, c1, r2, c2 uint32, resolve StyleSpecResolver) (int, error) {
+	if r1 > r2 {
+		r1, r2 = r2, r1
+	}
+	if c1 > c2 {
+		c1, c2 = c2, c1
+	}
+	if r2 >= cell.MaxRows || c2 >= cell.MaxCols {
+		return 0, fmt.Errorf("engine: style rectangle out of bounds")
+	}
+	if resolve == nil {
+		return 0, fmt.Errorf("engine: nil style resolver")
+	}
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	if err := wb.checkSheetPermissionLocked(sheet, permFormatCells); err != nil {
+		return 0, err
+	}
+	for r := r1; r <= r2; r++ {
+		for c := c1; c <= c2; c++ {
+			if wb.rangeProtectedLocked(cell.MakeCoord(sheet, r, c)) {
+				return 0, ErrRangeProtected
+			}
+		}
+	}
+	type rectStyle struct {
+		coord cell.Coord
+		style uint32 // 0 clears the cell's modeled style
+	}
+	assignments := make([]rectStyle, 0, int(uint64(r2-r1+1)*uint64(c2-c1+1)))
+	known := make(map[CellStyleSpec]uint32, len(wb.styleSpecs))
+	takenIdx := make(map[uint32]bool, len(wb.styleSpecs)+1)
+	for idx, spec := range wb.styleSpecs {
+		takenIdx[idx] = true
+		if _, dup := known[spec]; !dup {
+			known[spec] = idx
+		}
+	}
+	nextIdx := wb.nextStyleSpecIndexLocked()
+	var newStyles map[uint32]CellStyleSpec
+	for r := r1; r <= r2; r++ {
+		for c := c1; c <= c2; c++ {
+			coord := cell.MakeCoord(sheet, r, c)
+			anchor := wb.mergeAnchorLocked(coord)
+			existing, _ := wb.styleSpecLocked(wb.cellStyles[anchor])
+			norm, err := normalizeCellStyleSpec(resolve(coord, existing))
+			if err != nil {
+				return 0, err
+			}
+			var style uint32
+			if !norm.isZero() {
+				idx, ok := known[norm]
+				if !ok {
+					for takenIdx[nextIdx] {
+						nextIdx++
+					}
+					idx = nextIdx
+					nextIdx++
+					takenIdx[idx] = true
+					known[norm] = idx
+					if newStyles == nil {
+						newStyles = make(map[uint32]CellStyleSpec)
+					}
+					newStyles[idx] = norm
+				}
+				style = idx
+			}
+			assignments = append(assignments, rectStyle{coord: anchor, style: style})
+		}
+	}
+	pre := wb.beginFullEditLocked()
+	if len(newStyles) > 0 {
+		if wb.styleSpecs == nil {
+			wb.styleSpecs = make(map[uint32]CellStyleSpec, len(newStyles))
+		}
+		for idx, spec := range newStyles {
+			wb.styleSpecs[idx] = spec
+		}
+	}
+	if wb.cellStyles == nil && len(assignments) > 0 {
+		wb.cellStyles = make(map[cell.Coord]uint32, len(assignments))
+	}
+	for _, a := range assignments {
+		if a.style == 0 {
+			delete(wb.cellStyles, a.coord)
+		} else {
+			wb.cellStyles[a.coord] = a.style
+		}
+	}
+	wb.markAllDirtyLocked()
+	wb.publishLocked()
+	wb.commitFullEditLocked("SetCellStyleSpecRect", pre)
+	return len(assignments), nil
+}
+
 // SetStyleSpec replaces a modeled style record at an existing style index.
 // It edits imported cellXfs records in place (parser fonts/fills/borders and
 // alignment are read back through StyleSpec) while authored style indices
