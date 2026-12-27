@@ -2,6 +2,7 @@ package engine
 
 import (
 	"sort"
+	"strings"
 )
 
 // PackageRel is one OOXML package relationship entry.
@@ -27,6 +28,7 @@ type ContentTypeEntry struct {
 type PackageExtras struct {
 	Parts                map[string][]byte
 	TableXML             map[string][]byte // lowercase table name -> original xl/tables/*.xml bytes
+	WorkbookContentType  string            // non-default main workbook content type (.xlsm/.xltx/.xltm)
 	ContentTypeDefaults  []ContentTypeEntry
 	ContentTypeOverrides []ContentTypeEntry
 	RootRels             []PackageRel
@@ -43,6 +45,7 @@ type packageExtras = PackageExtras
 
 func (e PackageExtras) clone() PackageExtras {
 	out := PackageExtras{
+		WorkbookContentType:  e.WorkbookContentType,
 		ContentTypeDefaults:  append([]ContentTypeEntry(nil), e.ContentTypeDefaults...),
 		ContentTypeOverrides: append([]ContentTypeEntry(nil), e.ContentTypeOverrides...),
 		RootRels:             append([]PackageRel(nil), e.RootRels...),
@@ -104,6 +107,20 @@ func (wb *Workbook) PackageExtras() PackageExtras {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
 	return wb.extras.clone()
+}
+
+// HasVBAProject reports whether the workbook carries a VBA project
+// (xl/vbaProject.bin), as in macro-enabled .xlsm files. The engine preserves
+// macros verbatim across round-trips but never executes them.
+func (wb *Workbook) HasVBAProject() bool {
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	for name := range wb.extras.Parts {
+		if strings.EqualFold(name, "xl/vbaProject.bin") {
+			return true
+		}
+	}
+	return false
 }
 
 // SortedPartNames returns the keys of Parts in deterministic order.

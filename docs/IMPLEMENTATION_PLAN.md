@@ -139,8 +139,7 @@ and Excel-compatible error behavior. The work is phased:
    `EPOCHTODATE`; `ANCHORARRAY`, `TRIMRANGE`, `FIELDVALUE`, `PY`, `CALL`/
    `REGISTER`/`REGISTER.ID`, `CUBE*`, `EUROCONVERT`.
 5. **Verification and docs** — unit tests for each family, `_xlfn.` prefix
-   table updates, `gofmt`/`vet`/`test`/`-race`, docs/version/changelog updates,
-   and graphify refresh.
+   table updates, `gofmt`/`vet`/`test`/`-race`, docs/version/changelog updates.
 
 **Delivered:** all 227 new built-ins are registered (534 total), with seven test
 groups in `formula/builtins_breadth_test.go` covering engineering, math/matrix,

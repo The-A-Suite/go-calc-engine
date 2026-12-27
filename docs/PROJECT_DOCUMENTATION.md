@@ -52,7 +52,6 @@ governance, and the roadmap.
 | Go test functions | **577** across **145** `_test.go` files |
 | Golden fixture cases | **963** across 16 JSON fixtures, all Excel-authored desktop-VM cases (851 original + 112 promoted `registry_golden.json`); 72 host/environment/Sheets functions covered by hand tests/resolvers |
 | CI | GitHub Actions: `gofmt -l`, `go vet`, `go test`, `go test -race` |
-| Knowledge graph | `graphify-out/graph.json`, `graph.html`, `GRAPH_REPORT.md` |
 
 ---
 
@@ -85,7 +84,6 @@ Design constraints:
 
 ```text
 .
-├── AGENTS.md                 # graphify knowledge-graph usage rules
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── README.md                 # Project overview, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
@@ -107,7 +105,6 @@ Design constraints:
 ├── tools/oracle/             # Excel golden oracle + reopen verification tooling
 ├── tools/benchsignoff/       # Repeatable multi-trial benchmark sign-off CLI
 ├── docs/                     # Consolidated specification/architecture/plan/test/docs
-├── graphify-out/             # Generated knowledge graph (not source code)
 └── .github/workflows/ci.yml  # Continuous integration
 ```
 
@@ -3024,7 +3021,6 @@ formulas and requires every registered built-in to appear as a call.
 | `docs/TEST_PLAN.md` | Test strategy, oracle, golden/corpus cases, fuzzing, benchmarks, full inventory |
 | `README.md` | Project overview, quickstart, package list |
 | `HOW_TO_USE.md` | Tutorial, examples and maintainer workflow |
-| `AGENTS.md` | graphify knowledge-graph usage rules |
 | `VERSIONING.md` | SemVer policy and release checklist |
 | `VERSION` | Current version (`1.20.0`) |
 
@@ -3048,21 +3044,6 @@ PolyForm Internal Use License 1.0.0:
   internal use.
 - Third-party distribution is not permitted.
 - Not an OSI open-source license.
-
-### 15.4 graphify knowledge graph
-
-`AGENTS.md` requires using `graphify-out/` (god nodes, communities, edges)
-before broad code searches. Useful commands:
-
-```bash
-graphify query "<question>"
-graphify def NAME
-graphify callers NAME
-graphify callees NAME
-graphify path "A" "B"
-graphify outline FILE
-graphify update .        # after code changes
-```
 
 ---
 
@@ -4315,7 +4296,3 @@ fixtures).
 
 `PROJECT_SPECIFICATIONS.md`, `ARCHITECTURE_AND_STRUCTURE.md`,
 `IMPLEMENTATION_PLAN.md`, `TEST_PLAN.md`, `PROJECT_DOCUMENTATION.md`.
-
-### `graphify-out/` (generated)
-
-`graph.json`, `graph.html`, `GRAPH_REPORT.md`, `manifest.json`, `cache/`.

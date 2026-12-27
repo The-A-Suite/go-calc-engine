@@ -805,6 +805,12 @@ func collectPackageExtras(zr *zip.Reader, files map[string]*zip.File, wbData []b
 				}
 				for _, o := range ct.Overrides {
 					part := strings.TrimSpace(o.PartName)
+					if strings.EqualFold(part, "/xl/workbook.xml") {
+						if c := strings.TrimSpace(o.ContentType); c != "" && c != defaultWorkbookContentType {
+							extras.WorkbookContentType = c
+						}
+						continue
+					}
 					if isGeneratedPart(part) {
 						continue
 					}

@@ -418,3 +418,94 @@ func TestSharedFormulaSurvivesStructuralEdit(t *testing.T) {
 		t.Fatalf("reload after structural edit: %v", err)
 	}
 }
+
+func TestXLSMMacroPreservationRoundTrip(t *testing.T) {
+	const macroContentType = "application/vnd.ms-excel.sheet.macroEnabled.main+xml"
+	vbaBytes := []byte{0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x01, 0x02, 0x03}
+	sheet := xmlHeader + `<worksheet xmlns="` + nsSpreadsheetML + `"><sheetData>` +
+		`<row r="1"><c r="A1"><v>7</v></c></row>` +
+		`</sheetData></worksheet>`
+	parts := minimalWorkbookParts(sheet, map[string][]byte{
+		"[Content_Types].xml": []byte(xmlHeader + `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+			`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+			`<Default Extension="xml" ContentType="application/xml"/>` +
+			`<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/>` +
+			`<Override PartName="/xl/workbook.xml" ContentType="` + macroContentType + `"/>` +
+			`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
+			`<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+			`</Types>`),
+		"xl/workbook.xml": []byte(xmlHeader + `<workbook xmlns="` + nsSpreadsheetML + `" xmlns:r="` + nsRelationships + `">` +
+			`<workbookPr codeName="ThisWorkbook"/>` +
+			`<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>`),
+		"xl/_rels/workbook.xml.rels": []byte(xmlHeader + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+			`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
+			`<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+			`<Relationship Id="rId3" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/>` +
+			`</Relationships>`),
+		"xl/vbaProject.bin": vbaBytes,
+	})
+	raw := buildZip(t, parts)
+	wb, err := Read(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !wb.HasVBAProject() {
+		t.Fatal("HasVBAProject() = false, want true for .xlsm package")
+	}
+	if got := wb.PackageExtras().WorkbookContentType; got != macroContentType {
+		t.Fatalf("WorkbookContentType = %q, want %q", got, macroContentType)
+	}
+	out, err := Marshal(wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outParts := unzipAll(t, out)
+	if string(outParts["xl/vbaProject.bin"]) != string(vbaBytes) {
+		t.Fatal("vbaProject.bin not written verbatim")
+	}
+	ct := string(outParts["[Content_Types].xml"])
+	if strings.Count(ct, "/xl/workbook.xml") != 1 {
+		t.Fatalf("workbook content type duplicated or missing: %s", ct)
+	}
+	if !strings.Contains(ct, `PartName="/xl/workbook.xml" ContentType="`+macroContentType+`"`) {
+		t.Fatalf("macro-enabled workbook content type lost: %s", ct)
+	}
+	if !strings.Contains(ct, `Extension="bin" ContentType="application/vnd.ms-office.vbaProject"`) {
+		t.Fatalf("vbaProject content type default lost: %s", ct)
+	}
+	rels := string(outParts["xl/_rels/workbook.xml.rels"])
+	if !strings.Contains(rels, "relationships/vbaProject") || !strings.Contains(rels, "vbaProject.bin") {
+		t.Fatalf("vbaProject relationship lost: %s", rels)
+	}
+	if !strings.Contains(string(outParts["xl/workbook.xml"]), `codeName="ThisWorkbook"`) {
+		t.Fatal("workbook codeName lost")
+	}
+
+	// Reload the saved package and save again: macro metadata stays stable.
+	wb2, err := Read(bytes.NewReader(out), int64(len(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !wb2.HasVBAProject() {
+		t.Fatal("HasVBAProject() = false after reload")
+	}
+	out2, err := Marshal(wb2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ct2 := string(unzipAll(t, out2)["[Content_Types].xml"])
+	if strings.Count(ct2, "/xl/workbook.xml") != 1 || !strings.Contains(ct2, macroContentType) {
+		t.Fatalf("macro-enabled content type lost on second save: %s", ct2)
+	}
+
+	plain, err := Marshal(engine.New())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(unzipAll(t, plain)["[Content_Types].xml"]), "spreadsheetml.sheet.main+xml") {
+		t.Fatal("plain workbook should keep the standard content type")
+	}
+	if engine.New().HasVBAProject() {
+		t.Fatal("plain workbook reports a VBA project")
+	}
+}

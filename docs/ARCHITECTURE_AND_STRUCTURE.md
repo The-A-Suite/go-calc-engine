@@ -96,7 +96,6 @@ formula package owns all parsing/evaluation semantics.
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
-├── AGENTS.md                 # local graphify knowledge-graph usage (ignored)
 ├── docs/
 │   ├── PROJECT_SPECIFICATIONS.md
 │   ├── ARCHITECTURE_AND_STRUCTURE.md
@@ -123,7 +122,6 @@ formula package owns all parsing/evaluation semantics.
 │       └── corpus_real/      # 21 Apache POI workbooks + SOURCES.json
 ├── tools/oracle/             # Oracle CLI, PowerShell/RDP scripts
 ├── tools/benchsignoff/       # Repeatable multi-trial benchmark sign-off CLI
-├── graphify-out/             # generated knowledge graph (ignored)
 └── .github/workflows/ci.yml  # gofmt, vet, test, race
 ```
 

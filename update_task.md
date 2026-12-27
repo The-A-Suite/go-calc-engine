@@ -1,0 +1,286 @@
+# Update Task Checklist — CSV/TSV, ODS, XLS, and XLSM Engine Codecs
+
+## Scope
+
+- [x] Follow `update.md` plan: add engine-side format packages next to `xlsx/`.
+- [x] Add CSV/TSV open + save with dialect, encoding, quoting, locale decimal, and type-inference handling.
+- [x] Add ODS read + write with OpenFormula ↔ Excel formula translation, sheets, merges, layout, styles, and number/date formats.
+- [x] Add XLS (BIFF8) read-only import and XLSM macro-preserving round-trip support.
+- [x] Keep the module dependency-free (Go standard library + existing internal packages only).
+- [x] Leave existing packages unchanged except for Graphify reference cleanup and XLSM content-type preservation.
+- [x] Remove all Graphify tooling, files, folders, and references.
+
+---
+
+## CSV/TSV package (`csv/`)
+
+### Files
+
+- [x] `csv/csv.go` — package docs, `Options`, `Dialect`, `Open`, `Read`, `Save`, `Write`, `Marshal`, `Sniff`, sheet-name sanitization, path-based TSV defaults.
+- [x] `csv/encoding.go` — UTF-8, UTF-8 BOM, UTF-16LE/BE, Latin-1 detection and encoding.
+- [x] `csv/parse.go` — record/field scanner, quoted fields, delimiter detection, decimal-separator detection, number/boolean/error coercion.
+- [x] `csv/write.go` — value formatting, quoting, line endings, sparse sheet bounds, style-free export.
+- [x] `csv/csv_test.go` — 19 test functions covering reading, writing, sniffing, encodings, quoting, locales, round-trips, and limits.
+
+### Public API
+
+- [x] `Open(path string, opts Options) (*engine.Workbook, error)`
+- [x] `Read(r io.Reader, opts Options) (*engine.Workbook, error)`
+- [x] `Save(wb *engine.Workbook, path string, opts Options) error`
+- [x] `Write(wb *engine.Workbook, w io.Writer, opts Options) error`
+- [x] `Marshal(wb *engine.Workbook, opts Options) ([]byte, error)`
+- [x] `Sniff(data []byte) Dialect`
+- [x] `Options`: `Delimiter`, `DecimalSeparator`, `Encoding`, `TextOnly`, `SheetName`, `Sheet`, `QuoteAll`, `LineEnding`.
+- [x] `Dialect`: `Delimiter`, `DecimalSeparator`, `Encoding`.
+
+### Read behavior
+
+- [x] Auto-detect UTF-8, UTF-8 BOM, UTF-16LE/BE (BOM and BOM-less heuristic), and Latin-1.
+- [x] Honor explicit `Encoding`; reject unknown encodings and contradictory BOMs.
+- [x] Sniff delimiters among `,`, `;`, tab, `|` using column consistency, foreign-delimiter residue, column count, and candidate order.
+- [x] Ignore digit-comma-digit residues so semicolon-delimited comma-decimal files sniff correctly.
+- [x] Auto-detect comma decimal separators when delimiter is not comma.
+- [x] Parse dot-decimal numbers with valid thousands grouping (`1,234.56`).
+- [x] Parse comma-decimal numbers with valid dot thousands grouping (`1.234,56`).
+- [x] Support quoted fields, doubled quotes (`""`), embedded delimiters/newlines, CRLF/LF/CR, blank lines, trailing delimiters, and ragged rows.
+- [x] Infer numbers, booleans (`TRUE`/`FALSE`), and Excel error literals.
+- [x] Support `TextOnly` mode to import every non-empty field as text.
+- [x] Keep unquoted empty fields as empty cells.
+- [x] Preserve quoted empty `""` as an empty string.
+- [x] Derive sheet name from `Open` file name, sanitize Excel-forbidden characters, trim apostrophes, cap at 31 runes, fall back to `Sheet1`.
+- [x] Use `Sheet1` for `Read` unless `Options.SheetName` is set.
+- [x] Reject rows beyond `cell.MaxRows` and records wider than `cell.MaxCols`.
+- [x] Force tab delimiting for `.tsv`/`.tab` paths.
+
+### Write behavior
+
+- [x] Write one selected sheet (`Options.Sheet`, default first sheet).
+- [x] Write evaluated snapshot values only: numbers stay numeric, booleans/errors use literals, strings preserved, formulas written as computed values, no styles.
+- [x] Quote fields containing delimiter, quotes, CR/LF, or leading/trailing whitespace.
+- [x] Write empty string cells as `""` to preserve string type on reopen.
+- [x] Support `QuoteAll`.
+- [x] Support `\n`, `\r\n`/`crlf`, and `\r`/`cr` line endings.
+- [x] Support decimal-comma output and reject conflict with comma delimiter.
+- [x] Support UTF-8, UTF-8 BOM, UTF-16LE, UTF-16BE, and Latin-1 output.
+- [x] Return an error when Latin-1 output encounters characters above `U+00FF`.
+- [x] Default to tab delimiter for `.tsv`/`.tab` paths in `Save`.
+
+### CSV tests
+
+- [x] `TestSniff` — all delimiters, decimal comma, BOM/UTF-16/Latin-1, empty input.
+- [x] `TestOpenDetectsAndCoerces` — filename sheet name, types, errors, quoted fields, leading zeros, scientific notation.
+- [x] `TestOpenSemicolonDecimalComma` — semicolon delimiter, comma decimals, grouped values.
+- [x] `TestOpenTabsPipesAndTSVExtension` — tab/pipe detection and `.tsv` forcing tabs.
+- [x] `TestOpenQuotedFieldsAndEmbeddedNewline` — embedded newlines and escaped quotes.
+- [x] `TestOpenEncodings` — UTF-8 BOM, UTF-16LE/BE, Latin-1, explicit encodings, conflicts.
+- [x] `TestOpenTextOnlyAndEmptyFields` — text-only mode and quoted-empty distinction.
+- [x] `TestOpenBlankLinesAndRaggedRows` — blank lines and ragged rows.
+- [x] `TestOpenExplicitDelimiterAndSheetName` — explicit overrides.
+- [x] `TestOpenEmptyFile` — empty input creates a sheet.
+- [x] `TestSaveBasicValues` — values, booleans, errors, quoting, formula results, no formula text.
+- [x] `TestSaveOptions` — delimiter, decimal separator, CRLF, `QuoteAll`, whitespace quoting.
+- [x] `TestSaveMultiSheetSelection` — sheet selection and out-of-range error.
+- [x] `TestSaveEncodings` — BOM/UTF-16/Latin-1 output and unrepresentable rune error.
+- [x] `TestRoundTrip` — value round-trip and semicolon/comma-decimal numeric round-trip.
+- [x] `TestSaveTSVExtension` — `.tsv` save/open defaults.
+- [x] `TestSheetNameSanitize` — forbidden characters and 31-rune truncation.
+- [x] `TestParseNumberLocale` — dot/comma parsing and grouping validation.
+- [x] `TestOptionsAndLimitErrors` — invalid options, nil/no-sheet workbooks, too many fields.
+
+---
+
+## ODS package (`ods/`)
+
+### Files
+
+- [x] `ods/ods.go` — package docs, namespace constants, `Open`, `Read`, `Save`, `Write`, ZIP part lookup.
+- [x] `ods/formula.go` — OpenFormula → Excel and Excel → OpenFormula translation.
+- [x] `ods/styles.go` — style parsing/inheritance, property layers, colors/lengths/borders, number/date format mapping, Excel → ODS data-style XML.
+- [x] `ods/read.go` — streaming `content.xml`/`styles.xml` parser, repeated rows/cells, merges, layout metadata, typed values, formula queue.
+- [x] `ods/write.go` — ODF 1.3 package writer, sparse row/column generation, style deduplication, value/formula output, packaging.
+- [x] `ods/ods_test.go` — formula/format translation, full round-trip, hand-crafted ODS import, edge cases.
+
+### Public API
+
+- [x] `Open(path string) (*engine.Workbook, error)`
+- [x] `Read(r io.ReaderAt, size int64) (*engine.Workbook, error)`
+- [x] `Save(wb *engine.Workbook, path string) error`
+- [x] `Write(wb *engine.Workbook, w io.Writer) error`
+- [x] `Marshal(wb *engine.Workbook) ([]byte, error)`
+
+### ODF package output
+
+- [x] Emit `mimetype` as first ZIP entry, stored uncompressed, with `application/vnd.oasis.opendocument.spreadsheet`.
+- [x] Emit `META-INF/manifest.xml` with root and part entries.
+- [x] Emit `content.xml` with automatic styles and spreadsheet body.
+- [x] Emit `styles.xml` with default table-cell style.
+- [x] Emit `meta.xml` with generator metadata.
+- [x] Use ODF 1.3 version markers and required namespaces.
+
+### Read behavior
+
+- [x] Parse `styles.xml` first, then stream `content.xml` token-by-token without loading the table DOM.
+- [x] Import multiple `table:table` sheets with names.
+- [x] Import `table:display="false"` as hidden sheet visibility.
+- [x] Import `float`, `percentage`, and `currency` as numbers.
+- [x] Import `boolean` values.
+- [x] Import `string` values, preferring `office:string-value` over paragraph text.
+- [x] Import `calcext:value-type="error"` as Excel error cells.
+- [x] Import `date` and datetime values as workbook date-system serials.
+- [x] Import ISO 8601 `time` durations (`PT12H30M00S`) as fractions of a day.
+- [x] Join multiple `<text:p>` paragraphs with newlines.
+- [x] Expand `<text:s text:c="N"/>`, `<text:tab/>`, and `<text:line-break/>`.
+- [x] Ignore annotations/comments inside cells.
+- [x] Expand `table:number-columns-repeated` and `table:number-rows-repeated` with grid-limit clamping.
+- [x] Advance indices quickly for repeated pure-empty rows/cells.
+- [x] Translate `table:formula` OpenFormula values to Excel syntax.
+- [x] Apply formulas after all sheets exist so cross-sheet references resolve.
+- [x] Fall back to cached cell values when formula translation or compilation fails.
+- [x] Import cell spans as `engine.MergeRange` and skip `covered-table-cell`.
+- [x] Import column widths, row heights, hidden rows/columns, and frozen panes.
+- [x] Resolve `style:parent-style-name` style inheritance.
+- [x] Map bold/italic/underline/strike, font name/size/color, vertical alignment, super/subscript, fill color, horizontal alignment, wrap, and borders into `engine.CellStyleSpec`.
+- [x] Parse ODS number/percentage/currency/date/time/text styles into Excel number formats.
+
+### Write behavior
+
+- [x] Serialize all workbook sheets from a snapshot.
+- [x] Write values, formulas, modeled styles, merges, column widths, row heights, hidden rows/cols, and freeze panes.
+- [x] Write `table:formula="of:=..."` via Excel → OpenFormula translation.
+- [x] Also write cached/evaluated values and display text for formula cells.
+- [x] Deduplicate cell styles into `ceN` definitions and data styles into `Nn` definitions.
+- [x] Write modeled font/fill/alignment/wrap/border properties and number/date formats.
+- [x] Emit sparse rows and columns with repeat runs for empty gaps.
+- [x] Emit merged anchors with span attributes and covered positions as `<table:covered-table-cell/>`.
+- [x] Preserve leading/trailing/repeated spaces with `<text:s text:c="N"/>` and tabs with `<text:tab/>`.
+- [x] Split embedded newlines into multiple `<text:p>` paragraphs.
+- [x] Write hidden sheets with `table:display="false"`.
+- [x] Write errors as `office:value-type="string" calcext:value-type="error"`.
+
+### Formula translation
+
+- [x] Strip `of:=`, `oooc:=`, `msoxl:=`, `ods:=`, and leading `=` on OpenFormula input.
+- [x] Convert `[.A1]` and `[.A1:.B2]` references.
+- [x] Convert sheet references `[$Sheet.A1]` and `[$'My Sheet'.$A$1]`.
+- [x] Convert whole-column `[.A:.B]` and whole-row `[.1:.3]` references.
+- [x] Convert `;` argument separators to `,`.
+- [x] Convert `|` array row separators to `;`.
+- [x] Convert `{1;2|3;4}` inline arrays to `{1,2;3,4}`.
+- [x] Strip `COM.MICROSOFT.` and `ORG.OPENOFFICE.` function prefixes.
+- [x] Preserve string literals, doubled quotes, embedded semicolons, and error literals.
+- [x] Emit `of:=` prefix on Excel → OpenFormula output.
+- [x] Recognize cell, range, whole-column, whole-row, sheet-qualified, and absolute references.
+- [x] Preserve `$` absolute markers.
+- [x] Convert `,` to `;` and array `;` to `|`.
+- [x] Avoid mistaking function names such as `LOG10(` for cell references.
+- [x] Quote sheet names when OpenFormula syntax requires it.
+
+### Number format mapping
+
+- [x] Round-trip `0`, `0.00`, `#,##0`, `#,##0.00`.
+- [x] Round-trip `0%`, `0.00%`.
+- [x] Round-trip `$#,##0.00`.
+- [x] Round-trip `yyyy-mm-dd`, `yyyy-mm-dd hh:mm:ss`, `hh:mm`, `dd/mm/yyyy`, `m/d/yyyy`.
+- [x] Support text style `@`.
+- [x] Translate first section only for multi-section formats; unsupported formats fall back to General.
+
+### ODS tests
+
+- [x] `TestFormulaTranslation` — OpenFormula ↔ Excel tables and invalid-reference error.
+- [x] `TestNumberFormatMapping` — all supported format round-trips and percentage fallback.
+- [x] `TestODSRoundTrip` — typed values, tricky strings, formulas, cross-sheet refs, merges, layout metadata, styles, date format, package checks, second round-trip stability.
+- [x] `TestReadHandcraftedODS` — style inheritance, number styles, frozen headers, repeats, merges/covered cells, date/datetime/time/percentage/currency/string-value/error cells, rich text runs, cross-sheet formula.
+- [x] `TestODSEdgeCases` — nil/no-sheet workbooks, empty sheet, hidden visibility, filesystem `Save`/`Open`, invalid ZIP, missing `content.xml`.
+
+---
+
+## XLS package (`xls/`)
+
+### Files
+
+- [x] `xls/xls.go` — package docs, `Open`, `Read`, `Workbook` stream selection (case-insensitive) and BIFF5/7 rejection.
+- [x] `xls/cfb.go` — OLE2 compound file reader (FAT/DIFAT chains, mini stream and mini FAT, directory entries, 64-byte/512-byte/4096-byte sectors).
+- [x] `xls/biff.go` — BIFF8 globals and worksheet record parser (SST + CONTINUE with rich/ext runs, DateMode, BoundSheet visibility, Font, Format, XF, Palette, SupBook, ExternSheet, values, RK/MULRK, labels, merges, row/column layout, shared formulas, constant literal formula records).
+- [x] `xls/formula.go` — BIFF8 Ptg token decoder (refs, relative refs with row/column wrap, areas, 3-D refs, operators, functions, PtgAttr variants including attrSum/attrChoose/attrSpace payloads).
+- [x] `xls/style.go` — BIFF8 fonts/colors/XF → `engine.CellStyleSpec` and built-in number formats.
+- [x] `xls/fixture_test.go` — synthetic BIFF8 record/stream and CFB writer builders.
+- [x] `xls/xls_test.go` — comprehensive import tests.
+
+### Public API
+
+- [x] `Open(path string) (*engine.Workbook, error)`
+- [x] `Read(r io.ReaderAt, size int64) (*engine.Workbook, error)`
+
+### Read behavior
+
+- [x] Parse OLE2 CFB containers and locate the `Workbook` stream (regular FAT and mini stream); reject non-CFB input and BIFF5/BIFF7 workbooks with a clear error.
+- [x] Import sheet names, order, and visibility (`hidden`, `veryHidden`); reject workbooks with no sheets.
+- [x] Import `date1904` workbook date system.
+- [x] Import numbers, RK/MULRK, LABEL/LABELSST/RSTRING, booleans/errors, blank styled cells, and cached formula values.
+- [x] Import shared strings split across SST + CONTINUE records, including UTF-16 strings and rich-text/ext run skipping.
+- [x] Recover formulas from Ptg streams: cell/area refs, relative refs (`PtgRefN`/`PtgAreaN`), 3-D sheet refs, operators, functions, shared formulas (`ShrFmla` + `PtgExp`).
+- [x] Handle `PtgAttr` variants (semi, if, choose, goto, sum, space, ifError) with correct payload consumption.
+- [x] Import constant bool/error/string/number FORMULA records as direct values rather than formulas.
+- [x] Import cell styles: font name/size/color/bold/italic/underline/strike, super/subscript, fill pattern/colors, alignment, wrap, borders, number formats.
+- [x] Import merges, row heights, hidden rows, column widths (using DefColWidth), and hidden columns.
+- [x] Fall back to cached cell values when formula decoding or compilation fails.
+- [x] Validated against a real LibreOffice-generated `.xls` (values, styles, merges, layout, cross-sheet/shared/`SUM` formulas, Unicode).
+
+### XLS tests
+
+- [x] `TestReadMainWorkbookMiniStream` / `TestReadMainWorkbookRegularStream` — full fixture via both CFB stream paths.
+- [x] `TestDate1904`
+- [x] `TestSSTContinuationAndRichStrings`
+- [x] `TestOpenFileAndErrors`
+- [x] `TestDecodeFormulaAttrTokens` — attrSum, attrSemi, attrSpace, attrChoose payload handling.
+- [x] `TestConstantFormulaRecordsImportAsValues`
+
+---
+
+## XLSM macro preservation (`xlsx/`, `engine/`)
+
+- [x] Preserve non-default main workbook content types (`.xlsm` `application/vnd.ms-excel.sheet.macroEnabled.main+xml`, `.xltx`, `.xltm`) in `engine.PackageExtras.WorkbookContentType` without disturbing preserved content-type override ordering.
+- [x] Emit the preserved workbook content type from `[Content_Types].xml`; keep `spreadsheetml.sheet.main+xml` default for plain `.xlsx`.
+- [x] Keep `xl/vbaProject.bin`, its `bin` content-type Default, and the workbook `vbaProject` relationship verbatim through read/save/reload.
+- [x] Add `Workbook.HasVBAProject()` so the UI can show a "macros preserved but not executed" notice.
+- [x] `TestXLSMMacroPreservationRoundTrip` — macro-enabled package round-trips vbaProject bytes, content type, relationship, workbook `codeName`, and stays stable on reload; plain workbooks keep the standard content type.
+
+---
+
+## Verification
+
+- [x] `gofmt -w csv ods xls engine xlsx`
+- [x] `go build ./...`
+- [x] `go vet ./...`
+- [x] `go test ./csv/ ./ods/ ./xls/ ./xlsx/ ./engine/`
+- [x] `go test ./...` — all existing and new packages pass.
+- [x] `go list -m all` shows only `github.com/The-A-Suite/go-calc-engine` (no third-party modules).
+
+---
+
+## Graphify removal
+
+- [x] Deleted `graphify-out/` directory (graph, cache, reports, HTML).
+- [x] Deleted `AGENTS.md` (contained only Graphify usage rules).
+- [x] Removed Graphify and `AGENTS.md` entries from `.gitignore`.
+- [x] Removed Graphify references from `docs/ARCHITECTURE_AND_STRUCTURE.md`.
+- [x] Removed Graphify references from `docs/PROJECT_DOCUMENTATION.md`.
+- [x] Removed Graphify refresh note from `docs/IMPLEMENTATION_PLAN.md`.
+- [x] Removed `graphify-out` skip from `formula/golden_test.go`.
+- [x] Verified no remaining Graphify references outside `update_task.md`.
+- [x] Re-ran `go test ./formula/` successfully after the golden-test update.
+
+---
+
+## Remaining / follow-ups
+
+- [ ] Wire `csv`, `ods`, and `xls` codecs and XLSM open/save into the A Sheet bridge extension dispatch (`.xlsx`, `.xlsm`, `.xls`, `.csv`, `.tsv`, `.ods`).
+- [ ] Add CSV/ODS import-options dialog and multi-sheet CSV warning/active-sheet selection in A Sheet.
+- [x] Add XLS (Excel 97–2003 / BIFF8) read-only import package.
+- [x] Add XLSM open/save with `vbaProject.bin` preservation and workbook macro-enabled content type.
+- [ ] Show the “macros preserved but not executed” notice (using `Workbook.HasVBAProject()`) in A Sheet.
+- [ ] Add PDF export from A Sheet print preview.
+- [ ] Preserve unmodeled ODS features when needed: charts, pivot tables, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs.
+- [ ] Extend ODS formula translation for structured references, external workbook references, and exotic sheet spans.
+- [ ] Extend ODS number-format handling for multi-section negative/zero variants and less common formats.
+- [ ] Update README/docs public package lists and repository layout for `csv/`, `ods/`, and `xls/`.

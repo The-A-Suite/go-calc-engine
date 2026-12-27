@@ -105,7 +105,7 @@ func TestEveryBuiltinHasTestCoverage(t *testing.T) {
 		}
 		if d.IsDir() {
 			name := d.Name()
-			if name == ".git" || name == "graphify-out" || name == "vendor" || strings.HasPrefix(name, ".") {
+			if name == ".git" || name == "vendor" || strings.HasPrefix(name, ".") {
 				return filepath.SkipDir
 			}
 			return nil

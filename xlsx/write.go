@@ -1393,6 +1393,8 @@ func boolNumber(b bool) string {
 	return "0"
 }
 
+const defaultWorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
+
 func contentTypesXML(sheetCount, tableCount int, hasMetadata bool, extras engine.PackageExtras, chartSheetSheets map[uint16]bool, commentPlans []commentPlan, chartPlans []chartPlan, pivotPlans []pivotLayoutPlan, externalPlans []externalLinkPlan, threadedPlans []threadedCommentPlan, personPlan threadedPersonPlan, themePart, columnarPart, sheetsModelsPart, relationalModelsPart, scenarioModelsPart string) string {
 	var b strings.Builder
 	b.WriteString(xmlHeader)
@@ -1413,7 +1415,11 @@ func contentTypesXML(sheetCount, tableCount int, hasMetadata bool, extras engine
 	if len(commentPlans) > 0 && !hasVMLDefault {
 		b.WriteString(`<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/>`)
 	}
-	b.WriteString(`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`)
+	workbookContentType := defaultWorkbookContentType
+	if extras.WorkbookContentType != "" {
+		workbookContentType = extras.WorkbookContentType
+	}
+	fmt.Fprintf(&b, `<Override PartName="/xl/workbook.xml" ContentType="%s"/>`, esc(workbookContentType))
 	b.WriteString(`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`)
 	if hasMetadata {
 		b.WriteString(`<Override PartName="/xl/metadata.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheetMetadata+xml"/>`)
