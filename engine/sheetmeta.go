@@ -168,6 +168,7 @@ type SheetMeta struct {
 	CollapsedCols     map[uint32]bool    // zero-based column -> collapsed summary
 	HideGridLines     bool
 	ZoomScale         uint16 // 0 = unspecified/default (100)
+	TabColor          string // optional #RRGGBB/#AARRGGBB sheet tab color
 	Page              *PageSetup
 	FreezeRows        uint32                  // rows frozen above the view
 	FreezeCols        uint32                  // columns frozen left of the view
@@ -209,6 +210,7 @@ func (m SheetMeta) clone() SheetMeta {
 		FreezeCols:        m.FreezeCols,
 		HideGridLines:     m.HideGridLines,
 		ZoomScale:         m.ZoomScale,
+		TabColor:          m.TabColor,
 		Page:              m.Page.clone(),
 		Protected:         m.Protected,
 		ProtectionHash:    m.ProtectionHash,
@@ -283,11 +285,16 @@ func (wb *Workbook) SetSheetMeta(sheet uint16, meta SheetMeta) error {
 	if err != nil {
 		return err
 	}
+	tabColor, err := normalizeStyleColor(meta.TabColor)
+	if err != nil {
+		return err
+	}
 	clean := SheetMeta{
 		FreezeRows:        meta.FreezeRows,
 		FreezeCols:        meta.FreezeCols,
 		HideGridLines:     meta.HideGridLines,
 		ZoomScale:         meta.ZoomScale,
+		TabColor:          tabColor,
 		Page:              page,
 		Protected:         meta.Protected,
 		ProtectionHash:    meta.ProtectionHash,

@@ -105,6 +105,52 @@ func TestNamedCellStylesAndInheritanceXLSXRoundTrip(t *testing.T) {
 	}
 }
 
+func TestAddedNamedCellStyleXLSXRoundTrip(t *testing.T) {
+	wb := engine.New()
+	xfid, err := wb.AddBaseStyleSpec(engine.CellStyleSpec{
+		Bold: true, FontSize: 14, FontColor: "#1B4332", FillColor: "#D8F3DC",
+		HAlign: "center",
+	})
+	if err != nil {
+		t.Fatalf("AddBaseStyleSpec: %v", err)
+	}
+	if err := wb.SetNamedCellStyle(engine.NamedCellStyle{Name: "Accent", XfID: xfid}); err != nil {
+		t.Fatalf("SetNamedCellStyle: %v", err)
+	}
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	styles := string(unzipAll(t, data)["xl/styles.xml"])
+	for _, want := range []string{
+		`<cellStyleXfs count="2">`, `<cellStyles count="2">`,
+		`<cellStyle name="Accent" xfId="1"/>`,
+	} {
+		if !strings.Contains(styles, want) {
+			t.Errorf("styles.xml missing %q:\n%s", want, styles)
+		}
+	}
+	reloaded, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := reloaded.NamedCellStyle("Accent"); !ok || got.XfID != xfid {
+		t.Fatalf("reloaded named style = %+v ok=%v", got, ok)
+	}
+	base, ok := reloaded.BaseStyleSpec(xfid)
+	if !ok || !base.Bold || base.FontSize != 14 || base.FontColor != "#1B4332" ||
+		base.FillColor != "#D8F3DC" || base.HAlign != "center" {
+		t.Fatalf("reloaded base style = %+v ok=%v", base, ok)
+	}
+	data2, err := Marshal(reloaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if styles2 := string(unzipAll(t, data2)["xl/styles.xml"]); styles2 != styles {
+		t.Fatalf("styles.xml not idempotent:\nfirst=%s\nsecond=%s", styles, styles2)
+	}
+}
+
 func TestProtectedRangeSecurityDescriptorXLSXRoundTrip(t *testing.T) {
 	wb := engine.New()
 	sec := "O:abc+def/123="

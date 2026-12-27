@@ -429,6 +429,42 @@ func TestFindReplaceValuesFormulasAndRollback(t *testing.T) {
 	}
 }
 
+func TestFindReplaceSkipHiddenSheets(t *testing.T) {
+	wb := New()
+	if _, err := wb.AddSheet("Hidden"); err != nil {
+		t.Fatal(err)
+	}
+	mustSetValue(t, wb, at(0, 0), cell.NewString(wb.Intern("alpha")))
+	hiddenA1 := cell.MakeCoord(1, 0, 0)
+	mustSetValue(t, wb, hiddenA1, cell.NewString(wb.Intern("alpha")))
+	if err := wb.SetSheetVisibility(1, SheetHidden); err != nil {
+		t.Fatal(err)
+	}
+	if m := wb.FindAll("alpha", FindOptions{}); len(m) != 2 {
+		t.Fatalf("FindAll default = %+v", m)
+	}
+	if m := wb.FindAll("alpha", FindOptions{SkipHiddenSheets: true}); len(m) != 1 || m[0].Coord.Sheet() != 0 {
+		t.Fatalf("FindAll visible = %+v", m)
+	}
+	count, err := wb.FindReplace("alpha", "beta", FindOptions{SkipHiddenSheets: true})
+	if err != nil || count != 1 {
+		t.Fatalf("FindReplace visible count=%d err=%v", count, err)
+	}
+	if got := cellText(t, wb, at(0, 0)); got != "beta" {
+		t.Fatalf("visible A1 = %q", got)
+	}
+	if got := cellText(t, wb, hiddenA1); got != "alpha" {
+		t.Fatalf("hidden A1 changed to %q", got)
+	}
+	count, err = wb.FindReplace("alpha", "gamma", FindOptions{})
+	if err != nil || count != 1 {
+		t.Fatalf("FindReplace default count=%d err=%v", count, err)
+	}
+	if got := cellText(t, wb, hiddenA1); got != "gamma" {
+		t.Fatalf("hidden A1 = %q", got)
+	}
+}
+
 func TestCrossSheetMoveRange(t *testing.T) {
 	wb := New()
 	if _, err := wb.AddSheet("Data Set"); err != nil {

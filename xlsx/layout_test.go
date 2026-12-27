@@ -114,3 +114,51 @@ func TestSheetLayoutOutlinesPageSetupXLSXRoundTrip(t *testing.T) {
 		t.Fatalf("print defined names duplicated:\n%s", workbook2)
 	}
 }
+
+func TestSheetTabColorXLSXRoundTrip(t *testing.T) {
+	wb := engine.New()
+	wb.SetValue(coord(0, 0, 0), cell.NewString(wb.Intern("Header")))
+	if err := wb.SetSheetMeta(0, engine.SheetMeta{TabColor: "#1b4d3e", HideGridLines: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetPageSetup(0, &engine.PageSetup{FitToPage: true}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := unzipAll(t, data)
+	sheet := string(parts["xl/worksheets/sheet1.xml"])
+	want := `<sheetPr><tabColor rgb="FF1B4D3E"/><pageSetUpPr fitToPage="1"/></sheetPr>`
+	if !strings.Contains(sheet, want) {
+		t.Fatalf("sheet XML missing %q:\n%s", want, sheet)
+	}
+	reloaded, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta := reloaded.SheetMeta(0)
+	if meta.TabColor != "#1B4D3E" || meta.Page == nil || !meta.Page.FitToPage || !meta.HideGridLines {
+		t.Fatalf("reloaded meta = %+v page=%+v", meta, meta.Page)
+	}
+	data2, err := Marshal(reloaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts2 := unzipAll(t, data2)
+	sheet2 := string(parts2["xl/worksheets/sheet1.xml"])
+	if strings.Count(sheet2, "<sheetPr>") != 1 || strings.Count(sheet2, "tabColor") != 1 {
+		t.Fatalf("sheetPr duplicated after second write:\n%s", sheet2)
+	}
+	if err := reloaded.SetSheetMeta(0, engine.SheetMeta{}); err != nil {
+		t.Fatal(err)
+	}
+	data3, err := Marshal(reloaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(unzipAll(t, data3)["xl/worksheets/sheet1.xml"]), "tabColor") {
+		t.Fatal("cleared tab color still written")
+	}
+}

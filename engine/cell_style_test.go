@@ -291,6 +291,37 @@ func TestImportedStyleParsingAndEditing(t *testing.T) {
 	}
 }
 
+func TestAddBaseStyleSpec(t *testing.T) {
+	wb := New()
+	idx, err := wb.AddBaseStyleSpec(CellStyleSpec{Bold: true, FillColor: "#FFF2CC", FontColor: "#1B4332"})
+	if err != nil {
+		t.Fatalf("AddBaseStyleSpec: %v", err)
+	}
+	if idx != 1 {
+		t.Fatalf("first added base style index = %d, want 1", idx)
+	}
+	got, ok := wb.BaseStyleSpec(idx)
+	if !ok || !got.Bold || got.FillColor != "#FFF2CC" || got.FontColor != "#1B4332" {
+		t.Fatalf("BaseStyleSpec(%d) = %+v ok=%v", idx, got, ok)
+	}
+	if err := wb.SetNamedCellStyle(NamedCellStyle{Name: "Accent", XfID: idx}); err != nil {
+		t.Fatalf("SetNamedCellStyle: %v", err)
+	}
+	next, err := wb.AddBaseStyleSpec(CellStyleSpec{Italic: true})
+	if err != nil || next != 2 {
+		t.Fatalf("second AddBaseStyleSpec = %d, %v", next, err)
+	}
+	if !wb.Undo() {
+		t.Fatal("undo AddBaseStyleSpec failed")
+	}
+	if _, ok := wb.BaseStyleSpec(2); ok {
+		t.Fatal("base style 2 survived undo")
+	}
+	if _, ok := wb.NamedCellStyle("Accent"); !ok {
+		t.Fatal("named style lost after undo of later base style")
+	}
+}
+
 func TestNamedCellStylesAndInheritance(t *testing.T) {
 	const imported = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
 		`<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +

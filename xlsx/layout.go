@@ -45,9 +45,35 @@ type xmlPrintOptions struct {
 }
 
 type xmlSheetPr struct {
+	TabColor *struct {
+		RGB string `xml:"rgb,attr"`
+	} `xml:"tabColor"`
 	PageSetUpPr *struct {
 		FitToPage string `xml:"fitToPage,attr"`
 	} `xml:"pageSetUpPr"`
+}
+
+func parseTabColorRGB(raw string) (string, bool) {
+	s := strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(raw), "#"))
+	if len(s) != 6 && len(s) != 8 {
+		return "", false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'F')) {
+			return "", false
+		}
+	}
+	if len(s) == 6 || strings.HasPrefix(s, "FF") {
+		return "#" + s[len(s)-6:], true
+	}
+	return "#" + s, true
+}
+
+func updateSheetTabColor(wb *engine.Workbook, sheet uint16, color string) error {
+	meta := wb.SheetMeta(sheet)
+	meta.TabColor = color
+	return wb.SetSheetMeta(sheet, meta)
 }
 
 func parseLayoutFloat(s string) (float64, bool) {
@@ -88,16 +114,38 @@ func applySheetPageElement(wb *engine.Workbook, sheet uint16, raw string) (bool,
 	switch elementLocalName(raw) {
 	case "sheetPr":
 		var x xmlSheetPr
-		if err := xml.Unmarshal([]byte(raw), &x); err != nil || x.PageSetUpPr == nil {
+		if err := xml.Unmarshal([]byte(raw), &x); err != nil {
 			return false, nil
 		}
-		if err := updatePageSetup(wb, sheet, func(p *engine.PageSetup) {
-			p.FitToPage = parseXMLBool(x.PageSetUpPr.FitToPage)
-		}); err != nil {
+		hasPage := x.PageSetUpPr != nil
+		hasTab := x.TabColor != nil
+		if !hasPage && !hasTab {
 			return false, nil
 		}
-		if strings.Contains(raw, "tabColor") || strings.Contains(raw, "outlinePr") {
+		// Children we do not model (outlinePr, extLst) or themed/indexed tab
+		// colors stay verbatim as preserved page elements.
+		if strings.Contains(raw, "outlinePr") || strings.Contains(raw, "extLst") {
 			return false, nil
+		}
+		tabColor := ""
+		if hasTab {
+			parsed, ok := parseTabColorRGB(x.TabColor.RGB)
+			if !ok {
+				return false, nil
+			}
+			tabColor = parsed
+		}
+		if hasPage {
+			if err := updatePageSetup(wb, sheet, func(p *engine.PageSetup) {
+				p.FitToPage = parseXMLBool(x.PageSetUpPr.FitToPage)
+			}); err != nil {
+				return false, nil
+			}
+		}
+		if hasTab {
+			if err := updateSheetTabColor(wb, sheet, tabColor); err != nil {
+				return false, nil
+			}
 		}
 		return true, nil
 	case "printOptions":
@@ -344,11 +392,18 @@ func appendPrintDefinedNames(b *strings.Builder, snap *engine.Snapshot) int {
 	return count
 }
 
-func sheetPrFitXML(page *engine.PageSetup) string {
-	if page == nil || !page.FitToPage {
+func sheetPrXML(meta engine.SheetMeta) string {
+	var b strings.Builder
+	if meta.TabColor != "" {
+		fmt.Fprintf(&b, `<tabColor rgb="%s"/>`, esc(engineColorToARGB(meta.TabColor)))
+	}
+	if meta.Page != nil && meta.Page.FitToPage {
+		b.WriteString(`<pageSetUpPr fitToPage="1"/>`)
+	}
+	if b.Len() == 0 {
 		return ""
 	}
-	return `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>`
+	return `<sheetPr>` + b.String() + `</sheetPr>`
 }
 
 func printOptionsXML(page *engine.PageSetup) string {

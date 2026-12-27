@@ -453,11 +453,19 @@ func augmentStylesDoc(imported string, specs map[uint32]engine.CellStyleSpec, ba
 	}
 
 	rawBaseXfCount := scan.counts["cellStyleXfs"]
+	var newBaseEntries []string
 	for _, idx := range baseIndexes {
-		if int(idx) >= rawBaseXfCount {
-			return "", nil, nil, fmt.Errorf("xlsx: base style index %d out of range", idx)
+		if int(idx) < rawBaseXfCount {
+			baseReplacements[int(idx)] = buildXfXML(baseSpecs[idx], false)
+			continue
 		}
-		baseReplacements[int(idx)] = buildXfXML(baseSpecs[idx], false)
+		for int(idx) > rawBaseXfCount+len(newBaseEntries) {
+			newBaseEntries = append(newBaseEntries, `<xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>`)
+		}
+		if int(idx) != rawBaseXfCount+len(newBaseEntries) {
+			return "", nil, nil, fmt.Errorf("xlsx: base style index %d overlaps an existing cellStyleXfs entry", idx)
+		}
+		newBaseEntries = append(newBaseEntries, buildXfXML(baseSpecs[idx], false))
 	}
 
 	for _, idx := range indexes {
@@ -531,6 +539,9 @@ func augmentStylesDoc(imported string, specs map[uint32]engine.CellStyleSpec, ba
 	doc = addStylesSection(doc, "borders", borderEntries, bordersCount)
 	doc = addStylesSection(doc, "cellXfs", xfEntries, xfCount)
 	doc = addStylesSection(doc, "dxfs", dxfEntries, dxfCount)
+	if len(newBaseEntries) > 0 {
+		doc = addStylesSection(doc, "cellStyleXfs", newBaseEntries, rawBaseXfCount)
+	}
 	if len(baseReplacements) > 0 {
 		doc, err = replaceXfEntries(doc, "cellStyleXfs", baseReplacements)
 		if err != nil {

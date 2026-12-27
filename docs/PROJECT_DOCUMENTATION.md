@@ -38,8 +38,8 @@ governance, and the roadmap.
 | Language | Go |
 | Go version pinned in `go.mod` | `1.27.5` |
 | Third-party dependencies | None (standard library only) |
-| Current version | `1.19.1` (`VERSION`) |
-| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), and style/theme fidelity (`1.19.0`) delivered |
+| Current version | `1.20.0` (`VERSION`) |
+| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), style/theme fidelity (`1.19.0`), and authoring extras (`1.20.0`) delivered |
 | Production status | Production-ready under the documented scope limits |
 | License | PolyForm Internal Use License 1.0.0 (not OSI open source; internal/commercial use allowed, third-party distribution forbidden) |
 | Architecture | [`docs/ARCHITECTURE_AND_STRUCTURE.md`](ARCHITECTURE_AND_STRUCTURE.md) |
@@ -89,7 +89,7 @@ Design constraints:
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── README.md                 # Project overview, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # 1.19.1
+├── VERSION                   # 1.20.0
 ├── VERSIONING.md             # Semantic-versioning and release policy
 ├── go.mod                    # Module path and Go version
 ├── cmd/calc-engine/          # Optional headless CLI and JSON HTTP server
@@ -3026,7 +3026,7 @@ formulas and requires every registered built-in to appear as a call.
 | `HOW_TO_USE.md` | Tutorial, examples and maintainer workflow |
 | `AGENTS.md` | graphify knowledge-graph usage rules |
 | `VERSIONING.md` | SemVer policy and release checklist |
-| `VERSION` | Current version (`1.19.1`) |
+| `VERSION` | Current version (`1.20.0`) |
 
 ### 15.2 Architecture decisions (ADRs)
 
@@ -3390,7 +3390,7 @@ corpus round-trips, benchmark targets.
   `dxf`/color-scale/data-bar colors, with preserved theme/styles.xml
   round-trip and theme-aware dxf matching. Test suite is **469** tests across
   **140** files.
-- The current release is `1.19.1`; incompatible public API changes move to
+- The current release is `1.20.0`; incompatible public API changes move to
   `2.0.0`.
 
 ---

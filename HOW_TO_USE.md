@@ -3,7 +3,7 @@
 A practical, example-driven tutorial for embedding
 **`github.com/The-A-Suite/go-calc-engine`** in a Go application.
 
-This guide targets **v1.19.1**, Go **1.27.5**, and the zero-third-party-dependency
+This guide targets **v1.20.0**, Go **1.27.5**, and the zero-third-party-dependency
 standard library build. The public API is pre-2.0 and may change in minor
 releases; see [`VERSIONING.md`](VERSIONING.md).
 
@@ -38,7 +38,7 @@ releases; see [`VERSIONING.md`](VERSIONING.md).
 Add the module to your Go project:
 
 ```bash
-go get github.com/The-A-Suite/go-calc-engine@v1.19.1
+go get github.com/The-A-Suite/go-calc-engine@v1.20.0
 ```
 
 If you are working from a local checkout, add a `replace` directive instead:
@@ -3018,12 +3018,16 @@ UI remain outside the engine; headless pivot layout/field editing uses
 
 The engine is headless and deliberately does not implement UI/grid rendering,
 interactive pivot drag/drop UI, or automatic app-level dialogs. Chart
-authoring covers column/bar/line/area/pie/doughnut/scatter charts with grouping,
-legend placement/omission, data labels, axis titles, scatter style, and
-doughnut hole size; imported worksheet and chart-sheet charts in those types
-(including charts with sidecar style/color parts) parse into `Chart` models and
-regenerate, while sidecar visuals are consumed rather than modeled and
-unsupported chart types stay verbatim. Other documented limits:
+authoring covers column/bar/line/area/pie/doughnut/scatter/radar/heatmap
+charts with grouping (column/bar/line/area), legend placement/omission, data
+labels, axis titles, per-series colors, optional category/value axis min/max
+bounds, scatter style, and doughnut hole size; imported worksheet and
+chart-sheet charts in those types (including charts with sidecar style/color
+parts) parse into `Chart` models and regenerate, while sidecar visuals are
+consumed rather than modeled and unsupported chart types stay verbatim.
+Heatmap charts have no native Excel chart type, so their OOXML output is a
+clustered-column carrier chart tagged with an extension marker that restores
+as a heatmap in the engine. Other documented limits:
 
 - Legacy CSE array formulas imported without dynamic-array metadata keep a
   fixed footprint; dynamic arrays with `cm`/`XLDAPR` metadata round-trip
@@ -3217,7 +3221,7 @@ Endpoints:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/healthz` | `{"status":"ok","version":"1.19.1"}` (unauthenticated) |
+| `GET` | `/healthz` | `{"status":"ok","version":"1.20.0"}` (unauthenticated) |
 | `GET` | `/metrics` | JSON counters: `requests_total`, `in_flight`, `eval_requests`, `recalc_requests`, `errors_total`, `concurrency_rejections`, `uptime_seconds` (unauthenticated) |
 | `POST` | `/v1/evaluate` | Same request/response shape as `eval` |
 | `POST` | `/v1/recalc` | `{"xlsx_base64":"...","write_result":true}` → recalc patch and optional base64 `.xlsx` |

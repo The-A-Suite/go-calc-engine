@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"encoding/xml"
 	"fmt"
+	"math"
 	pathpkg "path"
 	"sort"
 	"strconv"
@@ -13,6 +14,10 @@ import (
 )
 
 const chartAuthoredMarker = "{C4A1D7E2-9B6F-4B3A-8C2D-5E1F0A7B9C11}"
+
+// chartHeatmapMarker tags a carrier chart (Excel has no native heatmap type)
+// so the a-sheet round-trip restores the modeled heatmap chart.
+const chartHeatmapMarker = "{7E3B1F20-5C2A-4D6B-9A1E-2F8C4B6D9E31}"
 
 type chartItemPlan struct {
 	chart engine.Chart
@@ -164,10 +169,26 @@ func chartSeriesNameXML(s engine.ChartSeries, sheetName string) string {
 	return fmt.Sprintf(`<c:tx><c:strRef><c:f>%s</c:f></c:strRef></c:tx>`, esc(encodeOOXMLText(chartFormulaRef(sheetName, name))))
 }
 
+func chartSeriesColorXML(s engine.ChartSeries) string {
+	color := strings.TrimSpace(s.Color)
+	if color == "" {
+		return ""
+	}
+	hex := strings.ToUpper(strings.TrimPrefix(color, "#"))
+	if len(hex) == 8 {
+		hex = hex[2:]
+	}
+	if len(hex) != 6 {
+		return ""
+	}
+	return `<c:spPr><a:solidFill><a:srgbClr val="` + esc(hex) + `"/></a:solidFill></c:spPr>`
+}
+
 func chartSeriesXML(c engine.Chart, sheetName string, idx int, s engine.ChartSeries) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<c:ser><c:idx val="%d"/><c:order val="%d"/>`, idx, idx)
 	b.WriteString(chartSeriesNameXML(s, sheetName))
+	b.WriteString(chartSeriesColorXML(s))
 	if catRef := strings.TrimSpace(c.Categories); catRef != "" {
 		fmt.Fprintf(&b, `<c:cat><c:strRef><c:f>%s</c:f></c:strRef></c:cat>`, esc(encodeOOXMLText(chartFormulaRef(sheetName, catRef))))
 	}
@@ -180,6 +201,7 @@ func chartScatterSeriesXML(c engine.Chart, sheetName string, idx int, s engine.C
 	var b strings.Builder
 	fmt.Fprintf(&b, `<c:ser><c:idx val="%d"/><c:order val="%d"/>`, idx, idx)
 	b.WriteString(chartSeriesNameXML(s, sheetName))
+	b.WriteString(chartSeriesColorXML(s))
 	if catRef := strings.TrimSpace(c.Categories); catRef != "" {
 		fmt.Fprintf(&b, `<c:xVal><c:numRef><c:f>%s</c:f></c:numRef></c:xVal>`, esc(encodeOOXMLText(chartFormulaRef(sheetName, catRef))))
 	}
@@ -196,20 +218,37 @@ func axisTitleXML(text string) string {
 		esc(encodeOOXMLText(text)) + `</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title>`
 }
 
+func axisScalingXML(minV, maxV *float64) string {
+	var b strings.Builder
+	b.WriteString(`<c:scaling><c:orientation val="minMax"/>`)
+	if maxV != nil {
+		fmt.Fprintf(&b, `<c:max val="%s"/>`, strconv.FormatFloat(*maxV, 'g', -1, 64))
+	}
+	if minV != nil {
+		fmt.Fprintf(&b, `<c:min val="%s"/>`, strconv.FormatFloat(*minV, 'g', -1, 64))
+	}
+	b.WriteString(`</c:scaling>`)
+	return b.String()
+}
+
 func chartAxesXML(c engine.Chart) string {
-	return `<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>` +
+	return `<c:catAx><c:axId val="1"/>` + axisScalingXML(c.CategoryAxisMin, c.CategoryAxisMax) +
+		`<c:delete val="0"/><c:axPos val="b"/>` +
 		axisTitleXML(c.CategoryAxisTitle) +
 		`<c:crossAx val="2"/></c:catAx>` +
-		`<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>` +
+		`<c:valAx><c:axId val="2"/>` + axisScalingXML(c.ValueAxisMin, c.ValueAxisMax) +
+		`<c:delete val="0"/><c:axPos val="l"/>` +
 		axisTitleXML(c.ValueAxisTitle) +
 		`<c:crossAx val="1"/></c:valAx>`
 }
 
 func chartScatterAxesXML(c engine.Chart) string {
-	return `<c:valAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/>` +
+	return `<c:valAx><c:axId val="1"/>` + axisScalingXML(c.CategoryAxisMin, c.CategoryAxisMax) +
+		`<c:delete val="0"/><c:axPos val="b"/>` +
 		axisTitleXML(c.CategoryAxisTitle) +
 		`<c:crossAx val="2"/></c:valAx>` +
-		`<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/>` +
+		`<c:valAx><c:axId val="2"/>` + axisScalingXML(c.ValueAxisMin, c.ValueAxisMax) +
+		`<c:delete val="0"/><c:axPos val="l"/>` +
 		axisTitleXML(c.ValueAxisTitle) +
 		`<c:crossAx val="1"/></c:valAx>`
 }
@@ -304,6 +343,27 @@ func chartXML(c engine.Chart, sheetName string) string {
 		b.WriteString(`<c:axId val="1"/><c:axId val="2"/></c:scatterChart>`)
 		b.WriteString(chartScatterAxesXML(c))
 		b.WriteString(`</c:plotArea>`)
+	case "radar":
+		b.WriteString(`<c:radarChart><c:radarStyle val="marker"/><c:varyColors val="0"/>`)
+		for i, s := range c.Series {
+			b.WriteString(chartSeriesXML(c, sheetName, i, s))
+		}
+		b.WriteString(chartDataLabelsIf(c))
+		b.WriteString(`<c:axId val="1"/><c:axId val="2"/></c:radarChart>`)
+		b.WriteString(chartAxesXML(c))
+		b.WriteString(`</c:plotArea>`)
+	case "heatmap":
+		// Excel has no native heatmap chart; emit a clustered column carrier
+		// chart plus a model-only extension marker so the a-sheet round-trip
+		// restores the heatmap type.
+		b.WriteString(`<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>`)
+		for i, s := range c.Series {
+			b.WriteString(chartSeriesXML(c, sheetName, i, s))
+		}
+		b.WriteString(chartDataLabelsIf(c))
+		b.WriteString(`<c:axId val="1"/><c:axId val="2"/></c:barChart>`)
+		b.WriteString(chartAxesXML(c))
+		b.WriteString(`</c:plotArea>`)
 	default:
 		barDir := "col"
 		if c.Type == "bar" {
@@ -322,8 +382,12 @@ func chartXML(c engine.Chart, sheetName string) string {
 	if strings.ToLower(strings.TrimSpace(c.Legend)) != "none" {
 		fmt.Fprintf(&b, `<c:legend><c:legendPos val="%s"/><c:overlay val="0"/></c:legend>`, chartLegendPos(c))
 	}
-	b.WriteString(`<c:plotVisOnly val="1"/></c:chart>`)
-	b.WriteString(`<c:extLst><c:ext uri="` + chartAuthoredMarker + `"/></c:extLst></c:chartSpace>`)
+	b.WriteString(`<c:plotVisOnly val="1"/></c:chart><c:extLst>`)
+	b.WriteString(`<c:ext uri="` + chartAuthoredMarker + `"/>`)
+	if c.Type == "heatmap" {
+		b.WriteString(`<c:ext uri="` + chartHeatmapMarker + `"/>`)
+	}
+	b.WriteString(`</c:extLst></c:chartSpace>`)
 	return b.String()
 }
 
@@ -460,6 +524,15 @@ func (t xmlAuthoredTitle) text() string {
 
 type xmlAuthoredDLbls struct{}
 
+type xmlAuthoredAxisBound struct {
+	Val string `xml:"val,attr"`
+}
+
+type xmlAuthoredScaling struct {
+	Min *xmlAuthoredAxisBound `xml:"min"`
+	Max *xmlAuthoredAxisBound `xml:"max"`
+}
+
 type xmlAuthoredChartSpace struct {
 	Chart struct {
 		Title    xmlAuthoredTitle `xml:"title"`
@@ -506,11 +579,17 @@ type xmlAuthoredChartSpace struct {
 				Series []xmlAuthoredChartSeries `xml:"ser"`
 				DLbls  *xmlAuthoredDLbls        `xml:"dLbls"`
 			} `xml:"scatterChart"`
+			RadarChart *struct {
+				Series []xmlAuthoredChartSeries `xml:"ser"`
+				DLbls  *xmlAuthoredDLbls        `xml:"dLbls"`
+			} `xml:"radarChart"`
 			CatAx *struct {
-				Title xmlAuthoredTitle `xml:"title"`
+				Title   xmlAuthoredTitle   `xml:"title"`
+				Scaling xmlAuthoredScaling `xml:"scaling"`
 			} `xml:"catAx"`
 			ValAx []struct {
-				Title xmlAuthoredTitle `xml:"title"`
+				Title   xmlAuthoredTitle   `xml:"title"`
+				Scaling xmlAuthoredScaling `xml:"scaling"`
 			} `xml:"valAx"`
 		} `xml:"plotArea"`
 		Legend *struct {
@@ -528,6 +607,13 @@ type xmlAuthoredChartSeries struct {
 			F string `xml:"f"`
 		} `xml:"strRef"`
 	} `xml:"tx"`
+	SpPr *struct {
+		SolidFill *struct {
+			SrgbClr *struct {
+				Val string `xml:"val,attr"`
+			} `xml:"srgbClr"`
+		} `xml:"solidFill"`
+	} `xml:"spPr"`
 	Cat *struct {
 		StrRef *struct {
 			F string `xml:"f"`
@@ -556,6 +642,46 @@ type xmlAuthoredChartSeries struct {
 	} `xml:"yVal"`
 }
 
+func parseAuthoredSeriesColor(s xmlAuthoredChartSeries) string {
+	if s.SpPr == nil || s.SpPr.SolidFill == nil || s.SpPr.SolidFill.SrgbClr == nil {
+		return ""
+	}
+	raw := strings.ToUpper(strings.TrimSpace(s.SpPr.SolidFill.SrgbClr.Val))
+	raw = strings.TrimPrefix(raw, "#")
+	if len(raw) == 8 && strings.HasPrefix(raw, "FF") {
+		raw = raw[2:]
+	}
+	if len(raw) != 6 {
+		return ""
+	}
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if !((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'F')) {
+			return ""
+		}
+	}
+	return "#" + raw
+}
+
+func parseAuthoredBound(b *xmlAuthoredAxisBound) *float64 {
+	if b == nil {
+		return nil
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(b.Val), 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return nil
+	}
+	return &v
+}
+
+func parseAuthoredBounds(sc xmlAuthoredScaling) (*float64, *float64) {
+	lo, hi := parseAuthoredBound(sc.Min), parseAuthoredBound(sc.Max)
+	if lo != nil && hi != nil && *lo >= *hi {
+		return nil, nil
+	}
+	return lo, hi
+}
+
 func authoredSeriesName(s xmlAuthoredChartSeries) (string, bool) {
 	if s.Tx == nil {
 		return "", false
@@ -578,6 +704,7 @@ func parseAuthoredSeries(raw []xmlAuthoredChartSeries) (string, []engine.ChartSe
 			ser.Name = name
 			ser.NameLiteral = literal
 		}
+		ser.Color = parseAuthoredSeriesColor(s)
 		if cats == "" && s.Cat != nil {
 			switch {
 			case s.Cat.StrRef != nil:
@@ -607,6 +734,7 @@ func parseAuthoredScatterSeries(raw []xmlAuthoredChartSeries) (string, []engine.
 			ser.Name = name
 			ser.NameLiteral = literal
 		}
+		ser.Color = parseAuthoredSeriesColor(s)
 		if cats == "" && s.XVal != nil && s.XVal.NumRef != nil {
 			cats = s.XVal.NumRef.F
 		}
@@ -688,22 +816,41 @@ func parseAuthoredChart(data []byte, name string, sheet uint16, r1, c1, r2, c2 u
 			chart.ScatterStyle = "lineMarker"
 		}
 		chart.Categories, chart.Series = parseAuthoredScatterSeries(doc.Chart.PlotArea.ScatterChart.Series)
+	case doc.Chart.PlotArea.RadarChart != nil:
+		chart.Type = "radar"
+		chart.DataLabels = doc.Chart.PlotArea.RadarChart.DLbls != nil
+		chart.Categories, chart.Series = parseAuthoredSeries(doc.Chart.PlotArea.RadarChart.Series)
 	default:
 		return engine.Chart{}, false
+	}
+	if strings.Contains(string(data), chartHeatmapMarker) {
+		chart.Type = "heatmap"
+		chart.Grouping = ""
 	}
 	chart.Title = doc.Chart.Title.text()
 	if doc.Chart.PlotArea.CatAx != nil {
 		chart.CategoryAxisTitle = doc.Chart.PlotArea.CatAx.Title.text()
+		chart.CategoryAxisMin, chart.CategoryAxisMax = parseAuthoredBounds(doc.Chart.PlotArea.CatAx.Scaling)
 	}
 	if chart.Type == "scatter" {
 		if len(doc.Chart.PlotArea.ValAx) > 0 {
 			chart.CategoryAxisTitle = doc.Chart.PlotArea.ValAx[0].Title.text()
+			chart.CategoryAxisMin, chart.CategoryAxisMax = parseAuthoredBounds(doc.Chart.PlotArea.ValAx[0].Scaling)
 		}
 		if len(doc.Chart.PlotArea.ValAx) > 1 {
 			chart.ValueAxisTitle = doc.Chart.PlotArea.ValAx[1].Title.text()
+			chart.ValueAxisMin, chart.ValueAxisMax = parseAuthoredBounds(doc.Chart.PlotArea.ValAx[1].Scaling)
 		}
 	} else if len(doc.Chart.PlotArea.ValAx) > 0 {
 		chart.ValueAxisTitle = doc.Chart.PlotArea.ValAx[0].Title.text()
+		chart.ValueAxisMin, chart.ValueAxisMax = parseAuthoredBounds(doc.Chart.PlotArea.ValAx[0].Scaling)
+	}
+	switch chart.Type {
+	case "pie", "doughnut", "heatmap":
+		chart.CategoryAxisMin, chart.CategoryAxisMax = nil, nil
+		chart.ValueAxisMin, chart.ValueAxisMax = nil, nil
+	case "radar":
+		chart.CategoryAxisMin, chart.CategoryAxisMax = nil, nil
 	}
 	if doc.Chart.Legend != nil {
 		switch strings.ToLower(strings.TrimSpace(doc.Chart.Legend.LegendPos.Val)) {

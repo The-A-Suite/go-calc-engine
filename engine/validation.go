@@ -376,6 +376,20 @@ func (wb *Workbook) DataValidationsAt(coord cell.Coord) []DataValidation {
 	return out
 }
 
+// ValidationListValues resolves the allowed item labels for a list
+// data-validation rule, including range-backed and formula-backed sources.
+func (wb *Workbook) ValidationListValues(dv DataValidation) ([]string, error) {
+	if dv.Type != DataValidationList {
+		return nil, fmt.Errorf("engine: data validation rule %d is not a list", dv.ID)
+	}
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	if int(dv.Sheet) >= len(wb.sheets) {
+		return nil, fmt.Errorf("engine: sheet %d does not exist", dv.Sheet)
+	}
+	return wb.validationListLocked(dv)
+}
+
 // ValidateCell validates the current value stored at coord against all rules
 // covering it.
 func (wb *Workbook) ValidateCell(coord cell.Coord) []DataValidationIssue {

@@ -210,6 +210,141 @@ func TestChartAuthoringOptionsXLSXRoundTrip(t *testing.T) {
 	}
 }
 
+func TestRadarHeatmapAndChartExtrasXLSXRoundTrip(t *testing.T) {
+	wb := engine.New()
+	wb.SetValue(coord(0, 1, 0), cell.NewString(wb.Intern("Jan")))
+	wb.SetValue(coord(0, 2, 0), cell.NewString(wb.Intern("Feb")))
+	wb.SetValue(coord(0, 3, 0), cell.NewString(wb.Intern("Mar")))
+	wb.SetValue(coord(0, 0, 1), cell.NewString(wb.Intern("Sales")))
+	wb.SetValue(coord(0, 1, 1), cell.NewNumber(10))
+	wb.SetValue(coord(0, 2, 1), cell.NewNumber(20))
+	wb.SetValue(coord(0, 3, 1), cell.NewNumber(30))
+	wb.SetValue(coord(0, 0, 2), cell.NewString(wb.Intern("Costs")))
+	wb.SetValue(coord(0, 1, 2), cell.NewNumber(4))
+	wb.SetValue(coord(0, 2, 2), cell.NewNumber(8))
+	wb.SetValue(coord(0, 3, 2), cell.NewNumber(12))
+	vmin, vmax := 0.0, 100.0
+	cmin, cmax := 0.0, 4.0
+	if err := wb.SetChart(engine.Chart{
+		Name: "Radar", Sheet: 0, R1: 6, C1: 3, R2: 18, C2: 10,
+		Type: "radar", Title: "Scorecard", Categories: "A2:A4",
+		Series: []engine.ChartSeries{
+			{Name: "B1", Values: "B2:B4", Color: "#1B4D3E"},
+			{Name: "C1", Values: "C2:C4", Color: "#E0A100"},
+		},
+		DataLabels:   true,
+		ValueAxisMin: &vmin, ValueAxisMax: &vmax,
+		Legend: "bottom",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetChart(engine.Chart{
+		Name: "Grid", Sheet: 0, R1: 20, C1: 3, R2: 32, C2: 10,
+		Type: "heatmap", Categories: "A2:A4",
+		Series: []engine.ChartSeries{
+			{Name: "B1", Values: "B2:B4"},
+			{Name: "C1", Values: "C2:C4"},
+		},
+		DataLabels: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetChart(engine.Chart{
+		Name: "Bounded", Sheet: 0, R1: 34, C1: 3, R2: 46, C2: 10,
+		Type: "column", Categories: "A2:A4",
+		Series:          []engine.ChartSeries{{Name: "B1", Values: "B2:B4"}},
+		CategoryAxisMin: &cmin, CategoryAxisMax: &cmax, ValueAxisMin: &vmin, ValueAxisMax: &vmax,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts := unzipAll(t, data)
+	// Chart parts are assigned in case-insensitive name order:
+	// chart1 = Bounded, chart2 = Grid, chart3 = Radar.
+	boundedXML := string(parts["xl/charts/chart1.xml"])
+	for _, want := range []string{
+		`<c:barChart>`,
+		`<c:catAx><c:axId val="1"/><c:scaling><c:orientation val="minMax"/><c:max val="4"/><c:min val="0"/></c:scaling>`,
+		`<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/><c:max val="100"/><c:min val="0"/></c:scaling>`,
+	} {
+		if !strings.Contains(boundedXML, want) {
+			t.Errorf("bounded chart XML missing %q:\n%s", want, boundedXML)
+		}
+	}
+	heatXML := string(parts["xl/charts/chart2.xml"])
+	for _, want := range []string{
+		`<c:barChart>`, `<c:dLbls>`, chartAuthoredMarker, chartHeatmapMarker,
+	} {
+		if !strings.Contains(heatXML, want) {
+			t.Errorf("heatmap carrier XML missing %q:\n%s", want, heatXML)
+		}
+	}
+	radarXML := string(parts["xl/charts/chart3.xml"])
+	for _, want := range []string{
+		`<c:radarChart>`, `<c:radarStyle val="marker"/>`,
+		`<c:spPr><a:solidFill><a:srgbClr val="1B4D3E"/></a:solidFill></c:spPr>`,
+		`<c:spPr><a:solidFill><a:srgbClr val="E0A100"/></a:solidFill></c:spPr>`,
+		`<c:valAx><c:axId val="2"/><c:scaling><c:orientation val="minMax"/><c:max val="100"/><c:min val="0"/></c:scaling>`,
+		`<c:dLbls>`, chartAuthoredMarker,
+	} {
+		if !strings.Contains(radarXML, want) {
+			t.Errorf("radar chart XML missing %q:\n%s", want, radarXML)
+		}
+	}
+	if strings.Contains(radarXML, chartHeatmapMarker) {
+		t.Errorf("radar chart unexpectedly carries heatmap marker:\n%s", radarXML)
+	}
+
+	reloaded, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	radar, ok := reloaded.Chart("Radar")
+	if !ok || radar.Type != "radar" || len(radar.Series) != 2 ||
+		radar.Series[0].Color != "#1B4D3E" || radar.Series[1].Color != "#E0A100" ||
+		radar.ValueAxisMin == nil || *radar.ValueAxisMin != 0 ||
+		radar.ValueAxisMax == nil || *radar.ValueAxisMax != 100 ||
+		radar.CategoryAxisMin != nil || radar.CategoryAxisMax != nil ||
+		!radar.DataLabels || radar.Legend != "bottom" {
+		t.Fatalf("reloaded radar = %+v ok=%v", radar, ok)
+	}
+	heat, ok := reloaded.Chart("Grid")
+	if !ok || heat.Type != "heatmap" || heat.Grouping != "" || len(heat.Series) != 2 || !heat.DataLabels {
+		t.Fatalf("reloaded heatmap = %+v ok=%v", heat, ok)
+	}
+	bounded, ok := reloaded.Chart("Bounded")
+	if !ok || bounded.Type != "column" ||
+		bounded.CategoryAxisMin == nil || *bounded.CategoryAxisMin != 0 ||
+		bounded.CategoryAxisMax == nil || *bounded.CategoryAxisMax != 4 ||
+		bounded.ValueAxisMin == nil || *bounded.ValueAxisMin != 0 ||
+		bounded.ValueAxisMax == nil || *bounded.ValueAxisMax != 100 {
+		t.Fatalf("reloaded bounded = %+v ok=%v", bounded, ok)
+	}
+
+	data2, err := Marshal(reloaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts2 := unzipAll(t, data2)
+	if !strings.Contains(string(parts2["xl/charts/chart2.xml"]), chartHeatmapMarker) {
+		t.Error("heatmap marker lost on second write")
+	}
+	reloaded2, err := Read(bytes.NewReader(data2), int64(len(data2)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := reloaded2.Chart("Grid"); !ok || c.Type != "heatmap" {
+		t.Fatalf("second round-trip heatmap = %+v ok=%v", c, ok)
+	}
+	if c, ok := reloaded2.Chart("Radar"); !ok || c.Type != "radar" || c.Series[0].Color != "#1B4D3E" ||
+		c.ValueAxisMax == nil || *c.ValueAxisMax != 100 {
+		t.Fatalf("second round-trip radar = %+v ok=%v", c, ok)
+	}
+}
+
 func TestPivotLayoutRecordsOnlyXLSXRoundTrip(t *testing.T) {
 	wb := engine.New()
 	records := []engine.PivotRecord{

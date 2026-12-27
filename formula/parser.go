@@ -91,7 +91,7 @@ func ParseWithSheets(src string, sheet uint16, sheets SheetResolver) (Node, erro
 		n = &UnionNode{Areas: areas}
 	}
 	if p.tok.Kind != TokEOF {
-		return nil, p.errAt(p.tok.Pos, "unexpected token %q", p.tok.Text)
+		return nil, p.errAt(p.tok.Pos, "unexpected token %q", p.tok.DisplayText())
 	}
 	return n, nil
 }
@@ -502,7 +502,7 @@ func (p *Parser) parsePrefix() (Node, error) {
 		}
 		return &ImplicitNode{X: x}, nil
 	}
-	return nil, p.errAt(tok.Pos, "unexpected token %q", tok.Text)
+	return nil, p.errAt(tok.Pos, "unexpected token %q", tok.DisplayText())
 }
 
 // parseArray parses an array constant such as {1,2;3,4}. Rows are separated by

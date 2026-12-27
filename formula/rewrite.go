@@ -465,6 +465,89 @@ func RewriteDeleteSheetKeepRelative(text string, deleted uint16, sheets SheetRes
 	return rewriteDeleteSheet(text, 0, deleted, sheets, true, opts...)
 }
 
+// RewriteRenameSheet rewrites sheet-qualified references to the renamed
+// sheet's old name to newName. sheets must still resolve the old name table.
+// Unqualified references are left intact because they follow the sheet itself.
+func RewriteRenameSheet(text string, formulaSheet, renamed uint16, newName string, sheets SheetResolver, opts ...RewriteOption) (string, error) {
+	cfg := applyRewriteOptions(opts)
+	work := text
+	if strings.HasPrefix(work, "=") {
+		work = work[1:]
+	}
+	qual := sheetQualifier(newName)
+	spanQualifier := func(lo, hi uint16) (string, bool) {
+		namer, ok := sheets.(SheetNameResolver)
+		if !ok {
+			return "", false
+		}
+		n1, n2 := namer.SheetName(lo), namer.SheetName(hi)
+		if lo == renamed {
+			n1 = newName
+		}
+		if hi == renamed {
+			n2 = newName
+		}
+		if n1 == "" || n2 == "" {
+			return "", false
+		}
+		return sheetSpanQualifier(n1, n2), true
+	}
+	renameQual := func(tok Token) []rewriteEdit {
+		if !tok.HasSheet || tok.HasExt {
+			return nil
+		}
+		start := qualifierStart(work, tok.Pos)
+		if start >= tok.Pos {
+			return nil
+		}
+		if tok.HasSheetSpan {
+			lo, hi := tok.Sheet, tok.SheetEnd
+			if lo > hi {
+				lo, hi = hi, lo
+			}
+			if renamed != lo && renamed != hi {
+				return nil
+			}
+			q, ok := spanQualifier(lo, hi)
+			if !ok {
+				return nil
+			}
+			return []rewriteEdit{{start, tok.Pos, q}}
+		}
+		if tok.Sheet != renamed {
+			return nil
+		}
+		return []rewriteEdit{{start, tok.Pos, qual}}
+	}
+	return rewriteFormula(text, formulaSheet, sheets, cfg, rewriteCallbacks{
+		ref: func(_ string, a Token, single bool, b Token) ([]rewriteEdit, bool) {
+			if single {
+				if es := renameQual(a); len(es) > 0 {
+					return es, true
+				}
+				return nil, false
+			}
+			var edits []rewriteEdit
+			if a.HasSheet {
+				edits = append(edits, renameQual(a)...)
+			}
+			if b.HasSheet && b.Pos != a.Pos {
+				edits = append(edits, renameQual(b)...)
+			}
+			return edits, len(edits) > 0
+		},
+		structRef: func(tok Token) []rewriteEdit {
+			return renameQual(tok)
+		},
+		name: func(_ string, tok Token, isCall bool) []rewriteEdit {
+			if isCall {
+				return nil
+			}
+			return renameQual(tok)
+		},
+	})
+}
+
 func rewriteDeleteSheet(text string, formulaSheet, deleted uint16, sheets SheetResolver, preserveUnqualified bool, opts ...RewriteOption) (string, error) {
 	cfg := applyRewriteOptions(opts)
 	return rewriteFormula(text, formulaSheet, sheets, cfg, rewriteCallbacks{

@@ -38,6 +38,62 @@ const (
 	TokHash
 )
 
+// DisplayText returns a printable token representation for diagnostics.
+func (t Token) DisplayText() string {
+	if t.Text != "" {
+		return t.Text
+	}
+	switch t.Kind {
+	case TokEOF:
+		return "end of formula"
+	case TokLParen:
+		return "("
+	case TokRParen:
+		return ")"
+	case TokLBrace:
+		return "{"
+	case TokRBrace:
+		return "}"
+	case TokComma:
+		return ","
+	case TokSemi:
+		return ";"
+	case TokColon:
+		return ":"
+	case TokPlus:
+		return "+"
+	case TokMinus:
+		return "-"
+	case TokStar:
+		return "*"
+	case TokSlash:
+		return "/"
+	case TokCaret:
+		return "^"
+	case TokPercent:
+		return "%"
+	case TokAmp:
+		return "&"
+	case TokEq:
+		return "="
+	case TokNeq:
+		return "<>"
+	case TokLt:
+		return "<"
+	case TokLte:
+		return "<="
+	case TokGt:
+		return ">"
+	case TokGte:
+		return ">="
+	case TokAt:
+		return "@"
+	case TokHash:
+		return "#"
+	}
+	return "token"
+}
+
 // Token is a single lexical token.
 type Token struct {
 	Kind         TokenKind

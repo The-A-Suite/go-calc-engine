@@ -111,6 +111,58 @@ func TestRewriteDeleteSheet(t *testing.T) {
 	}
 }
 
+func TestRewriteRenameSheet(t *testing.T) {
+	sheets := testSheets{"sheet1": 0, "sheet2": 1, "my sheet": 2}
+	cases := []struct {
+		src      string
+		renamed  uint16
+		newName  string
+		want     string
+	}{
+		{"=Sheet2!A1+5", 1, "Data", "=Data!A1+5"},
+		{"=SUM('my sheet'!A1:B2)", 2, "My Data", "=SUM('My Data'!A1:B2)"},
+		{"=A1+Sheet1!B2", 0, "Renamed", "=A1+Renamed!B2"},
+		{"=SUM(Sheet2!A1:A3)+Sheet2!$C$4", 1, "S 2", "=SUM('S 2'!A1:A3)+'S 2'!$C$4"},
+		{"=SUM(Sheet2!A1:B2)", 1, "New", "=SUM(New!A1:B2)"},
+		{"=Sheet2!A:B", 1, "New", "=New!A:B"},
+		{"=Sheet2!LocalRate+MyName", 1, "Data", "=Data!LocalRate+MyName"},
+		{"=SUM(A1:A3)+A1", 0, "Renamed", "=SUM(A1:A3)+A1"},
+		{`="Sheet2!A1"`, 1, "Data", `="Sheet2!A1"`},
+		{"=[Book.xlsx]Sheet2!A1", 1, "Data", "=[Book.xlsx]Sheet2!A1"},
+	}
+	for _, tc := range cases {
+		got, err := RewriteRenameSheet(tc.src, 0, tc.renamed, tc.newName, sheets)
+		if err != nil {
+			t.Fatalf("RewriteRenameSheet(%q): %v", tc.src, err)
+		}
+		if got != tc.want {
+			t.Errorf("RewriteRenameSheet(%q, id=%d -> %q) = %q, want %q", tc.src, tc.renamed, tc.newName, got, tc.want)
+		}
+	}
+
+	spans := newSpanSheets("Sheet1", "Sheet1", "Sheet2", "Sheet2", "Sheet3", "Sheet3")
+	spanCases := []struct {
+		src     string
+		renamed uint16
+		newName string
+		want    string
+	}{
+		{"=SUM(Sheet1:Sheet3!A1)", 0, "First", "=SUM(First:Sheet3!A1)"},
+		{"=SUM(Sheet1:Sheet3!A1)", 1, "Middle", "=SUM(Sheet1:Sheet3!A1)"},
+		{"=SUM(Sheet1:Sheet3!A1)", 2, "Last", "=SUM(Sheet1:Last!A1)"},
+		{"=SUM('Sheet1:Sheet3'!A1)", 2, "Last Sheet", "=SUM('Sheet1:Last Sheet'!A1)"},
+	}
+	for _, tc := range spanCases {
+		got, err := RewriteRenameSheet(tc.src, 0, tc.renamed, tc.newName, spans)
+		if err != nil {
+			t.Fatalf("RewriteRenameSheet span(%q): %v", tc.src, err)
+		}
+		if got != tc.want {
+			t.Errorf("RewriteRenameSheet span(%q, id=%d -> %q) = %q, want %q", tc.src, tc.renamed, tc.newName, got, tc.want)
+		}
+	}
+}
+
 func TestRewriteStructuredAndQualifiedNames(t *testing.T) {
 	sheets := testSheets{"sheet1": 0, "sheet2": 1, "my sheet": 2}
 	ctx := RewriteContext{

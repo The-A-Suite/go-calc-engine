@@ -64,6 +64,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | Protection and table sort-state fidelity (per-cell locked/hidden styles, permission enforcement, worksheet/table sortState) | `1.18.0` |
 | Style and theme fidelity (theme/indexed color resolution, tint math, theme palette persistence) | `1.19.0` |
 | CSE array footprint incremental/cold parity fixes (fuzz-found) | `1.19.1` |
+| Authoring extras (radar/heatmap charts, series colors, axis bounds, sheet tab colors, visible-only find) | `1.20.0` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.

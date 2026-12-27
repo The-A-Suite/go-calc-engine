@@ -462,6 +462,31 @@ func (wb *Workbook) baseStyleExistsLocked(index uint32) bool {
 	return index == 0 && len(strings.TrimSpace(string(wb.stylesXML))) == 0
 }
 
+// AddBaseStyleSpec appends a new modeled cellStyleXfs base style record and
+// returns its index. The new record can be referenced by SetNamedCellStyle to
+// author custom named cell styles.
+func (wb *Workbook) AddBaseStyleSpec(spec CellStyleSpec) (uint32, error) {
+	norm, err := normalizeCellStyleSpec(spec)
+	if err != nil {
+		return 0, err
+	}
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	index := uint32(0)
+	for wb.baseStyleExistsLocked(index) {
+		index++
+	}
+	pre := wb.beginFullEditLocked()
+	if wb.baseStyleSpecs == nil {
+		wb.baseStyleSpecs = make(map[uint32]CellStyleSpec)
+	}
+	wb.baseStyleSpecs[index] = norm
+	wb.markAllDirtyLocked()
+	wb.publishLocked()
+	wb.commitFullEditLocked("AddBaseStyleSpec", pre)
+	return index, nil
+}
+
 // SetBaseStyleSpec replaces a modeled cellStyleXfs base style record.
 // Cell styles linked to that base inherit the updated components unless their
 // apply* flag overrides the component group.
@@ -559,6 +584,11 @@ func (wb *Workbook) SetNamedCellStyle(style NamedCellStyle) error {
 	pre := wb.beginFullEditLocked()
 	if !wb.namedStylesModeled {
 		wb.namedStyles = wb.namedCellStylesLocked()
+		if len(wb.namedStyles) == 0 && len(strings.TrimSpace(string(wb.stylesXML))) == 0 {
+			wb.namedStyles = []NamedCellStyle{{
+				Name: "Normal", XfID: 0, BuiltinID: 0, HasBuiltinID: true,
+			}}
+		}
 		wb.namedStylesModeled = true
 	}
 	replaced := false

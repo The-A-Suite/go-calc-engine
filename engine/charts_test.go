@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"math"
 	"testing"
 )
 
@@ -139,5 +140,74 @@ func TestChartLifecycleAndCalcBin(t *testing.T) {
 	gc, ok := got.Chart("Sales")
 	if !ok || gc.Title != "Monthly Sales" || gc.R1 != 1 || gc.R2 != 15 {
 		t.Fatalf("reloaded chart = %+v ok=%v", gc, ok)
+	}
+}
+
+func TestChartRadarHeatmapAxisBoundsAndColors(t *testing.T) {
+	wb := New()
+	vmin, vmax := 0.0, 100.0
+	if err := wb.SetChart(Chart{
+		Name: "Scorecard", Sheet: 0, R1: 1, C1: 3, R2: 12, C2: 10,
+		Type: "radar", Categories: "A2:A4",
+		Series:       []ChartSeries{{Name: "B1", Values: "B2:B4", Color: "#1b4d3e"}},
+		Legend:       "bottom",
+		ValueAxisMin: &vmin, ValueAxisMax: &vmax,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	c, ok := wb.Chart("Scorecard")
+	if !ok || c.Type != "radar" || c.Series[0].Color != "#1B4D3E" ||
+		c.ValueAxisMin == nil || *c.ValueAxisMin != 0 || c.ValueAxisMax == nil || *c.ValueAxisMax != 100 ||
+		c.CategoryAxisMin != nil || c.CategoryAxisMax != nil {
+		t.Fatalf("radar chart = %+v ok=%v", c, ok)
+	}
+	// The returned chart must not alias the stored axis bounds.
+	*c.ValueAxisMax = 50
+	if again, _ := wb.Chart("Scorecard"); *again.ValueAxisMax != 100 {
+		t.Fatalf("chart clone aliased axis bounds: %+v", again)
+	}
+	if err := wb.SetChart(Chart{
+		Name: "Grid", Sheet: 0, R1: 14, C1: 3, R2: 26, C2: 10,
+		Type: "heatmap", Categories: "A2:A4",
+		Series: []ChartSeries{
+			{Name: "B1", Values: "B2:B4", Color: "#E0A100"},
+			{Name: "C1", Values: "C2:C4"},
+		},
+		DataLabels: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := wb.Chart("Grid"); !ok || c.Type != "heatmap" || c.Grouping != "" || len(c.Series) != 2 ||
+		c.Series[0].Color != "#E0A100" || !c.DataLabels {
+		t.Fatalf("heatmap chart = %+v ok=%v", c, ok)
+	}
+	cmin, cmax := -5.0, 15.0
+	if err := wb.SetChart(Chart{
+		Name: "Bounded", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4"}},
+		CategoryAxisMin: &cmin, CategoryAxisMax: &cmax, ValueAxisMin: &vmin,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	snap := wb.PublishSnapshot()
+	if sc, ok := snap.Chart("Bounded"); !ok || sc.CategoryAxisMin == nil || *sc.CategoryAxisMin != -5 ||
+		sc.CategoryAxisMax == nil || *sc.CategoryAxisMax != 15 || sc.ValueAxisMin == nil || sc.ValueAxisMax != nil {
+		t.Fatalf("snapshot chart = %+v ok=%v", sc, ok)
+	}
+	nan := math.NaN()
+	inf := math.Inf(1)
+	for _, bad := range []Chart{
+		{Name: "BadColor", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4", Color: "green"}}},
+		{Name: "BadMinMax", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMin: &vmax, ValueAxisMax: &vmin},
+		{Name: "EqualBounds", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMin: &vmin, ValueAxisMax: &vmin},
+		{Name: "NaNBound", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMin: &nan},
+		{Name: "InfBound", Sheet: 0, Type: "column", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMax: &inf},
+		{Name: "PieBounds", Sheet: 0, Type: "pie", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMin: &vmin},
+		{Name: "HeatBounds", Sheet: 0, Type: "heatmap", Series: []ChartSeries{{Values: "B2:B4"}}, ValueAxisMax: &vmax},
+		{Name: "RadarCatBounds", Sheet: 0, Type: "radar", Series: []ChartSeries{{Values: "B2:B4"}}, CategoryAxisMin: &cmin},
+		{Name: "RadarGroup", Sheet: 0, Type: "radar", Grouping: "stacked", Series: []ChartSeries{{Values: "B2:B4"}}},
+	} {
+		if err := wb.SetChart(bad); err == nil {
+			t.Errorf("invalid chart %q accepted", bad.Name)
+		}
 	}
 }

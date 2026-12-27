@@ -51,3 +51,39 @@ func TestSheetMetaAPI(t *testing.T) {
 		t.Error("missing sheet should fail")
 	}
 }
+
+func TestSetSheetMetaUndoRedoAndTabColor(t *testing.T) {
+	wb := New()
+	if err := wb.SetSheetMeta(0, SheetMeta{ColWidths: map[uint32]float64{0: 18}, TabColor: "#1b4d3e"}); err != nil {
+		t.Fatal(err)
+	}
+	meta := wb.SheetMeta(0)
+	if meta.TabColor != "#1B4D3E" || meta.ColWidths[0] != 18 {
+		t.Fatalf("meta = %+v", meta)
+	}
+	if err := wb.SetSheetMeta(0, SheetMeta{TabColor: "not-a-color"}); err == nil {
+		t.Fatal("invalid tab color accepted")
+	}
+	if err := wb.SetSheetMeta(0, SheetMeta{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := wb.SheetMeta(0); got.TabColor != "" || len(got.ColWidths) != 0 {
+		t.Fatalf("cleared meta = %+v", got)
+	}
+	if wb.LastCommand() != "SetSheetMeta" {
+		t.Fatalf("last command = %q", wb.LastCommand())
+	}
+	if !wb.Undo() {
+		t.Fatal("undo SetSheetMeta failed")
+	}
+	restored := wb.SheetMeta(0)
+	if restored.TabColor != "#1B4D3E" || restored.ColWidths[0] != 18 {
+		t.Fatalf("after undo meta = %+v", restored)
+	}
+	if !wb.Redo() {
+		t.Fatal("redo SetSheetMeta failed")
+	}
+	if after := wb.SheetMeta(0); after.TabColor != "" || len(after.ColWidths) != 0 {
+		t.Fatalf("after redo meta = %+v", after)
+	}
+}

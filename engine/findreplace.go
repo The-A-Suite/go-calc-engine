@@ -15,6 +15,8 @@ type FindOptions struct {
 	MatchCase       bool
 	WholeCell       bool
 	IncludeFormulas bool // search formula text instead of computed values for formula cells
+	// SkipHiddenSheets excludes cells on hidden and very-hidden sheets.
+	SkipHiddenSheets bool
 }
 
 // FindMatch describes one FindAll hit.
@@ -135,6 +137,16 @@ func replaceTextAll(text, needle, replacement string, opts FindOptions) (string,
 	return b.String(), count
 }
 
+// skipHiddenSheetLocked reports whether c lies on a hidden sheet and the
+// caller asked FindAll/FindReplace to skip hidden sheets.
+func (wb *Workbook) skipHiddenSheetLocked(c cell.Coord, opts FindOptions) bool {
+	if !opts.SkipHiddenSheets {
+		return false
+	}
+	sheet := int(c.Sheet())
+	return sheet < len(wb.sheets) && wb.sheets[sheet].Visibility != SheetVisible
+}
+
 // FindAll returns all cells matching needle in deterministic coordinate order.
 func (wb *Workbook) FindAll(needle string, opts FindOptions) []FindMatch {
 	wb.mu.Lock()
@@ -145,6 +157,9 @@ func (wb *Workbook) FindAll(needle string, opts FindOptions) []FindMatch {
 	coords := wb.allContentCoordsLocked()
 	var out []FindMatch
 	for _, c := range coords {
+		if wb.skipHiddenSheetLocked(c, opts) {
+			continue
+		}
 		text, isFormula, ok := wb.cellSearchTextLocked(c, opts.IncludeFormulas)
 		if !ok || !textMatches(text, needle, opts) {
 			continue
@@ -170,7 +185,7 @@ func (wb *Workbook) FindReplace(needle, replacement string, opts FindOptions) (i
 	coords := wb.allContentCoordsLocked()
 	var targets []cell.Coord
 	for _, c := range coords {
-		if wb.isGhostLocked(c) {
+		if wb.skipHiddenSheetLocked(c, opts) || wb.isGhostLocked(c) {
 			continue
 		}
 		text, _, ok := wb.cellSearchTextLocked(c, opts.IncludeFormulas)

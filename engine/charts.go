@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -10,23 +11,28 @@ import (
 
 // ChartSeries references one chart series: an optional name formula/reference
 // and a value range. When NameLiteral is true, Name is a literal display name
-// rather than a cell reference/formula.
+// rather than a cell reference/formula. Color is an optional #RRGGBB series
+// color; empty uses the renderer palette.
 type ChartSeries struct {
 	Name        string
 	NameLiteral bool
 	Values      string
+	Color       string
 }
 
 // Chart is a simple authored chart anchored to a worksheet rectangle, or
 // hosted on a chart sheet when ChartSheet is true (Sheet identifies the chart
 // sheet and the anchor rectangle is ignored). Type is "column" (default),
-// "bar", "line", "area", "pie", "doughnut", or "scatter"; Categories and
-// series Values are A1-style range references (sheet-qualified or local). For
-// scatter charts Categories supplies the X values and Values supplies the Y
-// values. Grouping applies to column/bar ("clustered", "stacked",
-// "percentStacked") and line/area ("standard", "stacked", "percentStacked").
-// Legend is "right" (default), "left", "top", "bottom", or "none". HoleSize is
-// the doughnut hole percentage (default 50).
+// "bar", "line", "area", "pie", "doughnut", "scatter", "radar", or "heatmap";
+// Categories and series Values are A1-style range references (sheet-qualified
+// or local). For scatter charts Categories supplies the X values and Values
+// supplies the Y values. Grouping applies to column/bar ("clustered",
+// "stacked", "percentStacked") and line/area ("standard", "stacked",
+// "percentStacked"). Legend is "right" (default), "left", "top", "bottom", or
+// "none". HoleSize is the doughnut hole percentage (default 50). The optional
+// axis bounds lock the category (numeric X for scatter) and value axis scales;
+// they are not available for pie/doughnut/heatmap, and radar supports only the
+// value axis bounds.
 type Chart struct {
 	Name              string
 	Sheet             uint16
@@ -42,6 +48,10 @@ type Chart struct {
 	DataLabels        bool
 	CategoryAxisTitle string
 	ValueAxisTitle    string
+	CategoryAxisMin   *float64
+	CategoryAxisMax   *float64
+	ValueAxisMin      *float64
+	ValueAxisMax      *float64
 	HoleSize          uint8
 	ScatterStyle      string
 }
@@ -49,7 +59,65 @@ type Chart struct {
 func (c Chart) clone() Chart {
 	out := c
 	out.Series = append([]ChartSeries(nil), c.Series...)
+	out.CategoryAxisMin = cloneFloat64(c.CategoryAxisMin)
+	out.CategoryAxisMax = cloneFloat64(c.CategoryAxisMax)
+	out.ValueAxisMin = cloneFloat64(c.ValueAxisMin)
+	out.ValueAxisMax = cloneFloat64(c.ValueAxisMax)
 	return out
+}
+
+func cloneFloat64(v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	n := *v
+	return &n
+}
+
+func normalizeChartColor(s string) (string, error) {
+	raw := strings.TrimSpace(s)
+	if raw == "" {
+		return "", nil
+	}
+	raw = strings.ToUpper(strings.TrimPrefix(raw, "#"))
+	switch len(raw) {
+	case 3:
+		raw = string([]byte{raw[0], raw[0], raw[1], raw[1], raw[2], raw[2]})
+	case 6:
+	case 8:
+		raw = raw[2:]
+	default:
+		return "", fmt.Errorf("invalid color %q", s)
+	}
+	for i := 0; i < len(raw); i++ {
+		ch := raw[i]
+		if !((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'F')) {
+			return "", fmt.Errorf("invalid color %q", s)
+		}
+	}
+	return "#" + raw, nil
+}
+
+func normalizeChartAxisBounds(axis string, minV, maxV *float64) (*float64, *float64, error) {
+	var lo, hi *float64
+	if minV != nil {
+		v := *minV
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, nil, fmt.Errorf("%s axis minimum must be a finite number", axis)
+		}
+		lo = &v
+	}
+	if maxV != nil {
+		v := *maxV
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, nil, fmt.Errorf("%s axis maximum must be a finite number", axis)
+		}
+		hi = &v
+	}
+	if lo != nil && hi != nil && *lo >= *hi {
+		return nil, nil, fmt.Errorf("%s axis minimum must be less than maximum", axis)
+	}
+	return lo, hi, nil
 }
 
 func normalizeChart(c Chart) (Chart, string, error) {
@@ -74,9 +142,28 @@ func normalizeChart(c Chart) (Chart, string, error) {
 	switch c.Type {
 	case "":
 		c.Type = "column"
-	case "column", "bar", "line", "area", "pie", "doughnut", "scatter":
+	case "column", "bar", "line", "area", "pie", "doughnut", "scatter", "radar", "heatmap":
 	default:
 		return Chart{}, "", fmt.Errorf("engine: chart %q has invalid type %q", name, c.Type)
+	}
+	switch c.Type {
+	case "pie", "doughnut", "heatmap":
+		if c.CategoryAxisMin != nil || c.CategoryAxisMax != nil || c.ValueAxisMin != nil || c.ValueAxisMax != nil {
+			return Chart{}, "", fmt.Errorf("engine: chart %q type %q does not support axis bounds", name, c.Type)
+		}
+	case "radar":
+		if c.CategoryAxisMin != nil || c.CategoryAxisMax != nil {
+			return Chart{}, "", fmt.Errorf("engine: chart %q type %q only supports value axis bounds", name, c.Type)
+		}
+	}
+	var err error
+	c.CategoryAxisMin, c.CategoryAxisMax, err = normalizeChartAxisBounds("category", c.CategoryAxisMin, c.CategoryAxisMax)
+	if err != nil {
+		return Chart{}, "", fmt.Errorf("engine: chart %q %w", name, err)
+	}
+	c.ValueAxisMin, c.ValueAxisMax, err = normalizeChartAxisBounds("value", c.ValueAxisMin, c.ValueAxisMax)
+	if err != nil {
+		return Chart{}, "", fmt.Errorf("engine: chart %q %w", name, err)
 	}
 	grouping := strings.ToLower(strings.TrimSpace(c.Grouping))
 	if grouping == "percentstacked" {
@@ -163,6 +250,11 @@ func normalizeChart(c Chart) (Chart, string, error) {
 		if ser.Values == "" {
 			return Chart{}, "", fmt.Errorf("engine: chart %q series %d requires Values", name, i+1)
 		}
+		color, cerr := normalizeChartColor(ser.Color)
+		if cerr != nil {
+			return Chart{}, "", fmt.Errorf("engine: chart %q series %d: %w", name, i+1, cerr)
+		}
+		ser.Color = color
 	}
 	return c, strings.ToLower(name), nil
 }

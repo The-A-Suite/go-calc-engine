@@ -687,7 +687,7 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 	_, hasSheetSS := snap.SortState(sheetID, "")
 	hasSheetHL := len(hyperlinks) > 0
 	page := meta.Page
-	sheetPrX := sheetPrFitXML(page)
+	sheetPrX := sheetPrXML(meta)
 	poX := printOptionsXML(page)
 	pmX := pageMarginsXML(page)
 	psX := pageSetupXML(page)
