@@ -1030,6 +1030,97 @@ func TestODSRoundTripFeatures(t *testing.T) {
 	}
 }
 
+func TestODSWorkbookProtectionRoundTrip(t *testing.T) {
+	wb := engine.New()
+	setString(t, wb, coord(0, 0, 0), "Locked")
+	wb.SetWorkbookProtectionOptions(true, true, false)
+	wb.SetWorkbookStructurePassword("secret")
+
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("zip: %v", err)
+	}
+	var content []byte
+	for _, f := range zr.File {
+		if f.Name != "content.xml" {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatalf("open content.xml: %v", err)
+		}
+		content, err = io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatalf("read content.xml: %v", err)
+		}
+	}
+	if !bytes.Contains(content, []byte(`xmlns:gce="`+nsGce+`"`)) {
+		t.Fatalf("content.xml missing gce namespace declaration:\n%s", content)
+	}
+	if n := bytes.Count(content, []byte("<gce:workbook-protection")); n != 1 {
+		t.Fatalf("content.xml has %d gce:workbook-protection elements, want 1", n)
+	}
+
+	back, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	structure, windows, revision := back.WorkbookProtectionOptions()
+	if !structure || !windows || revision {
+		t.Fatalf("protection options = (%v, %v, %v), want (true, true, false)", structure, windows, revision)
+	}
+	gotHash := back.WorkbookStructureHash()
+	if gotHash.Password == "" || gotHash != wb.WorkbookStructureHash() {
+		t.Fatalf("structure hash = %+v, want %+v", gotHash, wb.WorkbookStructureHash())
+	}
+	if !back.VerifyWorkbookStructurePassword("secret") || back.VerifyWorkbookStructurePassword("wrong") {
+		t.Fatal("workbook structure password verification failed after round-trip")
+	}
+
+	// Modern hash fields round-trip as well.
+	wb2 := engine.New()
+	wb2.SetWorkbookProtectionOptions(false, false, true)
+	modern := engine.PasswordHash{
+		AlgorithmName: "SHA-512",
+		HashValue:     "aGFzaA==",
+		SaltValue:     "c2FsdA==",
+		SpinCount:     100000,
+	}
+	wb2.SetWorkbookStructureHash(modern)
+	data2, err := Marshal(wb2)
+	if err != nil {
+		t.Fatalf("Marshal modern: %v", err)
+	}
+	back2, err := Read(bytes.NewReader(data2), int64(len(data2)))
+	if err != nil {
+		t.Fatalf("Read modern: %v", err)
+	}
+	if structure, windows, revision := back2.WorkbookProtectionOptions(); structure || windows || !revision {
+		t.Fatalf("modern protection options = (%v, %v, %v), want (false, false, true)", structure, windows, revision)
+	}
+	if got := back2.WorkbookStructureHash(); got != modern {
+		t.Fatalf("modern structure hash = %+v, want %+v", got, modern)
+	}
+
+	// Second round-trip stays stable.
+	data3, err := Marshal(back2)
+	if err != nil {
+		t.Fatalf("second Marshal: %v", err)
+	}
+	back3, err := Read(bytes.NewReader(data3), int64(len(data3)))
+	if err != nil {
+		t.Fatalf("second Read: %v", err)
+	}
+	if got := back3.WorkbookStructureHash(); got != modern {
+		t.Fatalf("second round-trip structure hash = %+v, want %+v", got, modern)
+	}
+}
+
 func TestODSStructuredReferences(t *testing.T) {
 	wb := engine.New()
 	setString(t, wb, coord(0, 0, 0), "Item")

@@ -105,6 +105,7 @@ type odsReadState struct {
 	pendingCF           []engine.ConditionalFormat
 	pendingDBRanges     []pendingDatabaseRange
 	protections         []odsSheetProtection
+	wbProtection        *odsWorkbookProtection
 }
 
 func parseContentXML(data []byte, reg *styleRegistry, raw *engine.ODSRaw, rc *rawXMLCollector) (*engine.Workbook, error) {
@@ -198,6 +199,13 @@ func parseContentXML(data []byte, reg *styleRegistry, raw *engine.ODSRaw, rc *ra
 						return nil, fmt.Errorf("ods: parse calculation-settings: %w", err)
 					}
 				}
+			case "workbook-protection":
+				if inSpreadsheet && t.Name.Space == nsGce {
+					st.wbProtection = parseGceWorkbookProtection(attrMap(t.Attr))
+				}
+				if err := d.Skip(); err != nil {
+					return nil, fmt.Errorf("ods: parse workbook protection: %w", err)
+				}
 			default:
 				if inSpreadsheet && raw != nil && rc != nil && t.Name.Space == nsTable {
 					rawXML, err := rc.capture(d, t)
@@ -253,6 +261,12 @@ func parseContentXML(data []byte, reg *styleRegistry, raw *engine.ODSRaw, rc *ra
 	for _, prot := range st.protections {
 		if prot.protected {
 			_ = wb.SetSheetProtected(prot.sheet, true)
+		}
+	}
+	if wp := st.wbProtection; wp != nil {
+		wb.SetWorkbookProtectionOptions(wp.structure, wp.windows, wp.revision)
+		if !wp.hash.IsZero() {
+			wb.SetWorkbookStructureHash(wp.hash)
 		}
 	}
 	wb.SetUndoEnabled(true)

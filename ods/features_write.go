@@ -377,6 +377,41 @@ func writeAnnotationXML(c engine.Comment) string {
 	return b.String()
 }
 
+// writeGceWorkbookProtection renders the foreign-namespace extension element
+// that preserves workbook structure/window/revision protection metadata, which
+// ODF cannot represent natively. Other ODF consumers ignore the element.
+func writeGceWorkbookProtection(snap *engine.Snapshot) string {
+	if snap == nil {
+		return ""
+	}
+	h := snap.StructureHash
+	if !snap.StructureProtected && !snap.LockWindows && !snap.LockRevision && h.IsZero() {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString(`<gce:workbook-protection gce:version="1"`)
+	b.WriteString(` gce:structure="` + boolStr(snap.StructureProtected) + `"`)
+	b.WriteString(` gce:windows="` + boolStr(snap.LockWindows) + `"`)
+	b.WriteString(` gce:revision="` + boolStr(snap.LockRevision) + `"`)
+	if h.Password != "" {
+		b.WriteString(` gce:password="` + escXML(h.Password) + `"`)
+	}
+	if h.AlgorithmName != "" {
+		b.WriteString(` gce:hash-algorithm="` + escXML(h.AlgorithmName) + `"`)
+	}
+	if h.HashValue != "" {
+		b.WriteString(` gce:hash-value="` + escXML(h.HashValue) + `"`)
+	}
+	if h.SaltValue != "" {
+		b.WriteString(` gce:salt-value="` + escXML(h.SaltValue) + `"`)
+	}
+	if h.SpinCount != 0 {
+		b.WriteString(` gce:spin-count="` + fmt.Sprintf("%d", h.SpinCount) + `"`)
+	}
+	b.WriteString(`/>`)
+	return b.String()
+}
+
 func odsProtectionKeyAttrs(hash engine.PasswordHash, rawKey engine.ODSProtectionKey, hasRaw bool) string {
 	var b strings.Builder
 	if hash.IsZero() {

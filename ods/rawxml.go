@@ -23,6 +23,7 @@ const (
 	nsOoo          = "http://openoffice.org/2004/office"
 	nsDr3d         = "urn:oasis:names:tc:opendocument:xmlns:dr3d:1.0"
 	nsOf           = "urn:oasis:names:tc:opendocument:xmlns:of:1.2"
+	nsGce          = "urn:a-suite:go-calc-engine:ods:1.0"
 )
 
 // odsNamespacePrefixes maps well-known ODF namespace URIs to the prefixes used
@@ -51,6 +52,7 @@ var odsNamespacePrefixes = map[string]string{
 	nsOoo:          "ooo",
 	nsDr3d:         "dr3d",
 	nsOf:           "of",
+	nsGce:          "gce",
 }
 
 type rawXMLCollector struct {

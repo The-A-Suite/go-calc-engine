@@ -41,6 +41,7 @@ func Marshal(wb *engine.Workbook) ([]byte, error) {
 	for _, el := range raw.SpreadsheetElements {
 		body.WriteString(el)
 	}
+	body.WriteString(writeGceWorkbookProtection(snap))
 	content := buildContentXML(sb.autoStylesXML(), body.String(), &raw)
 	styles := buildStylesXML(sb, &raw)
 	meta := buildMetaXML()

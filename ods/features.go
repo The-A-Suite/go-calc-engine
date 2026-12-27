@@ -252,6 +252,32 @@ type odsSheetProtection struct {
 	key       *engine.ODSProtectionKey
 }
 
+// odsWorkbookProtection carries workbook-level structure/window/revision
+// protection through the gce:workbook-protection extension element. ODF has no
+// standard equivalent for workbook structure protection.
+type odsWorkbookProtection struct {
+	structure bool
+	windows   bool
+	revision  bool
+	hash      engine.PasswordHash
+}
+
+func parseGceWorkbookProtection(attrs map[string]string) *odsWorkbookProtection {
+	wp := &odsWorkbookProtection{
+		structure: truthy(attrs["structure"]),
+		windows:   truthy(attrs["windows"]),
+		revision:  truthy(attrs["revision"]),
+		hash: engine.PasswordHash{
+			Password:      strings.TrimSpace(attrs["password"]),
+			AlgorithmName: strings.TrimSpace(attrs["hash-algorithm"]),
+			HashValue:     strings.TrimSpace(attrs["hash-value"]),
+			SaltValue:     strings.TrimSpace(attrs["salt-value"]),
+			SpinCount:     uint32(atoiDefault(attrs["spin-count"], 0)),
+		},
+	}
+	return wp
+}
+
 func parseLoextTableProtection(attrs map[string]string) *engine.SheetProtectionOptions {
 	// loext:table-protection attributes describe allowed operations. Absent
 	// attributes are prohibited (matching LibreOffice's export behavior).
