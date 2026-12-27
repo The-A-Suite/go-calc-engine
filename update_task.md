@@ -287,3 +287,116 @@
 - [x] Preserve workbook-structure protection in ODS. (`ods/features.go`, `ods/features_write.go`, `ods/rawxml.go`, `ods/read.go`, `ods/write.go`: foreign-namespace `gce:workbook-protection` extension element round-trips structure/window/revision locks and legacy or modern password hashes; other ODF consumers ignore it. `TestODSWorkbookProtectionRoundTrip` covers flags, legacy and modern hash round-trips; LibreOffice loads the generated ODS while ignoring the extension.)
 - [x] Index range-precedent lookups for range-heavy formula graphs. (`engine/calc.go`, `engine/engine.go`, `engine/engine_test.go`: `formulaRangeIndex` maps formula columns to sorted rows and replaces the per-range full-workbook formula scan; 200,000-row `SUM` recalculation drops from about 5 minutes to about 0.6 seconds. `TestRangePrecedentsAcrossFormulaColumns` covers narrow and wide range lookups.)
 - [x] Bulk rectangle style authoring. (`engine/cell_style.go`, `engine/cell_style_test.go`: `SetCellStyleSpecRect` + `StyleSpecResolver` assign modeled styles across an inclusive rectangle with one publish and one undo record, per-cell existing-style resolution, merged-cell anchor mapping, shared style-index dedupe, atomic rejection on invalid specs or protected ranges; a 500,000-cell column format takes about 0.4 s. `TestCellStyleSpecRect` covers patch/clear resolution, single undo/redo, dedupe, atomic rejection, merges, and protection.)
+
+---
+
+# Large-Workbook Caps — Engine Checklist (2026-12-28)
+
+Engine-side parts of A Sheet's `update_task.md` (its sections 4, 7, 8). Release
+each completed block as its own engine version (VERSION, VERSIONING table, docs,
+`update_task.md`, commit + annotated tag + push) and bump A Sheet `go.mod` /
+`about.go` `EngineVersion` / README pin.
+
+## Scope
+
+- [ ] Column/row default styles (section 4) — O(1) whole-column/row formatting.
+- [ ] Delta undo for rectangle style and clear edits (section 7).
+- [ ] Formula/tile storage compaction for comfortable 1M-row workbooks (section 8), only if the profile justifies it.
+- [ ] Keep the module dependency-free (standard library only).
+- [ ] Keep existing public API compatible (additive changes only; pre-2.0 minor bump).
+
+---
+
+## 4. Column / row default styles (Excel formatting model)
+
+### Design
+
+- [ ] Write design note: resolution order cell override → row default → column default (verify against Excel's row-`s` vs `<col style>` precedence and document the chosen order); store defaults as style indices into `styleSpecs` (`map[uint32]uint32` per sheet for columns and rows) so they share dedupe with cell styles.
+- [ ] Decide storage location (`wb.colStyles`/`wb.rowStyles` vs `SheetMeta`); confirm snapshot, undo state, and CalcBin ownership.
+- [ ] Define semantics: zero spec clears a default; per-cell override wins; removing a cell override (`SetCellStyleSpec` with zero spec) exposes the default again; merged cells keep anchor semantics; interaction with protection (`permFormatCells`, `ErrRangeProtected`).
+- [ ] Document interaction with `ClearFormats`, `SetCellStyleSpec`, `SetCellStyleSpecRect`, and imported `<col style>` / row `s` attributes.
+
+### API
+
+- [ ] `SetColumnStyle(sheet uint16, c1, c2 uint32, spec CellStyleSpec) (int, error)` — one publish + one undo record; shared validation/normalisation with `SetCellStyleSpecRect`; bounds/protection checks.
+- [ ] `SetRowStyle(sheet uint16, r1, r2 uint32, spec CellStyleSpec) (int, error)` — same.
+- [ ] Getters: `ColumnStyle(sheet, col)` / `RowStyle(sheet, row)` returning `(uint32, CellStyleSpec, bool)`; bulk getters if the bridge needs them.
+- [ ] `StyleSpecAt`, `StyleSpec`, `CellStyle` (and any effective-style helper) resolve cell → row → column.
+- [ ] `Snapshot` carries the column/row style maps; `Snapshot.StyleSpecAt` resolves the same way; viewport cell styles inherit defaults.
+- [ ] `ClearFormats(sheet, r1, c1, r2, c2)` clears per-cell styles and column/row defaults intersecting the rectangle (also clears a default whole column when selected).
+
+### Persistence
+
+- [ ] xlsx read: parse `<cols><col style="N" min max>` and row `s` attributes into defaults without materialising per-cell styles (memory win when opening files with whole-column formatting).
+- [ ] xlsx write: emit `<col style>` for uniform column defaults and row `s` for row defaults; per-cell styles unchanged; round-trip test (open → save → reopen).
+- [ ] ODS read/write: map column/row default styles through `table:table-column` / row styles where the format supports it; document fallback if not exact.
+- [ ] XLS (BIFF8) read: map column/row XF defaults where applicable.
+- [ ] `MarshalCalcBin` / `UnmarshalCalcBin` round-trips the new maps.
+- [ ] Undo state capture/restore includes the new maps.
+
+### Tests
+
+- [ ] Resolution-order tests: cell override vs row default vs column default, both defaults present, merged cells, protected cells.
+- [ ] `SetColumnStyle` / `SetRowStyle`: single publish + single undo/redo, equal-spec dedupe, zero-spec clear, invalid spec rejected atomically, out-of-bounds rejected.
+- [ ] `ClearFormats` clears intersecting defaults and leaves others intact.
+- [ ] xlsx round-trip: whole-column bold survives save/reopen as a column default (no 1M cell entries; file size stays small).
+- [ ] CalcBin round-trip of column/row defaults.
+- [ ] Bench: whole-column format on a 500K-row sheet (target <= ~5 ms, flat RSS vs per-cell); extend `/tmp/perf500k` if useful.
+
+### Release
+
+- [ ] Engine minor `1.26.0`: VERSION, CHANGELOG.md (local), VERSIONING.md table row, README badge/note, docs/ARCHITECTURE_AND_STRUCTURE.md, docs/PROJECT_DOCUMENTATION.md, HOW_TO_USE.md usage snippet, this checklist.
+- [ ] `gofmt -w` touched packages, `go vet ./...`, `go test ./...`.
+- [ ] Commit `Release v1.26.0: column/row default styles`, annotated tag `v1.26.0`, push main + tag; bump A Sheet (`go get ...@v1.26.0`, `about.go` EngineVersion, README pin, CHANGELOG, phase_task).
+
+---
+
+## 7. Delta undo for rectangle style and clear edits
+
+### Problem
+
+- [ ] `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` capture the full workbook state (`captureStateLocked`) before/after; at 3M styled cells each undo record holds full map copies.
+
+### Implementation
+
+- [ ] Add a style-delta record (pre/post changed `cellStyles` entries, added/removed `styleSpecs`, plus column/row style maps from section 4) in `engine/undo.go`.
+- [ ] Wire `SetCellStyleSpecRect`, `ClearFormats`, and `ClearContents` to use the delta instead of `captureStateLocked`.
+- [ ] Keep `UndoDepthLimit` / history-window behaviour and undo-group semantics (`BeginUndoGroup` / `EndUndoGroup`).
+- [ ] Restores must be exact: same style indices, same `styleSpecs` allocation/dedupe behaviour for later edits.
+
+### Tests
+
+- [ ] Undo/redo of rect styles with mixed existing styles and newly allocated specs; clear formats; clear contents.
+- [ ] Interleaved edit/undo/redo sequences; undo-stack trimming beyond the limit.
+- [ ] Bench: 3M-cell format + clear peak RSS and held undo-stack bytes before/after (extend `/tmp/perf500k`).
+- [ ] Existing engine undo tests green.
+
+### Release
+
+- [ ] Engine version (`1.26.1` or part of the next minor), same release checklist; bump A Sheet if any API changed.
+
+---
+
+## 8. Formula / tile storage compaction (1M-row comfort)
+
+- [ ] **Measure baseline first**: extend `/tmp/perf500k` to generate `formulas-1m.xlsx` (1M×6 `SUM(A:E)`); record open / recalc / peak RSS on the current engine (expect ~4 GB RSS at 1M).
+- [ ] **Profile**: identify top memory consumers at 1M rows (`wb.formulas map[Coord]uint32`, interning `in`, tiles/`shared` map, snapshot copies, `styleSpecs`, aggregates/columnar).
+- [ ] **Set targets** in docs (e.g. <= ~2.5–3 GB RSS for 1M×6 `SUM` open + recalc).
+- [ ] **Implement only what the profile justifies** (candidates: compact formula ID storage/interning, tile occupancy, snapshot map sharing, fewer per-cell allocations); keep the public API stable.
+- [ ] **Bench before/after**: 500K and 1M `numbers`/`formulas` open+calc, RSS, viewport read latency; record numbers.
+- [ ] **Tests**: full `go test ./...`; CalcBin round-trip regression for any storage format change.
+- [ ] **Release**: engine minor version + docs + A Sheet bump.
+
+---
+
+## Verification (every block)
+
+- [ ] `gofmt -w` on touched packages.
+- [ ] `go vet ./...`
+- [ ] `go test ./...`
+- [ ] `go list -m all` shows only `github.com/The-A-Suite/go-calc-engine` (no third-party modules).
+- [ ] Update `CHANGELOG.md`, `VERSION`, `VERSIONING.md`, docs, and this checklist; commit, tag, push; bump A Sheet `go.mod` / `about.go` / README / CHANGELOG / phase_task.
+
+## Progress notes
+
+_(append dated notes as engine-side sections land)_
