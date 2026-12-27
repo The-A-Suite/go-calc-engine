@@ -112,6 +112,7 @@ type Snapshot struct {
 	StyleFormats          []string
 	StyleSpecs            map[uint32]CellStyleSpec
 	BaseStyleSpecs        map[uint32]CellStyleSpec
+	importedStyles        *importedStyleCache
 	NamedStyles           []NamedCellStyle
 	NamedStylesModeled    bool
 	Theme                 Theme
@@ -265,6 +266,7 @@ type Workbook struct {
 	styleFormats         []string                   // style index -> number-format code
 	styleSpecs           map[uint32]CellStyleSpec
 	baseStyleSpecs       map[uint32]CellStyleSpec
+	importedStyles       *importedStyleCache // parsed imported styles; nil when invalidated
 	namedStyles          []NamedCellStyle
 	namedStylesModeled   bool
 	theme                Theme // imported workbook theme color scheme
@@ -1204,6 +1206,7 @@ func (wb *Workbook) publishLocked() *Snapshot {
 		StyleFormats:          append([]string(nil), wb.styleFormats...),
 		StyleSpecs:            cloneStyleSpecs(wb.styleSpecs),
 		BaseStyleSpecs:        cloneStyleSpecs(wb.baseStyleSpecs),
+		importedStyles:        wb.importedStylesLocked(),
 		NamedStyles:           wb.namedCellStylesLocked(),
 		NamedStylesModeled:    wb.namedStylesModeled,
 		Theme:                 wb.theme,

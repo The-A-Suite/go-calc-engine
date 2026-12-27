@@ -234,6 +234,7 @@ func (wb *Workbook) SetTheme(theme Theme) error {
 	for idx, spec := range wb.styleSpecs {
 		wb.styleSpecs[idx] = refreshStyleSpecThemeColors(spec, normalized)
 	}
+	wb.importedStyles = nil
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("SetTheme", pre)

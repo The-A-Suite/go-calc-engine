@@ -16,6 +16,7 @@ func (wb *Workbook) SetStyles(xml []byte, formats []string) {
 	pre := wb.beginFullEditLocked()
 	wb.stylesXML = append([]byte(nil), xml...)
 	wb.styleFormats = append([]string(nil), formats...)
+	wb.importedStyles = nil
 	wb.markAllDirtyLocked()
 	wb.commitFullEditLocked("SetStyles", pre)
 }

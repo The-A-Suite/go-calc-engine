@@ -646,6 +646,7 @@ func UnmarshalCalcBin(data []byte) (*Workbook, error) {
 	wb.styleFormats = append([]string(nil), payload.StyleFormats...)
 	wb.styleSpecs = cloneStyleSpecs(payload.StyleSpecs)
 	wb.baseStyleSpecs = cloneStyleSpecs(payload.BaseStyleSpecs)
+	wb.importedStyles = nil
 	wb.namedStyles = cloneNamedStyles(payload.NamedStyles)
 	wb.namedStylesModeled = payload.NamedStylesModeled
 	wb.theme = payload.Theme

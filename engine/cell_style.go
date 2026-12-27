@@ -372,7 +372,7 @@ func (wb *Workbook) SetStyleSpec(style uint32, spec CellStyleSpec) error {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
 	if _, ok := wb.styleSpecs[style]; !ok && style != 0 && int(style) >= len(wb.styleFormats) {
-		if _, ok := parseImportedStyleSpec(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs, style); !ok {
+		if _, ok := wb.importedStylesLocked().styleSpec(style); !ok {
 			return fmt.Errorf("engine: style %d does not exist", style)
 		}
 	}
@@ -403,7 +403,7 @@ func (wb *Workbook) styleSpecLocked(style uint32) (CellStyleSpec, bool) {
 	if style == 0 || len(wb.stylesXML) == 0 {
 		return CellStyleSpec{}, false
 	}
-	return parseImportedStyleSpec(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs, style)
+	return wb.importedStylesLocked().styleSpec(style)
 }
 
 // StyleSpecAt returns the modeled style assigned to coord, if any.
@@ -422,8 +422,18 @@ func (s *Snapshot) styleSpec(style uint32) (CellStyleSpec, bool) {
 	if spec, ok := s.StyleSpecs[style]; ok {
 		return spec, true
 	}
+	return s.importedStyleSpec(style)
+}
+
+// importedStyleSpec resolves a cell style from the imported styles.xml table
+// cached on the snapshot (or parses directly when the snapshot was built
+// without a cache).
+func (s *Snapshot) importedStyleSpec(style uint32) (CellStyleSpec, bool) {
 	if style == 0 || len(s.StylesXML) == 0 {
 		return CellStyleSpec{}, false
+	}
+	if s.importedStyles != nil {
+		return s.importedStyles.styleSpec(style)
 	}
 	return parseImportedStyleSpec(s.StylesXML, s.StyleFormats, s.Theme, s.BaseStyleSpecs, style)
 }
@@ -441,13 +451,19 @@ func (wb *Workbook) BaseStyleSpec(index uint32) (CellStyleSpec, bool) {
 	if spec, ok := wb.baseStyleSpecs[index]; ok {
 		return spec, true
 	}
-	return parseImportedBaseStyleSpec(wb.stylesXML, wb.theme, index)
+	return wb.importedStylesLocked().baseStyleSpec(index)
 }
 
 // BaseStyleSpec returns the base style at index on a snapshot.
 func (s *Snapshot) BaseStyleSpec(index uint32) (CellStyleSpec, bool) {
 	if spec, ok := s.BaseStyleSpecs[index]; ok {
 		return spec, true
+	}
+	if len(s.StylesXML) == 0 {
+		return CellStyleSpec{}, false
+	}
+	if s.importedStyles != nil {
+		return s.importedStyles.baseStyleSpec(index)
 	}
 	return parseImportedBaseStyleSpec(s.StylesXML, s.Theme, index)
 }
@@ -456,7 +472,7 @@ func (wb *Workbook) baseStyleExistsLocked(index uint32) bool {
 	if _, ok := wb.baseStyleSpecs[index]; ok {
 		return true
 	}
-	if _, ok := parseImportedBaseStyleSpec(wb.stylesXML, wb.theme, index); ok {
+	if _, ok := wb.importedStylesLocked().baseStyleSpec(index); ok {
 		return true
 	}
 	return index == 0 && len(strings.TrimSpace(string(wb.stylesXML))) == 0
@@ -481,6 +497,7 @@ func (wb *Workbook) AddBaseStyleSpec(spec CellStyleSpec) (uint32, error) {
 		wb.baseStyleSpecs = make(map[uint32]CellStyleSpec)
 	}
 	wb.baseStyleSpecs[index] = norm
+	wb.importedStyles = nil
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("AddBaseStyleSpec", pre)
@@ -505,6 +522,7 @@ func (wb *Workbook) SetBaseStyleSpec(index uint32, spec CellStyleSpec) error {
 		wb.baseStyleSpecs = make(map[uint32]CellStyleSpec)
 	}
 	wb.baseStyleSpecs[index] = norm
+	wb.importedStyles = nil
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("SetBaseStyleSpec", pre)
@@ -524,7 +542,7 @@ func (wb *Workbook) namedCellStylesLocked() []NamedCellStyle {
 	if wb.namedStylesModeled {
 		return cloneNamedStyles(wb.namedStyles)
 	}
-	return parseNamedCellStyles(wb.stylesXML)
+	return cloneNamedStyles(wb.importedStylesLocked().named)
 }
 
 // NamedCellStyles returns cellStyles entries: modeled overrides when present,
@@ -1019,26 +1037,31 @@ func parseImportedStyleSpec(stylesXML []byte, formats []string, theme Theme, bas
 	if err := xml.Unmarshal(stylesXML, &doc); err != nil {
 		return CellStyleSpec{}, false
 	}
-	if int(style) >= len(doc.CellXfs.Xf) {
+	return importedStyleSpecFromDoc(&doc, newStyleColorResolver(theme, &doc), formats, baseOverrides, style)
+}
+
+// importedStyleSpecFromDoc resolves one cellXfs record from an already decoded
+// styles document.
+func importedStyleSpecFromDoc(doc *importedStyleSheet, resolver styleColorResolver, formats []string, baseOverrides map[uint32]CellStyleSpec, style uint32) (CellStyleSpec, bool) {
+	if style == 0 || int(style) >= len(doc.CellXfs.Xf) {
 		return CellStyleSpec{}, false
 	}
 	xf := doc.CellXfs.Xf[style]
-	resolver := newStyleColorResolver(theme, &doc)
 	numFmt := ""
 	if int(style) < len(formats) {
 		numFmt = formats[style]
 	}
 	if strings.TrimSpace(numFmt) == "" {
-		numFmt = parseImportedXfNumFmt(&doc, xf)
+		numFmt = parseImportedXfNumFmt(doc, xf)
 	}
-	cellSpec := parseImportedXfSpec(&doc, resolver, numFmt, xf)
+	cellSpec := parseImportedXfSpec(doc, resolver, numFmt, xf)
 	spec := cellSpec
 	if xf.XfID != nil && *xf.XfID >= 0 && *xf.XfID < len(doc.CellStyleXfs.Xf) {
 		baseIndex := uint32(*xf.XfID)
 		baseSpec, ok := baseOverrides[baseIndex]
 		if !ok {
 			baseXf := doc.CellStyleXfs.Xf[*xf.XfID]
-			baseSpec = parseImportedXfSpec(&doc, resolver, parseImportedXfNumFmt(&doc, baseXf), baseXf)
+			baseSpec = parseImportedXfSpec(doc, resolver, parseImportedXfNumFmt(doc, baseXf), baseXf)
 		}
 		spec = mergeInheritedStyle(baseSpec, cellSpec, importedStyleApplyFlags(xf))
 	}
@@ -1057,16 +1080,90 @@ func parseImportedBaseStyleSpec(stylesXML []byte, theme Theme, index uint32) (Ce
 	if err := xml.Unmarshal(stylesXML, &doc); err != nil {
 		return CellStyleSpec{}, false
 	}
+	return importedBaseStyleSpecFromDoc(&doc, newStyleColorResolver(theme, &doc), index)
+}
+
+// importedBaseStyleSpecFromDoc resolves one cellStyleXfs record from an
+// already decoded styles document.
+func importedBaseStyleSpecFromDoc(doc *importedStyleSheet, resolver styleColorResolver, index uint32) (CellStyleSpec, bool) {
 	if int(index) >= len(doc.CellStyleXfs.Xf) {
 		return CellStyleSpec{}, false
 	}
 	xf := doc.CellStyleXfs.Xf[index]
-	resolver := newStyleColorResolver(theme, &doc)
-	spec := parseImportedXfSpec(&doc, resolver, parseImportedXfNumFmt(&doc, xf), xf)
+	spec := parseImportedXfSpec(doc, resolver, parseImportedXfNumFmt(doc, xf), xf)
 	if norm, err := normalizeCellStyleSpec(spec); err == nil {
 		spec = norm
 	}
 	return spec, true
+}
+
+// importedStyleCache holds the cellXfs and cellStyleXfs specs decoded once from
+// xl/styles.xml. Sheets with imported styles resolve every visible cell through
+// this table instead of re-decoding the whole styles document per lookup.
+// Caches are immutable once built; invalidating wb.importedStyles builds a new
+// cache so previously published snapshots keep their table.
+type importedStyleCache struct {
+	specs map[uint32]CellStyleSpec
+	base  map[uint32]CellStyleSpec
+	named []NamedCellStyle
+}
+
+func (c *importedStyleCache) styleSpec(style uint32) (CellStyleSpec, bool) {
+	if c == nil || style == 0 {
+		return CellStyleSpec{}, false
+	}
+	spec, ok := c.specs[style]
+	return spec, ok
+}
+
+func (c *importedStyleCache) baseStyleSpec(index uint32) (CellStyleSpec, bool) {
+	if c == nil {
+		return CellStyleSpec{}, false
+	}
+	spec, ok := c.base[index]
+	return spec, ok
+}
+
+// buildImportedStyleCache decodes stylesXML once and pre-resolves every
+// non-zero cellXfs record and every cellStyleXfs record. A malformed or empty
+// document yields an empty cache, matching the per-lookup parser.
+func buildImportedStyleCache(stylesXML []byte, formats []string, theme Theme, baseOverrides map[uint32]CellStyleSpec) *importedStyleCache {
+	cache := &importedStyleCache{
+		specs: make(map[uint32]CellStyleSpec),
+		base:  make(map[uint32]CellStyleSpec),
+	}
+	if len(strings.TrimSpace(string(stylesXML))) == 0 {
+		return cache
+	}
+	var doc importedStyleSheet
+	if err := xml.Unmarshal(stylesXML, &doc); err != nil {
+		return cache
+	}
+	resolver := newStyleColorResolver(theme, &doc)
+	cache.named = namedCellStylesFromDoc(&doc)
+	for i := range doc.CellStyleXfs.Xf {
+		if spec, ok := importedBaseStyleSpecFromDoc(&doc, resolver, uint32(i)); ok {
+			cache.base[uint32(i)] = spec
+		}
+	}
+	for i := range doc.CellXfs.Xf {
+		if i == 0 {
+			continue
+		}
+		if spec, ok := importedStyleSpecFromDoc(&doc, resolver, formats, baseOverrides, uint32(i)); ok {
+			cache.specs[uint32(i)] = spec
+		}
+	}
+	return cache
+}
+
+// importedStylesLocked returns the parsed imported styles table, decoding
+// styles.xml on first use after any invalidation.
+func (wb *Workbook) importedStylesLocked() *importedStyleCache {
+	if wb.importedStyles == nil {
+		wb.importedStyles = buildImportedStyleCache(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs)
+	}
+	return wb.importedStyles
 }
 
 func parseImportedStyleLink(stylesXML []byte, style uint32) (CellStyleLink, bool) {
@@ -1097,6 +1194,10 @@ func parseNamedCellStyles(stylesXML []byte) []NamedCellStyle {
 	if err := xml.Unmarshal(stylesXML, &doc); err != nil {
 		return nil
 	}
+	return namedCellStylesFromDoc(&doc)
+}
+
+func namedCellStylesFromDoc(doc *importedStyleSheet) []NamedCellStyle {
 	if len(doc.CellStyles.CellStyle) == 0 {
 		return nil
 	}
@@ -1120,35 +1221,18 @@ func parseNamedCellStyles(stylesXML []byte) []NamedCellStyle {
 	return out
 }
 
-// importedUnlockedStylesLocked decodes imported cellXfs protection flags once
-// for a range-style scan, honoring inherited cellStyleXfs protection when the
-// cell xf does not apply its own protection. Authored styleSpecs win.
+// importedUnlockedStylesLocked reports which imported style indices unlock
+// their cells for a range-style scan, honoring inherited cellStyleXfs
+// protection. Authored styleSpecs win in the caller.
 func (wb *Workbook) importedUnlockedStylesLocked() map[uint32]bool {
-	if len(strings.TrimSpace(string(wb.stylesXML))) == 0 {
-		return nil
-	}
-	var doc importedStyleSheet
-	if err := xml.Unmarshal(wb.stylesXML, &doc); err != nil {
-		return nil
-	}
-	unlocked := func(xf importedXf) bool {
-		if v := strings.TrimSpace(xf.Protection.Locked); v != "" && !importedBool(v) {
-			return true
-		}
-		return false
-	}
+	cache := wb.importedStylesLocked()
 	var out map[uint32]bool
-	for i, xf := range doc.CellXfs.Xf {
-		isUnlocked := unlocked(xf)
-		if xf.XfID != nil && *xf.XfID >= 0 && *xf.XfID < len(doc.CellStyleXfs.Xf) &&
-			!importedApplyFlag(xf.ApplyProtection) {
-			isUnlocked = unlocked(doc.CellStyleXfs.Xf[*xf.XfID])
-		}
-		if isUnlocked {
+	for idx, spec := range cache.specs {
+		if spec.Unlocked {
 			if out == nil {
 				out = make(map[uint32]bool)
 			}
-			out[uint32(i)] = true
+			out[idx] = true
 		}
 	}
 	return out
@@ -1176,7 +1260,7 @@ func (wb *Workbook) cellUnlockedLocked(c cell.Coord) bool {
 	if style == 0 || len(wb.stylesXML) == 0 {
 		return false
 	}
-	if spec, ok := parseImportedStyleSpec(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs, style); ok {
+	if spec, ok := wb.importedStylesLocked().styleSpec(style); ok {
 		return spec.Unlocked
 	}
 	return false
@@ -1191,7 +1275,7 @@ func (wb *Workbook) cellFormulaHiddenLocked(c cell.Coord) bool {
 	if style == 0 || len(wb.stylesXML) == 0 {
 		return false
 	}
-	if spec, ok := parseImportedStyleSpec(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs, style); ok {
+	if spec, ok := wb.importedStylesLocked().styleSpec(style); ok {
 		return spec.Hidden
 	}
 	return false
@@ -1212,10 +1296,7 @@ func (s *Snapshot) FormulaHidden(c cell.Coord) bool {
 	if spec, ok := s.StyleSpecs[style]; ok {
 		return spec.Hidden
 	}
-	if style == 0 || len(s.StylesXML) == 0 {
-		return false
-	}
-	if spec, ok := parseImportedStyleSpec(s.StylesXML, s.StyleFormats, s.Theme, s.BaseStyleSpecs, style); ok {
+	if spec, ok := s.importedStyleSpec(style); ok {
 		return spec.Hidden
 	}
 	return false
@@ -1235,10 +1316,7 @@ func (s *Snapshot) CellLocked(c cell.Coord) bool {
 	if spec, ok := s.StyleSpecs[style]; ok {
 		return !spec.Unlocked
 	}
-	if style == 0 || len(s.StylesXML) == 0 {
-		return true
-	}
-	if spec, ok := parseImportedStyleSpec(s.StylesXML, s.StyleFormats, s.Theme, s.BaseStyleSpecs, style); ok {
+	if spec, ok := s.importedStyleSpec(style); ok {
 		return !spec.Unlocked
 	}
 	return true
@@ -1304,7 +1382,7 @@ func (wb *Workbook) formatForStyleLocked(style uint32) string {
 		return spec.NumberFormat
 	}
 	if len(wb.baseStyleSpecs) > 0 {
-		if spec, ok := parseImportedStyleSpec(wb.stylesXML, wb.styleFormats, wb.theme, wb.baseStyleSpecs, style); ok && spec.NumberFormat != "" {
+		if spec, ok := wb.importedStylesLocked().styleSpec(style); ok && spec.NumberFormat != "" {
 			return spec.NumberFormat
 		}
 	}
@@ -1322,7 +1400,7 @@ func (s *Snapshot) formatForStyle(style uint32) string {
 		return spec.NumberFormat
 	}
 	if len(s.BaseStyleSpecs) > 0 {
-		if spec, ok := parseImportedStyleSpec(s.StylesXML, s.StyleFormats, s.Theme, s.BaseStyleSpecs, style); ok && spec.NumberFormat != "" {
+		if spec, ok := s.importedStyleSpec(style); ok && spec.NumberFormat != "" {
 			return spec.NumberFormat
 		}
 	}

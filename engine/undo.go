@@ -468,6 +468,7 @@ func (wb *Workbook) restoreStateLocked(st *wbState) {
 	wb.styleFormats = append([]string(nil), st.styleFormats...)
 	wb.styleSpecs = cloneStyleSpecs(st.styleSpecs)
 	wb.baseStyleSpecs = cloneStyleSpecs(st.baseStyleSpecs)
+	wb.importedStyles = nil
 	wb.namedStyles = cloneNamedStyles(st.namedStyles)
 	wb.namedStylesModeled = st.namedStylesModeled
 	wb.theme = st.theme
