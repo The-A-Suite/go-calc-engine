@@ -77,6 +77,8 @@ type Snapshot struct {
 	AggregateFormulas     map[cell.Coord]formula.AggregateSet
 	RichText              map[cell.Coord][]byte
 	CellStyles            map[cell.Coord]uint32
+	ColStyles             map[uint16]map[uint32]uint32 // sheet -> column -> default style index
+	RowStyles             map[uint16]map[uint32]uint32 // sheet -> row -> default style index
 	SheetMeta             map[uint16]SheetMeta
 	Sheets                []Sheet
 	Names                 []DefinedName
@@ -179,13 +181,13 @@ func (s *Snapshot) SheetName(sheet uint16) string {
 
 // CellFormat implements formula.MetaResolver.
 func (s *Snapshot) CellFormat(c cell.Coord) string {
-	style := s.CellStyles[c]
+	style := s.effectiveStyle(c)
 	return s.formatForStyle(style)
 }
 
 // CellInfo implements formula.CellInfoResolver for snapshot evaluation.
 func (s *Snapshot) CellInfo(c cell.Coord) formula.CellInfo {
-	style := s.CellStyles[c]
+	style := s.effectiveStyle(c)
 	spec, _ := s.styleSpec(style)
 	pattern := s.formatForStyle(style)
 	return formula.CellInfo{
@@ -199,7 +201,7 @@ func (s *Snapshot) CellInfo(c cell.Coord) formula.CellInfo {
 // cellInfoLocked implements formula.CellInfoResolver for live evaluation
 // while the workbook lock is already held.
 func (wb *Workbook) cellInfoLocked(c cell.Coord) formula.CellInfo {
-	style := wb.cellStyles[c]
+	style := wb.effectiveStyleLocked(c)
 	spec, _ := wb.styleSpecLocked(style)
 	pattern := wb.formatForStyleLocked(style)
 	return formula.CellInfo{
@@ -230,14 +232,16 @@ type Workbook struct {
 	writeTileKey         storage.TileKey          // last writable tile cache (guarded by writeTileGen)
 	writeTile            *storage.Tile
 	writeTileGen         uint64
-	formulas             map[cell.Coord]uint32    // cell -> interned formula text
-	opaqueFormulas       map[cell.Coord]uint32    // unsupported formulas preserved verbatim
-	richText             map[cell.Coord][]byte    // cell -> raw rich-text run XML
-	cellStyles           map[cell.Coord]uint32    // cell -> style index (0 = default)
-	sheetMeta            map[uint16]SheetMeta     // per-sheet layout metadata
-	names                map[string]*nameEntry    // defined names, keyed by scope+name
-	nameProgs            sync.Map                 // nameProgKey -> per-sheet compiled workbook-name programs
-	namedFuncs           map[string]NamedFunction // named-function metadata keyed by uppercase name
+	formulas             map[cell.Coord]uint32        // cell -> interned formula text
+	opaqueFormulas       map[cell.Coord]uint32        // unsupported formulas preserved verbatim
+	richText             map[cell.Coord][]byte        // cell -> raw rich-text run XML
+	cellStyles           map[cell.Coord]uint32        // cell -> style index (0 = default)
+	colStyles            map[uint16]map[uint32]uint32 // sheet -> column -> default style index
+	rowStyles            map[uint16]map[uint32]uint32 // sheet -> row -> default style index
+	sheetMeta            map[uint16]SheetMeta         // per-sheet layout metadata
+	names                map[string]*nameEntry        // defined names, keyed by scope+name
+	nameProgs            sync.Map                     // nameProgKey -> per-sheet compiled workbook-name programs
+	namedFuncs           map[string]NamedFunction     // named-function metadata keyed by uppercase name
 	validations          map[uint32]DataValidation
 	validationMode       DataValidationMode
 	validationIssues     map[cell.Coord][]DataValidationIssue
@@ -377,6 +381,8 @@ func NewBlank() *Workbook {
 		opaqueFormulas:     make(map[cell.Coord]uint32),
 		richText:           make(map[cell.Coord][]byte),
 		cellStyles:         make(map[cell.Coord]uint32),
+		colStyles:          make(map[uint16]map[uint32]uint32),
+		rowStyles:          make(map[uint16]map[uint32]uint32),
 		sheetMeta:          make(map[uint16]SheetMeta),
 		names:              make(map[string]*nameEntry),
 		namedFuncs:         make(map[string]NamedFunction),
@@ -1173,6 +1179,8 @@ func (wb *Workbook) publishLocked() *Snapshot {
 		AggregateFormulas:     aggregates,
 		RichText:              rich,
 		CellStyles:            cellStyles,
+		ColStyles:             cloneSheetStyleMap(wb.colStyles),
+		RowStyles:             cloneSheetStyleMap(wb.rowStyles),
 		SheetMeta:             sheetMeta,
 		Sheets:                append([]Sheet(nil), wb.sheets...),
 		Names:                 wb.namesListLocked(),

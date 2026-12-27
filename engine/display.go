@@ -40,7 +40,7 @@ func (wb *Workbook) DisplayWithOptions(coord cell.Coord, opts format.DisplayOpti
 
 func (wb *Workbook) displayLocked(coord cell.Coord, opts format.DisplayOptions) (format.DisplayResult, error) {
 	v := wb.cellLocked(coord)
-	pattern := wb.formatForStyleLocked(wb.cellStyles[coord])
+	pattern := wb.formatForStyleLocked(wb.effectiveStyleLocked(coord))
 	text := ""
 	if v.Type == cell.TypeString {
 		text = wb.in.Get(v.Handle)
@@ -74,7 +74,7 @@ func (s *Snapshot) DisplayWithOptions(coord cell.Coord, opts format.DisplayOptio
 
 func (s *Snapshot) display(coord cell.Coord, opts format.DisplayOptions) (format.DisplayResult, error) {
 	v := s.CellAt(coord)
-	pattern := s.formatForStyle(s.CellStyles[coord])
+	pattern := s.formatForStyle(s.effectiveStyle(coord))
 	text := ""
 	if v.Type == cell.TypeString && s.In != nil {
 		text = s.In.Get(v.Handle)

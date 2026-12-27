@@ -730,6 +730,29 @@ func (wb *Workbook) transformSheetDataLocked(sheet uint16, axis formula.Axis, at
 		wb.sheetMeta[sheet] = transformed
 	}
 
+	// Column/row default styles shift with the inserted/deleted indices.
+	if axis == formula.AxisCol {
+		transformed, overflow := transformStyleIndexMap(wb.colStyles[sheet], at, count, insert, cell.MaxCols)
+		if overflow && insert {
+			return fmt.Errorf("engine: structural edit pushes column style outside bounds")
+		}
+		if len(transformed) == 0 {
+			delete(wb.colStyles, sheet)
+		} else {
+			wb.colStyles[sheet] = transformed
+		}
+	} else {
+		transformed, overflow := transformStyleIndexMap(wb.rowStyles[sheet], at, count, insert, cell.MaxRows)
+		if overflow && insert {
+			return fmt.Errorf("engine: structural edit pushes row style outside bounds")
+		}
+		if len(transformed) == 0 {
+			delete(wb.rowStyles, sheet)
+		} else {
+			wb.rowStyles[sheet] = transformed
+		}
+	}
+
 	// Tables on the edited sheet move/shrink; fully deleted tables are removed.
 	// Column insertions add generated column names and column deletions drop
 	// column metadata/calculated columns so structured references stay valid.
@@ -1353,6 +1376,36 @@ func (wb *Workbook) DeleteSheet(sheet uint16) error {
 		newStyles[cell.MakeCoord(ns, c.Row(), c.Col())] = s
 	}
 	wb.cellStyles = newStyles
+
+	// Column/row default styles drop the deleted sheet and shift higher indices.
+	if len(wb.colStyles) > 0 {
+		newColStyles := make(map[uint16]map[uint32]uint32, len(wb.colStyles))
+		for sh, m := range wb.colStyles {
+			if sh == sheet {
+				continue
+			}
+			ns := sh
+			if ns > sheet {
+				ns--
+			}
+			newColStyles[ns] = m
+		}
+		wb.colStyles = newColStyles
+	}
+	if len(wb.rowStyles) > 0 {
+		newRowStyles := make(map[uint16]map[uint32]uint32, len(wb.rowStyles))
+		for sh, m := range wb.rowStyles {
+			if sh == sheet {
+				continue
+			}
+			ns := sh
+			if ns > sheet {
+				ns--
+			}
+			newRowStyles[ns] = m
+		}
+		wb.rowStyles = newRowStyles
+	}
 
 	// Tiles.
 	newTiles := make(map[storage.TileKey]*storage.Tile, len(wb.tiles))

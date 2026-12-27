@@ -365,6 +365,8 @@ type tableParser struct {
 	protected         bool
 	protectionOptions *engine.SheetProtectionOptions
 	protectionKey     *engine.ODSProtectionKey
+	colStyles         map[uint32]engine.CellStyleSpec
+	rowStyles         map[uint32]engine.CellStyleSpec
 }
 
 func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, st *odsReadState) (*tableParser, error) {
@@ -459,6 +461,16 @@ func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, st 
 	tp.meta.Merges = tp.merges
 	tp.meta.FreezeRows = tp.headerRows
 	tp.meta.FreezeCols = tp.headerCols
+	if len(tp.colStyles) > 0 {
+		if err := wb.SetColumnStyleSpecs(sheet, tp.colStyles); err != nil {
+			return nil, fmt.Errorf("ods: sheet %q column styles: %w", name, err)
+		}
+	}
+	if len(tp.rowStyles) > 0 {
+		if err := wb.SetRowStyleSpecs(sheet, tp.rowStyles); err != nil {
+			return nil, fmt.Errorf("ods: sheet %q row styles: %w", name, err)
+		}
+	}
 	if err := wb.SetSheetMeta(sheet, tp.meta); err != nil {
 		return nil, fmt.Errorf("ods: sheet %q metadata: %w", name, err)
 	}
@@ -497,7 +509,12 @@ func (tp *tableParser) applyColumnDecl(start xml.StartElement, inHeaderCols bool
 	}
 	visibility := strings.ToLower(strings.TrimSpace(attrs["visibility"]))
 	hidden := visibility == "collapse" || visibility == "filter"
-	if hasWidth || hidden {
+	var defaultSpec engine.CellStyleSpec
+	hasDefault := false
+	if styleName := attrs["default-cell-style-name"]; styleName != "" {
+		defaultSpec, hasDefault = tp.reg.resolveCellStyle(styleName)
+	}
+	if hasWidth || hidden || hasDefault {
 		for k := 0; k < repeat; k++ {
 			col := tp.nextCol + uint32(k)
 			if hasWidth {
@@ -511,6 +528,12 @@ func (tp *tableParser) applyColumnDecl(start xml.StartElement, inHeaderCols bool
 					tp.meta.HiddenCols = make(map[uint32]bool)
 				}
 				tp.meta.HiddenCols[col] = true
+			}
+			if hasDefault {
+				if tp.colStyles == nil {
+					tp.colStyles = make(map[uint32]engine.CellStyleSpec)
+				}
+				tp.colStyles[col] = defaultSpec
 			}
 		}
 	}
@@ -561,6 +584,11 @@ func (tp *tableParser) parseRow(start xml.StartElement, inHeaderRows bool) error
 	}
 	visibility := strings.ToLower(strings.TrimSpace(attrs["visibility"]))
 	hidden := visibility == "collapse" || visibility == "filter"
+	var defaultSpec engine.CellStyleSpec
+	hasDefault := false
+	if styleName := attrs["default-cell-style-name"]; styleName != "" {
+		defaultSpec, hasDefault = tp.reg.resolveCellStyle(styleName)
+	}
 
 	var cells []parsedRowCell
 	col := uint32(0)
@@ -626,7 +654,7 @@ func (tp *tableParser) parseRow(start xml.StartElement, inHeaderRows bool) error
 	if repeat == 0 {
 		return nil
 	}
-	if len(cells) == 0 && !hasHeight && !hidden {
+	if len(cells) == 0 && !hasHeight && !hidden && !hasDefault {
 		tp.row += uint32(repeat)
 		return nil
 	}
@@ -643,6 +671,12 @@ func (tp *tableParser) parseRow(start xml.StartElement, inHeaderRows bool) error
 				tp.meta.HiddenRows = make(map[uint32]bool)
 			}
 			tp.meta.HiddenRows[r] = true
+		}
+		if hasDefault {
+			if tp.rowStyles == nil {
+				tp.rowStyles = make(map[uint32]engine.CellStyleSpec)
+			}
+			tp.rowStyles[r] = defaultSpec
 		}
 		for i := range cells {
 			if err := tp.applyCell(r, &cells[i], k == 0); err != nil {

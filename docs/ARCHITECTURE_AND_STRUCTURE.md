@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.25.0)
+├── VERSION                   # Current version (1.26.0)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
@@ -459,6 +459,13 @@ runtime.
   alignment/wrap/rotation/indent/shrink-to-fit, number formats, protection)
   when no modeled override exists. Number formatting consults modeled specs
   before imported formats, and `ApplyFilterView` writes hidden-row metadata.
+  `engine/style_defaults.go` adds per-sheet column/row default style maps
+  (`wb.colStyles`/`wb.rowStyles`, mirrored in snapshots, undo state, CalcBin,
+  xlsx `<col style>`/row `s`, ODS `table:default-cell-style-name`, and XLS
+  ROW/COLINFO XF defaults). Effective style resolution is cell override → row
+  default → column default; `SetColumnStyle`/`SetRowStyle` (and bulk/index
+  variants) apply a default in one publish and undo record, and `ClearFormats`
+  clears defaults intersecting the cleared rectangle.
 - `xlsx/conditional.go`, `xlsx/protectedrange.go`, and
   `xlsx/styles_augment.go` convert modeled conditional formatting/protected
   ranges to OOXML and back (including `iconSet`/`timePeriod` rules,

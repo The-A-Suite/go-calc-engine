@@ -215,6 +215,8 @@ func streamSheetReader(r io.Reader, skipValues bool, ev sheetEvents, preserve *s
 					R:            attrUint32(t, "r"),
 					HT:           attrFloat64(t, "ht"),
 					CustomHeight: attrBool(t, "customHeight"),
+					S:            attrUint32(t, "s"),
+					CustomFormat: attrBool(t, "customFormat"),
 					Hidden:       attrBool(t, "hidden"),
 					OutlineLevel: attrString(t, "outlineLevel"),
 					Collapsed:    attrBool(t, "collapsed"),

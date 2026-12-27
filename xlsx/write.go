@@ -758,8 +758,9 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		addSeg(worksheetChildOrder["sheetViews"], v.String())
 	}
 
-	if len(meta.ColWidths) > 0 || len(meta.HiddenCols) > 0 || len(meta.ColOutlineLevels) > 0 || len(meta.CollapsedCols) > 0 {
-		colSet := make(map[uint32]bool, len(meta.ColWidths)+len(meta.HiddenCols)+len(meta.ColOutlineLevels)+len(meta.CollapsedCols))
+	colStyles := snap.ColStyles[sheetID]
+	if len(meta.ColWidths) > 0 || len(meta.HiddenCols) > 0 || len(meta.ColOutlineLevels) > 0 || len(meta.CollapsedCols) > 0 || len(colStyles) > 0 {
+		colSet := make(map[uint32]bool, len(meta.ColWidths)+len(meta.HiddenCols)+len(meta.ColOutlineLevels)+len(meta.CollapsedCols)+len(colStyles))
 		for c := range meta.ColWidths {
 			colSet[c] = true
 		}
@@ -770,6 +771,9 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 			colSet[c] = true
 		}
 		for c := range meta.CollapsedCols {
+			colSet[c] = true
+		}
+		for c := range colStyles {
 			colSet[c] = true
 		}
 		cols := make([]uint32, 0, len(colSet))
@@ -784,6 +788,9 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 			fmt.Fprintf(&cb, `<col min="%d" max="%d"`, c+1, c+1)
 			if hasW {
 				fmt.Fprintf(&cb, ` width="%s" customWidth="1"`, formatNumber(w))
+			}
+			if style := colStyles[c]; style != 0 {
+				fmt.Fprintf(&cb, ` style="%d"`, style)
 			}
 			if meta.HiddenCols[c] {
 				cb.WriteString(` hidden="1"`)
@@ -800,9 +807,10 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		addSeg(worksheetChildOrder["cols"], cb.String())
 	}
 
+	rowStyles := snap.RowStyles[sheetID]
 	var sd strings.Builder
 	sd.WriteString(`<sheetData>`)
-	rowSet := make(map[uint32]bool, len(meta.HiddenRows)+len(meta.RowHeights)+len(meta.RowOutlineLevels)+len(meta.CollapsedRows))
+	rowSet := make(map[uint32]bool, len(meta.HiddenRows)+len(meta.RowHeights)+len(meta.RowOutlineLevels)+len(meta.CollapsedRows)+len(rowStyles))
 	for r := range meta.HiddenRows {
 		rowSet[r] = true
 	}
@@ -813,6 +821,9 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		rowSet[r] = true
 	}
 	for r := range meta.CollapsedRows {
+		rowSet[r] = true
+	}
+	for r := range rowStyles {
 		rowSet[r] = true
 	}
 	for _, oc := range cells {
@@ -839,6 +850,9 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		}
 		if meta.CollapsedRows[r] {
 			sd.WriteString(` collapsed="1"`)
+		}
+		if style := rowStyles[r]; style != 0 {
+			fmt.Fprintf(&sd, ` s="%d" customFormat="1"`, style)
 		}
 		sd.WriteString(`>`)
 		for cellIdx < len(cells) && cells[cellIdx].coord.Row() == r {

@@ -142,6 +142,12 @@ func (wb *Workbook) DuplicateSheet(sheet uint16, newName string) (uint16, error)
 			wb.cellStyles[cell.MakeCoord(newID, c.Row(), c.Col())] = style
 		}
 	}
+	if cols := wb.colStyles[sheet]; len(cols) > 0 {
+		wb.colStyles[newID] = cloneSheetStyleEntry(cols)
+	}
+	if rows := wb.rowStyles[sheet]; len(rows) > 0 {
+		wb.rowStyles[newID] = cloneSheetStyleEntry(rows)
+	}
 	for anchor, rect := range wb.arrayRects {
 		if anchor.Sheet() == sheet {
 			rect.Sheet = newID

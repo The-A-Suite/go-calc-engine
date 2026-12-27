@@ -136,7 +136,7 @@ func (s liveSource) ColumnWidth(sheet uint16, col uint32) (float64, bool) {
 }
 
 func (s liveSource) CellFormat(c cell.Coord) string {
-	return s.wb.formatForStyleLocked(s.wb.cellStyles[c])
+	return s.wb.formatForStyleLocked(s.wb.effectiveStyleLocked(c))
 }
 
 func (s liveSource) CellInfo(c cell.Coord) formula.CellInfo {

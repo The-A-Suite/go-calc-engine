@@ -589,6 +589,18 @@ func newStyleApplier(wb *engine.Workbook, g *globals) *styleApplier {
 	}
 }
 
+func (a *styleApplier) specFor(xf uint16) (engine.CellStyleSpec, bool) {
+	if int(xf) >= len(a.styles) {
+		return engine.CellStyleSpec{}, false
+	}
+	st := &a.styles[xf]
+	if !st.ready {
+		st.ready = true
+		st.spec, st.ok = a.g.styleSpec(int(xf))
+	}
+	return st.spec, st.ok
+}
+
 func (a *styleApplier) apply(coord cell.Coord, xf uint16) error {
 	if int(xf) >= len(a.styles) {
 		return nil
@@ -685,6 +697,8 @@ func parseSheet(g *globals, wb *engine.Workbook, sheetID uint16, applier *styleA
 	var meta engine.SheetMeta
 	shared := make(map[cellKey][]byte)
 	var formulas []formulaCell
+	rowStyles := make(map[uint32]uint16)
+	colStyles := make(map[uint32]uint16)
 	lastStringIdx := -1
 	defaultColWidth := 8.0
 
@@ -703,12 +717,20 @@ func parseSheet(g *globals, wb *engine.Workbook, sheetID uint16, applier *styleA
 			goto done
 		case recRow:
 			applyRowRecord(&meta, rec.data)
+			if row, xf, ok := rowRecordXF(rec.data); ok && row < cell.MaxRows {
+				rowStyles[row] = xf
+			}
 		case recDefColW:
 			if len(rec.data) >= 2 {
 				defaultColWidth = float64(binary.LittleEndian.Uint16(rec.data))
 			}
 		case recColInfo:
 			applyColInfoRecord(&meta, rec.data, defaultColWidth)
+			if first, last, xf, ok := colInfoRecordXF(rec.data); ok {
+				for c := first; c <= last && c < cell.MaxCols; c++ {
+					colStyles[c] = xf
+				}
+			}
 		case recMergedCell:
 			parseMergedCells(&meta, rec.data)
 		case recLabelSST:
@@ -891,12 +913,77 @@ done:
 			}
 		}
 	}
+	if err := applyDefaultStyles(wb, applier, sheetID, colStyles, rowStyles); err != nil {
+		return err
+	}
 	if hasSheetMeta(meta) {
 		if err := wb.SetSheetMeta(sheetID, meta); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// applyDefaultStyles maps BIFF8 ROW/COLINFO XF defaults onto engine row and
+// column default styles, skipping XFs whose modeled spec is empty.
+func applyDefaultStyles(wb *engine.Workbook, applier *styleApplier, sheetID uint16, colXFs, rowXFs map[uint32]uint16) error {
+	if len(colXFs) > 0 {
+		specs := make(map[uint32]engine.CellStyleSpec)
+		for col, xf := range colXFs {
+			if spec, ok := applier.specFor(xf); ok && spec != (engine.CellStyleSpec{}) {
+				specs[col] = spec
+			}
+		}
+		if len(specs) > 0 {
+			if err := wb.SetColumnStyleSpecs(sheetID, specs); err != nil {
+				return err
+			}
+		}
+	}
+	if len(rowXFs) > 0 {
+		specs := make(map[uint32]engine.CellStyleSpec)
+		for row, xf := range rowXFs {
+			if spec, ok := applier.specFor(xf); ok && spec != (engine.CellStyleSpec{}) {
+				specs[row] = spec
+			}
+		}
+		if len(specs) > 0 {
+			if err := wb.SetRowStyleSpecs(sheetID, specs); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// rowRecordXF extracts the XF index from a BIFF8 ROW record.
+func rowRecordXF(data []byte) (uint32, uint16, bool) {
+	if len(data) < 16 {
+		return 0, 0, false
+	}
+	row := uint32(binary.LittleEndian.Uint16(data[0:2]))
+	xf := binary.LittleEndian.Uint16(data[14:16]) & 0x0FFF
+	if xf == 0 {
+		return 0, 0, false
+	}
+	return row, xf, true
+}
+
+// colInfoRecordXF extracts the column range and XF index from a BIFF8 COLINFO record.
+func colInfoRecordXF(data []byte) (uint32, uint32, uint16, bool) {
+	if len(data) < 12 {
+		return 0, 0, 0, false
+	}
+	first := uint32(binary.LittleEndian.Uint16(data[0:2]))
+	last := uint32(binary.LittleEndian.Uint16(data[2:4]))
+	xf := binary.LittleEndian.Uint16(data[6:8]) & 0x0FFF
+	if xf == 0 || first > 255 || first > last {
+		return 0, 0, 0, false
+	}
+	if last > 255 {
+		last = 255
+	}
+	return first, last, xf, true
 }
 
 // literalTokenValue reports whether tokens consist of a single literal token.

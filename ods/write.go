@@ -554,6 +554,9 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 	for c := range meta.HiddenCols {
 		bumpCol(c)
 	}
+	for c := range snap.ColStyles[sheet] {
+		bumpCol(c)
+	}
 	if meta.FreezeCols > 0 && meta.FreezeCols-1 > maxCol {
 		maxCol = meta.FreezeCols - 1
 	}
@@ -573,6 +576,10 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 		bumpRow(r)
 	}
 	for r := range meta.HiddenRows {
+		rowSet[r] = true
+		bumpRow(r)
+	}
+	for r := range snap.RowStyles[sheet] {
 		rowSet[r] = true
 		bumpRow(r)
 	}
@@ -623,6 +630,19 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 	for c := range meta.HiddenCols {
 		cs := colSpecials[c]
 		cs.hidden = true
+		colSpecials[c] = cs
+	}
+	for c, styleIdx := range snap.ColStyles[sheet] {
+		spec, ok := snap.StyleSpec(styleIdx)
+		if !ok {
+			continue
+		}
+		name, ok2 := sb.cellStyle(spec)
+		if !ok2 {
+			continue
+		}
+		cs := colSpecials[c]
+		cs.defaultCell = name
 		colSpecials[c] = cs
 	}
 
@@ -684,8 +704,9 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 }
 
 type colSpecial struct {
-	style  string
-	hidden bool
+	style       string
+	hidden      bool
+	defaultCell string
 }
 
 func writeColumns(b *strings.Builder, start, end uint32, specials map[uint32]colSpecial) {
@@ -710,6 +731,9 @@ func writeColumns(b *strings.Builder, start, end uint32, specials map[uint32]col
 		if hasSp {
 			if sp.style != "" {
 				b.WriteString(` table:style-name="` + sp.style + `"`)
+			}
+			if sp.defaultCell != "" {
+				b.WriteString(` table:default-cell-style-name="` + sp.defaultCell + `"`)
 			}
 			if sp.hidden {
 				b.WriteString(` table:visibility="collapse"`)
@@ -766,6 +790,13 @@ func writeRow(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r uint32,
 	}
 	if meta.HiddenRows[r] {
 		b.WriteString(` table:visibility="collapse"`)
+	}
+	if styleIdx := snap.RowStyles[sheet][r]; styleIdx != 0 {
+		if spec, ok := snap.StyleSpec(styleIdx); ok {
+			if name, ok2 := sb.cellStyle(spec); ok2 {
+				b.WriteString(` table:default-cell-style-name="` + name + `"`)
+			}
+		}
 	}
 	b.WriteString(`>`)
 	if len(cells) == 0 {

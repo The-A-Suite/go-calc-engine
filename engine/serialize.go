@@ -147,7 +147,7 @@ func (s *Snapshot) ViewportCells(sheet uint16, r1, c1, r2, c2 uint32, opts forma
 		for c := c1; c <= c2; c++ {
 			coord := cell.MakeCoord(sheet, r, c)
 			v := s.CellAt(coord)
-			style := s.CellStyles[coord]
+			style := s.effectiveStyle(coord)
 			if v.Type == cell.TypeEmpty && style == 0 {
 				continue
 			}
@@ -192,7 +192,7 @@ func (wb *Workbook) ViewportCells(sheet uint16, r1, c1, r2, c2 uint32, opts form
 		for c := c1; c <= c2; c++ {
 			coord := cell.MakeCoord(sheet, r, c)
 			v := wb.cellLocked(coord)
-			style := wb.cellStyles[coord]
+			style := wb.effectiveStyleLocked(coord)
 			if v.Type == cell.TypeEmpty && style == 0 {
 				continue
 			}

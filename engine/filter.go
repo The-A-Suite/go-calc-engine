@@ -246,7 +246,7 @@ func (wb *Workbook) filterEvalContextLocked() filterEvalContext {
 		dateSystem: wb.dateSystemLocked(),
 		styleColorAt: func(c cell.Coord, font bool) string {
 			var color string
-			if spec, ok := wb.styleSpecLocked(wb.cellStyles[c]); ok {
+			if spec, ok := wb.styleSpecLocked(wb.effectiveStyleLocked(c)); ok {
 				if font {
 					color = spec.FontColor
 				} else {

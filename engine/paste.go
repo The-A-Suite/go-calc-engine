@@ -245,7 +245,9 @@ func (wb *Workbook) ClearContents(sheet uint16, r1, c1, r2, c2 uint32) error {
 }
 
 // ClearFormats removes cell styles from the rectangle while preserving cell
-// contents and layout metadata.
+// contents and layout metadata. Column defaults for columns intersecting the
+// rectangle and row defaults for rows intersecting it are cleared as well, so
+// cells in the rectangle render unformatted after the clear.
 func (wb *Workbook) ClearFormats(sheet uint16, r1, c1, r2, c2 uint32) error {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
@@ -266,6 +268,28 @@ func (wb *Workbook) ClearFormats(sheet uint16, r1, c1, r2, c2 uint32) error {
 		if inRect(sheet, r1, c1, r2, c2, c) {
 			delete(wb.cellStyles, c)
 			changed = true
+		}
+	}
+	if cols := wb.colStyles[sheet]; len(cols) > 0 {
+		for col := range cols {
+			if col >= c1 && col <= c2 {
+				delete(cols, col)
+				changed = true
+			}
+		}
+		if len(cols) == 0 {
+			delete(wb.colStyles, sheet)
+		}
+	}
+	if rows := wb.rowStyles[sheet]; len(rows) > 0 {
+		for row := range rows {
+			if row >= r1 && row <= r2 {
+				delete(rows, row)
+				changed = true
+			}
+		}
+		if len(rows) == 0 {
+			delete(wb.rowStyles, sheet)
 		}
 	}
 	if !changed {

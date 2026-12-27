@@ -43,11 +43,12 @@ func (wb *Workbook) SetCellStyle(c cell.Coord, style uint32) error {
 	return nil
 }
 
-// CellStyle returns a cell's style index (0 when unset).
+// CellStyle returns the style index that applies to a cell, resolving a cell
+// override first and then row/column defaults (0 when none).
 func (wb *Workbook) CellStyle(c cell.Coord) uint32 {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
-	return wb.cellStyles[c]
+	return wb.effectiveStyleLocked(c)
 }
 
 // NumberFormat returns the number-format code for a style index. Style 0 is
@@ -58,9 +59,9 @@ func (wb *Workbook) NumberFormat(style uint32) string {
 	return wb.formatForStyleLocked(style)
 }
 
-// CellStyle returns a cell's style index from the snapshot.
+// CellStyle returns the resolved style index for a cell from the snapshot.
 func (s *Snapshot) CellStyle(c cell.Coord) uint32 {
-	return s.CellStyles[c]
+	return s.effectiveStyle(c)
 }
 
 // NumberFormat returns the number-format code for a style index.

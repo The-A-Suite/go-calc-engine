@@ -299,11 +299,11 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 ## Scope
 
-- [ ] Column/row default styles (section 4) — O(1) whole-column/row formatting.
+- [x] Column/row default styles (section 4) — O(1) whole-column/row formatting. (`engine/style_defaults.go`, tests, xlsx/ODS/XLS/CalcBin round-trip, released `1.26.0`.)
 - [ ] Delta undo for rectangle style and clear edits (section 7).
 - [ ] Formula/tile storage compaction for comfortable 1M-row workbooks (section 8), only if the profile justifies it.
-- [ ] Keep the module dependency-free (standard library only).
-- [ ] Keep existing public API compatible (additive changes only; pre-2.0 minor bump).
+- [x] Keep the module dependency-free (standard library only).
+- [x] Keep existing public API compatible (additive changes only; pre-2.0 minor bump).
 
 ---
 
@@ -311,43 +311,43 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 ### Design
 
-- [ ] Write design note: resolution order cell override → row default → column default (verify against Excel's row-`s` vs `<col style>` precedence and document the chosen order); store defaults as style indices into `styleSpecs` (`map[uint32]uint32` per sheet for columns and rows) so they share dedupe with cell styles.
-- [ ] Decide storage location (`wb.colStyles`/`wb.rowStyles` vs `SheetMeta`); confirm snapshot, undo state, and CalcBin ownership.
-- [ ] Define semantics: zero spec clears a default; per-cell override wins; removing a cell override (`SetCellStyleSpec` with zero spec) exposes the default again; merged cells keep anchor semantics; interaction with protection (`permFormatCells`, `ErrRangeProtected`).
-- [ ] Document interaction with `ClearFormats`, `SetCellStyleSpec`, `SetCellStyleSpecRect`, and imported `<col style>` / row `s` attributes.
+- [x] Write design note: resolution order cell override → row default → column default (verify against Excel's row-`s` vs `<col style>` precedence and document the chosen order); store defaults as style indices into `styleSpecs` (`map[uint32]uint32` per sheet for columns and rows) so they share dedupe with cell styles. (`engine/style_defaults.go` header comment + `wb.colStyles`/`wb.rowStyles` keyed by sheet index.)
+- [x] Decide storage location (`wb.colStyles`/`wb.rowStyles` vs `SheetMeta`); confirm snapshot, undo state, and CalcBin ownership. (Workbook maps cloned into `Snapshot.ColStyles`/`RowStyles`, `wbState`, and CalcBin slices.)
+- [x] Define semantics: zero spec clears a default; per-cell override wins; removing a cell override (`SetCellStyleSpec` with zero spec) exposes the default again; merged cells keep anchor semantics; interaction with protection (`permFormatCells`, `ErrRangeProtected`). (`SetColumnStyleSpecs` checks `permFormatCells` and protected-range intersections; `SetCellStyleSpecRect` sees effective style per anchor.)
+- [x] Document interaction with `ClearFormats`, `SetCellStyleSpec`, `SetCellStyleSpecRect`, and imported `<col style>` / row `s` attributes. (`ClearFormats` clears column defaults whose column intersects the rectangle and row defaults whose row intersects it; doc comments on each API.)
 
 ### API
 
-- [ ] `SetColumnStyle(sheet uint16, c1, c2 uint32, spec CellStyleSpec) (int, error)` — one publish + one undo record; shared validation/normalisation with `SetCellStyleSpecRect`; bounds/protection checks.
-- [ ] `SetRowStyle(sheet uint16, r1, r2 uint32, spec CellStyleSpec) (int, error)` — same.
-- [ ] Getters: `ColumnStyle(sheet, col)` / `RowStyle(sheet, row)` returning `(uint32, CellStyleSpec, bool)`; bulk getters if the bridge needs them.
-- [ ] `StyleSpecAt`, `StyleSpec`, `CellStyle` (and any effective-style helper) resolve cell → row → column.
-- [ ] `Snapshot` carries the column/row style maps; `Snapshot.StyleSpecAt` resolves the same way; viewport cell styles inherit defaults.
-- [ ] `ClearFormats(sheet, r1, c1, r2, c2)` clears per-cell styles and column/row defaults intersecting the rectangle (also clears a default whole column when selected).
+- [x] `SetColumnStyle(sheet uint16, c1, c2 uint32, spec CellStyleSpec) (int, error)` — one publish + one undo record; shared validation/normalisation with `SetCellStyleSpecRect`; bounds/protection checks. (`engine/style_defaults.go`.)
+- [x] `SetRowStyle(sheet uint16, r1, r2 uint32, spec CellStyleSpec) (int, error)` — same. (`engine/style_defaults.go`; also `SetColumnStyleSpecs`/`SetRowStyleSpecs` and `SetColumnStyleIndices`/`SetRowStyleIndices` bulk single-edit setters for importers.)
+- [x] Getters: `ColumnStyle(sheet, col)` / `RowStyle(sheet, row)` returning `(uint32, CellStyleSpec, bool)`; bulk getters if the bridge needs them. (`ColumnStyles`/`RowStyles` copies; snapshot `ColumnStyle`/`RowStyle`.)
+- [x] `StyleSpecAt`, `StyleSpec`, `CellStyle` (and any effective-style helper) resolve cell → row → column. (`effectiveStyleLocked`/`effectiveStyle`, `EffectiveStyle` added; display, viewport, filter/format metadata, protection use it.)
+- [x] `Snapshot` carries the column/row style maps; `Snapshot.StyleSpecAt` resolves the same way; viewport cell styles inherit defaults. (`Snapshot.ColStyles`/`RowStyles`; `TestColumnRowStyleDefaultsResolution` checks `ViewportCells` returns styled blanks.)
+- [x] `ClearFormats(sheet, r1, c1, r2, c2)` clears per-cell styles and column/row defaults intersecting the rectangle (also clears a default whole column when selected). (`engine/paste.go`; `TestColumnRowStyleClearFormats`.)
 
 ### Persistence
 
-- [ ] xlsx read: parse `<cols><col style="N" min max>` and row `s` attributes into defaults without materialising per-cell styles (memory win when opening files with whole-column formatting).
-- [ ] xlsx write: emit `<col style>` for uniform column defaults and row `s` for row defaults; per-cell styles unchanged; round-trip test (open → save → reopen).
-- [ ] ODS read/write: map column/row default styles through `table:table-column` / row styles where the format supports it; document fallback if not exact.
-- [ ] XLS (BIFF8) read: map column/row XF defaults where applicable.
-- [ ] `MarshalCalcBin` / `UnmarshalCalcBin` round-trips the new maps.
-- [ ] Undo state capture/restore includes the new maps.
+- [x] xlsx read: parse `<cols><col style="N" min max>` and row `s` attributes into defaults without materialising per-cell styles (memory win when opening files with whole-column formatting). (`xlsx/read.go`, `xlsx/stream.go`; `TestColumnDefaultStylesKeepFileSmall`.)
+- [x] xlsx write: emit `<col style>` for uniform column defaults and row `s` for row defaults; per-cell styles unchanged; round-trip test (open → save → reopen). (`xlsx/write.go`; `TestColumnRowDefaultStylesXLSXRoundTrip`.)
+- [x] ODS read/write: map column/row default styles through `table:table-column` / row styles where the format supports it; document fallback if not exact. (`table:default-cell-style-name` on columns and rows, `ods/read.go`/`ods/write.go`; `TestODSColumnRowDefaultStylesRoundTrip`. Row defaults are emitted for rows present in the table; empty rows outside the written range are not materialised.)
+- [x] XLS (BIFF8) read: map column/row XF defaults where applicable. (`xls/biff.go` ROW/COLINFO XF → `SetColumnStyleSpecs`/`SetRowStyleSpecs`; `TestColumnRowDefaultStylesImport`.)
+- [x] `MarshalCalcBin` / `UnmarshalCalcBin` round-trips the new maps. (`engine/calcbin.go`; `TestColumnRowStyleCalcBinRoundTrip`.)
+- [x] Undo state capture/restore includes the new maps. (`wbState.colStyles`/`rowStyles`; undo/redo tests in `TestColumnRowStyleDefaultsUndoAndValidation` and `TestColumnRowStyleClearFormats`.)
 
 ### Tests
 
-- [ ] Resolution-order tests: cell override vs row default vs column default, both defaults present, merged cells, protected cells.
-- [ ] `SetColumnStyle` / `SetRowStyle`: single publish + single undo/redo, equal-spec dedupe, zero-spec clear, invalid spec rejected atomically, out-of-bounds rejected.
-- [ ] `ClearFormats` clears intersecting defaults and leaves others intact.
-- [ ] xlsx round-trip: whole-column bold survives save/reopen as a column default (no 1M cell entries; file size stays small).
-- [ ] CalcBin round-trip of column/row defaults.
-- [ ] Bench: whole-column format on a 500K-row sheet (target <= ~5 ms, flat RSS vs per-cell); extend `/tmp/perf500k` if useful.
+- [x] Resolution-order tests: cell override vs row default vs column default, both defaults present, merged cells, protected cells. (`TestColumnRowStyleDefaultsResolution`, `TestColumnRowStyleBulkSettersAndProtectionResolution`; protection checks covered in `TestColumnRowStyleDefaultsUndoAndValidation`.)
+- [x] `SetColumnStyle` / `SetRowStyle`: single publish + single undo/redo, equal-spec dedupe, zero-spec clear, invalid spec rejected atomically, out-of-bounds rejected. (`TestColumnRowStyleDefaultsUndoAndValidation`.)
+- [x] `ClearFormats` clears intersecting defaults and leaves others intact. (`TestColumnRowStyleClearFormats`.)
+- [x] xlsx round-trip: whole-column bold survives save/reopen as a column default (no 1M cell entries; file size stays small). (`TestColumnRowDefaultStylesXLSXRoundTrip`, `TestColumnDefaultStylesKeepFileSmall`; 50K rows stays under 512 KiB zipped with zero per-cell `s` attributes.)
+- [x] CalcBin round-trip of column/row defaults. (`TestColumnRowStyleCalcBinRoundTrip`.)
+- [x] Bench: whole-column format on a 500K-row sheet (target <= ~5 ms, flat RSS vs per-cell); extend `/tmp/perf500k` if useful. (`BenchmarkSetColumnStyleDefault500K`: ~1.53 ms/op, 929 KB/op, 222 allocs, no per-cell entries; also covered structural/sheet ops in `TestColumnRowStyleSheetAndStructuralOps`.)
 
 ### Release
 
-- [ ] Engine minor `1.26.0`: VERSION, CHANGELOG.md (local), VERSIONING.md table row, README badge/note, docs/ARCHITECTURE_AND_STRUCTURE.md, docs/PROJECT_DOCUMENTATION.md, HOW_TO_USE.md usage snippet, this checklist.
-- [ ] `gofmt -w` touched packages, `go vet ./...`, `go test ./...`.
-- [ ] Commit `Release v1.26.0: column/row default styles`, annotated tag `v1.26.0`, push main + tag; bump A Sheet (`go get ...@v1.26.0`, `about.go` EngineVersion, README pin, CHANGELOG, phase_task).
+- [x] Engine minor `1.26.0`: VERSION, CHANGELOG.md (local), VERSIONING.md table row, README badge/note, docs/ARCHITECTURE_AND_STRUCTURE.md, docs/PROJECT_DOCUMENTATION.md, HOW_TO_USE.md usage snippet, this checklist.
+- [x] `gofmt -w` touched packages, `go vet ./...`, `go test ./...`.
+- [x] Commit `Release v1.26.0: column/row default styles`, annotated tag `v1.26.0`, push main + tag; bump A Sheet (`go get ...@v1.26.0`, `about.go` EngineVersion, README pin, CHANGELOG, phase_task).
 
 ---
 
@@ -399,4 +399,17 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 ## Progress notes
 
-_(append dated notes as engine-side sections land)_
+- 2026-12-28 — **Section 4 (column/row default styles) shipped in `1.26.0`.**
+  Added `engine/style_defaults.go` with per-sheet column/row default style maps
+  (`wb.colStyles`/`wb.rowStyles`, mirrored in snapshots/undo/CalcBin),
+  Excel-order resolution (cell override → row default → column default) across
+  `StyleSpecAt`/`CellStyle`/`EffectiveStyle`/`Display`/`ViewportCells`/filter
+  metadata/protection, `SetColumnStyle`/`SetRowStyle` + bulk spec/index setters
+  and getters, `ClearFormats` clearing intersecting defaults, structural/sheet
+  ops maintenance, xlsx read/write of `<col style>`/row `s`, ODS
+  `table:default-cell-style-name`, XLS ROW/COLINFO XF defaults, and CalcBin
+  persistence. Tests: `engine/style_defaults_test.go`,
+  `xlsx/style_defaults_test.go`, `ods/style_defaults_test.go`,
+  `xls/style_defaults_test.go`. Benchmark: whole-column format on a 500K-row
+  sheet ≈ 1.53 ms/op with no per-cell entries. `gofmt`, `go vet ./...`, and
+  `go test ./...` green; A Sheet bumped to `v1.26.0`.

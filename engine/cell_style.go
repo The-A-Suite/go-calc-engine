@@ -337,21 +337,7 @@ func (wb *Workbook) SetCellStyleSpec(c cell.Coord, spec CellStyleSpec) (uint32, 
 		wb.commitFullEditLocked("SetCellStyleSpec", pre)
 		return 0, nil
 	}
-	var style uint32
-	found := false
-	for idx, existing := range wb.styleSpecs {
-		if existing == norm {
-			style, found = idx, true
-			break
-		}
-	}
-	if !found {
-		style = wb.nextStyleSpecIndexLocked()
-		if wb.styleSpecs == nil {
-			wb.styleSpecs = make(map[uint32]CellStyleSpec)
-		}
-		wb.styleSpecs[style] = norm
-	}
+	style := wb.styleIndexForSpecLocked(norm)
 	wb.cellStyles[c] = style
 	wb.markAllDirtyLocked()
 	wb.publishLocked()
@@ -415,7 +401,7 @@ func (wb *Workbook) SetCellStyleSpecRect(sheet uint16, r1, c1, r2, c2 uint32, re
 		for c := c1; c <= c2; c++ {
 			coord := cell.MakeCoord(sheet, r, c)
 			anchor := wb.mergeAnchorLocked(coord)
-			existing, _ := wb.styleSpecLocked(wb.cellStyles[anchor])
+			existing, _ := wb.styleSpecLocked(wb.effectiveStyleLocked(anchor))
 			norm, err := normalizeCellStyleSpec(resolve(coord, existing))
 			if err != nil {
 				return 0, err
@@ -513,11 +499,12 @@ func (wb *Workbook) styleSpecLocked(style uint32) (CellStyleSpec, bool) {
 	return wb.importedStylesLocked().styleSpec(style)
 }
 
-// StyleSpecAt returns the modeled style assigned to coord, if any.
+// StyleSpecAt returns the modeled style that applies to coord, resolving a
+// cell override first and then row/column defaults.
 func (wb *Workbook) StyleSpecAt(coord cell.Coord) (CellStyleSpec, bool) {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
-	return wb.styleSpecLocked(wb.cellStyles[coord])
+	return wb.styleSpecLocked(wb.effectiveStyleLocked(coord))
 }
 
 // StyleSpec returns a modeled style by index on a snapshot.
@@ -545,9 +532,10 @@ func (s *Snapshot) importedStyleSpec(style uint32) (CellStyleSpec, bool) {
 	return parseImportedStyleSpec(s.StylesXML, s.StyleFormats, s.Theme, s.BaseStyleSpecs, style)
 }
 
-// StyleSpecAt returns the modeled style assigned to coord on a snapshot.
+// StyleSpecAt returns the modeled style that applies to coord on a snapshot,
+// resolving a cell override first and then row/column defaults.
 func (s *Snapshot) StyleSpecAt(coord cell.Coord) (CellStyleSpec, bool) {
-	return s.styleSpec(s.CellStyles[coord])
+	return s.styleSpec(s.effectiveStyle(coord))
 }
 
 // BaseStyleSpec returns the cellStyleXfs base style at index. Modeled
@@ -1348,7 +1336,7 @@ func (wb *Workbook) importedUnlockedStylesLocked() map[uint32]bool {
 // cellUnlockedWithSetLocked reports whether a cell's style is unlocked using a
 // precomputed imported-style unlock set.
 func (wb *Workbook) cellUnlockedWithSetLocked(c cell.Coord, imported map[uint32]bool) bool {
-	style := wb.cellStyles[c]
+	style := wb.effectiveStyleLocked(c)
 	if spec, ok := wb.styleSpecs[style]; ok {
 		return spec.Unlocked
 	}
@@ -1360,7 +1348,7 @@ func (wb *Workbook) cellUnlockedWithSetLocked(c cell.Coord, imported map[uint32]
 
 // cellUnlockedLocked reports whether a cell's style marks it unlocked.
 func (wb *Workbook) cellUnlockedLocked(c cell.Coord) bool {
-	style := wb.cellStyles[c]
+	style := wb.effectiveStyleLocked(c)
 	if spec, ok := wb.styleSpecs[style]; ok {
 		return spec.Unlocked
 	}
@@ -1375,7 +1363,7 @@ func (wb *Workbook) cellUnlockedLocked(c cell.Coord) bool {
 
 // cellFormulaHiddenLocked reports whether a cell's style hides its formula.
 func (wb *Workbook) cellFormulaHiddenLocked(c cell.Coord) bool {
-	style := wb.cellStyles[c]
+	style := wb.effectiveStyleLocked(c)
 	if spec, ok := wb.styleSpecs[style]; ok {
 		return spec.Hidden
 	}
@@ -1399,7 +1387,7 @@ func (wb *Workbook) FormulaHidden(c cell.Coord) bool {
 // FormulaHidden reports whether the snapshot cell's modeled style hides its
 // formula.
 func (s *Snapshot) FormulaHidden(c cell.Coord) bool {
-	style := s.CellStyles[c]
+	style := s.effectiveStyle(c)
 	if spec, ok := s.StyleSpecs[style]; ok {
 		return spec.Hidden
 	}
@@ -1419,7 +1407,7 @@ func (wb *Workbook) CellLocked(c cell.Coord) bool {
 
 // CellLocked reports whether the snapshot cell is locked by sheet protection.
 func (s *Snapshot) CellLocked(c cell.Coord) bool {
-	style := s.CellStyles[c]
+	style := s.effectiveStyle(c)
 	if spec, ok := s.StyleSpecs[style]; ok {
 		return !spec.Unlocked
 	}

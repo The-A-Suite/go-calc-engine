@@ -284,17 +284,63 @@ func (wb *Workbook) checkRangeEditableLocked(sheet uint16, r1, c1, r2, c2 uint32
 }
 
 // rangeFullyUnlockedLocked reports whether every cell in a rectangle has an
-// unlocked style. Unstyled cells default to locked.
+// unlocked style, resolving explicit overrides, row defaults, and column
+// defaults. Unstyled cells default to locked.
 func (wb *Workbook) rangeFullyUnlockedLocked(sheet uint16, r1, c1, r2, c2 uint32) bool {
-	area := (uint64(r2-r1) + 1) * (uint64(c2-c1) + 1)
+	height := uint64(r2-r1) + 1
+	width := uint64(c2-c1) + 1
+	area := height * width
 	imported := wb.importedUnlockedStylesLocked()
+	unlockedStyle := func(style uint32) bool {
+		if style == 0 {
+			return false
+		}
+		if spec, ok := wb.styleSpecs[style]; ok {
+			return spec.Unlocked
+		}
+		return imported[style]
+	}
+	colUnlocked := make(map[uint32]bool)
+	if cols := wb.colStyles[sheet]; len(cols) > 0 {
+		for col, style := range cols {
+			if col < c1 || col > c2 {
+				continue
+			}
+			if unlockedStyle(style) {
+				colUnlocked[col] = true
+			}
+		}
+	}
+	rowDefaults := make(map[uint32]bool)
+	if rows := wb.rowStyles[sheet]; len(rows) > 0 {
+		for row, style := range rows {
+			if row < r1 || row > r2 {
+				continue
+			}
+			rowDefaults[row] = unlockedStyle(style)
+		}
+	}
 	var unlocked uint64
-	for c := range wb.cellStyles {
-		if c.Sheet() != sheet || c.Row() < r1 || c.Row() > r2 || c.Col() < c1 || c.Col() > c2 {
+	for _, rowUnlocked := range rowDefaults {
+		if rowUnlocked {
+			unlocked += width
+		}
+	}
+	unlocked += (height - uint64(len(rowDefaults))) * uint64(len(colUnlocked))
+	for c, style := range wb.cellStyles {
+		if style == 0 || c.Sheet() != sheet || c.Row() < r1 || c.Row() > r2 || c.Col() < c1 || c.Col() > c2 {
 			continue
 		}
-		if wb.cellUnlockedWithSetLocked(c, imported) {
+		base, hasRow := rowDefaults[c.Row()]
+		if !hasRow {
+			base = colUnlocked[c.Col()]
+		}
+		cur := unlockedStyle(style)
+		switch {
+		case cur && !base:
 			unlocked++
+		case !cur && base && unlocked > 0:
+			unlocked--
 		}
 	}
 	return unlocked == area

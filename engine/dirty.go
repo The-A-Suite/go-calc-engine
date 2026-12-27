@@ -316,7 +316,7 @@ func (wb *Workbook) applyPrecisionLocked(c cell.Coord, v cell.CellValue) cell.Ce
 	if !wb.precisionAsDisplayed || v.Type != cell.TypeNumber {
 		return v
 	}
-	pattern := wb.formatForStyleLocked(wb.cellStyles[c])
+	pattern := wb.formatForStyleLocked(wb.effectiveStyleLocked(c))
 	rounded, ok := format.RoundToFormat(v.Num, pattern)
 	if !ok {
 		return v

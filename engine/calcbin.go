@@ -60,6 +60,8 @@ type calcBinPayload struct {
 	OpaqueFormulas       []calcBinFormula
 	RichText             []calcBinRich
 	CellStyles           []calcBinStyle
+	ColStyles            []calcBinSheetStyle
+	RowStyles            []calcBinSheetStyle
 	SheetMeta            map[uint16]SheetMeta
 	Names                []calcBinName
 	NamedFunctions       []NamedFunction
@@ -121,6 +123,14 @@ type calcBinStyle struct {
 	Sheet uint16
 	Row   uint32
 	Col   uint32
+	Style uint32
+}
+
+// calcBinSheetStyle stores one column or row default style entry (Index is the
+// zero-based column or row).
+type calcBinSheetStyle struct {
+	Sheet uint16
+	Index uint32
 	Style uint32
 }
 
@@ -460,6 +470,8 @@ func MarshalCalcBin(wb *Workbook) ([]byte, error) {
 			Sheet: c.Sheet(), Row: c.Row(), Col: c.Col(), Style: wb.cellStyles[c],
 		})
 	}
+	payload.ColStyles = encodeCalcBinSheetStyles(wb.colStyles)
+	payload.RowStyles = encodeCalcBinSheetStyles(wb.rowStyles)
 
 	spillAnchors := make([]cell.Coord, 0, len(wb.spills))
 	for a := range wb.spills {
@@ -562,6 +574,33 @@ func MarshalCalcBin(wb *Workbook) ([]byte, error) {
 	return out, nil
 }
 
+func encodeCalcBinSheetStyles(store map[uint16]map[uint32]uint32) []calcBinSheetStyle {
+	if len(store) == 0 {
+		return nil
+	}
+	sheets := make([]int, 0, len(store))
+	for sh := range store {
+		sheets = append(sheets, int(sh))
+	}
+	sort.Ints(sheets)
+	var out []calcBinSheetStyle
+	for _, sh := range sheets {
+		m := store[uint16(sh)]
+		indices := make([]uint32, 0, len(m))
+		for idx := range m {
+			indices = append(indices, idx)
+		}
+		sort.Slice(indices, func(i, j int) bool { return indices[i] < indices[j] })
+		for _, idx := range indices {
+			if m[idx] == 0 {
+				continue
+			}
+			out = append(out, calcBinSheetStyle{Sheet: uint16(sh), Index: idx, Style: m[idx]})
+		}
+	}
+	return out
+}
+
 // UnmarshalCalcBin decodes a .calcbin snapshot into a new workbook.
 func UnmarshalCalcBin(data []byte) (*Workbook, error) {
 	if len(data) < calcBinHeaderLen {
@@ -657,6 +696,28 @@ func UnmarshalCalcBin(data []byte) (*Workbook, error) {
 	wb.rngSalt = 0
 	for sid, meta := range payload.SheetMeta {
 		wb.sheetMeta[sid] = meta.clone()
+	}
+	for _, s := range payload.ColStyles {
+		if s.Style == 0 {
+			continue
+		}
+		m := wb.colStyles[s.Sheet]
+		if m == nil {
+			m = make(map[uint32]uint32)
+			wb.colStyles[s.Sheet] = m
+		}
+		m[s.Index] = s.Style
+	}
+	for _, s := range payload.RowStyles {
+		if s.Style == 0 {
+			continue
+		}
+		m := wb.rowStyles[s.Sheet]
+		if m == nil {
+			m = make(map[uint32]uint32)
+			wb.rowStyles[s.Sheet] = m
+		}
+		m[s.Index] = s.Style
 	}
 	intern := func(s string) uint32 {
 		if s == "" {

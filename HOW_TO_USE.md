@@ -2735,6 +2735,22 @@ if err != nil {
 }
 ```
 
+For whole-column or whole-row formatting use `SetColumnStyle` / `SetRowStyle`:
+defaults are stored per sheet as shared style indices and resolve as cell
+override → row default → column default, so formatting a 500K-row column
+materialises no per-cell entries:
+
+```go
+// Bold column B and set row 2's number format.
+_, _ = wb.SetColumnStyle(0, 1, 1, engine.CellStyleSpec{Bold: true})
+_, _ = wb.SetRowStyle(0, 1, 1, engine.CellStyleSpec{NumberFormat: "0.00"})
+idx, spec, ok := wb.ColumnStyle(0, 1) // read the default back
+
+// A zero spec clears the column default; per-cell overrides still win.
+_, _ = wb.SetColumnStyle(0, 1, 1, engine.CellStyleSpec{})
+_, _, _, _ = idx, spec, ok, err
+```
+
 Imported `cellStyles` and `cellStyleXfs` definitions are modeled alongside
 cell-xf `apply*` flags. `StyleSpec`/`StyleSpecAt` resolve inherited base-style
 components, `CellStyleLink(style)` inspects the base link and apply flags, and

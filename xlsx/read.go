@@ -190,6 +190,7 @@ type xmlCol struct {
 	Min          uint32  `xml:"min,attr"`
 	Max          uint32  `xml:"max,attr"`
 	Width        float64 `xml:"width,attr"`
+	Style        uint32  `xml:"style,attr"`
 	Hidden       bool    `xml:"hidden,attr"`
 	OutlineLevel string  `xml:"outlineLevel,attr"`
 	Collapsed    bool    `xml:"collapsed,attr"`
@@ -203,6 +204,8 @@ type xmlRow struct {
 	R            uint32  `xml:"r,attr"`
 	HT           float64 `xml:"ht,attr"`
 	CustomHeight bool    `xml:"customHeight,attr"`
+	S            uint32  `xml:"s,attr"`
+	CustomFormat bool    `xml:"customFormat,attr"`
 	Hidden       bool    `xml:"hidden,attr"`
 	OutlineLevel string  `xml:"outlineLevel,attr"`
 	Collapsed    bool    `xml:"collapsed,attr"`
@@ -497,12 +500,15 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 	}
 	var dxfStyles []engine.ConditionalFormatStyle
 	var colorResolver styleColorResolver
+	styleCount := 0
 	if findPart(files, "xl/styles.xml") != nil {
 		xmlStyles, err := readPart(files, "xl/styles.xml")
 		if err != nil {
 			return nil, err
 		}
-		wb.SetStyles(xmlStyles, styleFormats(xmlStyles))
+		formats := styleFormats(xmlStyles)
+		styleCount = len(formats)
+		wb.SetStyles(xmlStyles, formats)
 		colorResolver = newStyleColorResolver(theme, xmlStyles)
 		dxfStyles = styleDxfs(xmlStyles, colorResolver)
 	} else {
@@ -603,7 +609,7 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 			continue
 		}
 		openSheet := func() (io.ReadCloser, error) { return openPart(files, sheetPath) }
-		tableParts, rootAttrs, children, err := loadSheet(wb, uint16(i), openSheet, shared, sharedRich, dynamicMeta)
+		tableParts, rootAttrs, children, err := loadSheet(wb, uint16(i), openSheet, shared, sharedRich, dynamicMeta, styleCount)
 		if err != nil {
 			return nil, fmt.Errorf("xlsx: sheet %q: %w", wbDoc.Sheets.Sheet[i].Name, err)
 		}
@@ -978,8 +984,10 @@ type sharedFormulaMaster struct {
 	row, col uint32
 }
 
-func loadSheet(wb *engine.Workbook, sheet uint16, openSheet func() (io.ReadCloser, error), shared, sharedRich []string, dynamicMeta map[int]bool) ([]xmlTablePart, []string, []rawXMLChild, error) {
+func loadSheet(wb *engine.Workbook, sheet uint16, openSheet func() (io.ReadCloser, error), shared, sharedRich []string, dynamicMeta map[int]bool, styleCount int) ([]xmlTablePart, []string, []rawXMLChild, error) {
 	meta := engine.SheetMeta{}
+	colStyles := make(map[uint32]uint32)
+	rowStyles := make(map[uint32]uint32)
 	dynamicAnchors := make(map[cell.Coord]bool)
 	dynamicGhosts := make(map[cell.Coord]bool)
 	masters := make(map[string]sharedFormulaMaster)
@@ -1029,6 +1037,11 @@ func loadSheet(wb *engine.Workbook, sheet uint16, openSheet func() (io.ReadClose
 						meta.CollapsedCols = make(map[uint32]bool)
 					}
 					meta.CollapsedCols[c-1] = true
+				}
+			}
+			if col.Style != 0 && int(col.Style) < styleCount {
+				for c := col.Min; c <= col.Max && c <= cell.MaxCols; c++ {
+					colStyles[c-1] = col.Style
 				}
 			}
 		},
@@ -1139,6 +1152,9 @@ func loadSheet(wb *engine.Workbook, sheet uint16, openSheet func() (io.ReadClose
 				}
 				meta.RowHeights[rowNum-1] = row.HT
 			}
+			if row.S != 0 && int(row.S) < styleCount && rowNum > 0 && rowNum <= cell.MaxRows {
+				rowStyles[rowNum-1] = row.S
+			}
 			if row.Hidden {
 				if meta.HiddenRows == nil {
 					meta.HiddenRows = make(map[uint32]bool)
@@ -1178,6 +1194,16 @@ func loadSheet(wb *engine.Workbook, sheet uint16, openSheet func() (io.ReadClose
 	}
 	if applyErr != nil {
 		return nil, nil, nil, applyErr
+	}
+	if len(colStyles) > 0 {
+		if err := wb.SetColumnStyleIndices(sheet, colStyles); err != nil {
+			return nil, nil, nil, err
+		}
+	}
+	if len(rowStyles) > 0 {
+		if err := wb.SetRowStyleIndices(sheet, rowStyles); err != nil {
+			return nil, nil, nil, err
+		}
 	}
 	for _, sc := range sheetScenarios.Scenarios {
 		name := strings.TrimSpace(sc.Name)

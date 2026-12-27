@@ -271,7 +271,7 @@ func (e *tableEvaluator) ColumnWidth(sheet uint16, col uint32) (float64, bool) {
 }
 
 func (e *tableEvaluator) CellFormat(c cell.Coord) string {
-	return e.wb.formatForStyleLocked(e.wb.cellStyles[c])
+	return e.wb.formatForStyleLocked(e.wb.effectiveStyleLocked(c))
 }
 
 func (e *tableEvaluator) CellInfo(c cell.Coord) formula.CellInfo {

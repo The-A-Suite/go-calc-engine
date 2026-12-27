@@ -49,6 +49,8 @@ type wbState struct {
 	opaqueFormulas       map[cell.Coord]uint32
 	richText             map[cell.Coord][]byte
 	cellStyles           map[cell.Coord]uint32
+	colStyles            map[uint16]map[uint32]uint32
+	rowStyles            map[uint16]map[uint32]uint32
 	sheetMeta            map[uint16]SheetMeta
 	names                map[string]*nameEntry
 	namedFuncs           map[string]NamedFunction
@@ -264,6 +266,8 @@ func (wb *Workbook) captureStateLocked() *wbState {
 		opaqueFormulas:       opaque,
 		richText:             rich,
 		cellStyles:           cellStyles,
+		colStyles:            cloneSheetStyleMap(wb.colStyles),
+		rowStyles:            cloneSheetStyleMap(wb.rowStyles),
 		sheetMeta:            sheetMeta,
 		names:                names,
 		namedFuncs:           namedFuncs,
@@ -356,6 +360,14 @@ func (wb *Workbook) restoreStateLocked(st *wbState) {
 		cellStyles[k] = v
 	}
 	wb.cellStyles = cellStyles
+	wb.colStyles = cloneSheetStyleMap(st.colStyles)
+	if wb.colStyles == nil {
+		wb.colStyles = make(map[uint16]map[uint32]uint32)
+	}
+	wb.rowStyles = cloneSheetStyleMap(st.rowStyles)
+	if wb.rowStyles == nil {
+		wb.rowStyles = make(map[uint16]map[uint32]uint32)
+	}
 	sheetMeta := make(map[uint16]SheetMeta, len(st.sheetMeta))
 	for k, v := range st.sheetMeta {
 		sheetMeta[k] = v.clone()
