@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -81,25 +82,9 @@ func parseStylesXML(data []byte, reg *styleRegistry) error {
 			}
 			name := attrMap(node.Attrs)["name"]
 			if name != "" {
-				if f := dataStyleNodeToExcel(&node); f != "" {
-					reg.numberFormats[name] = f
-				}
+				reg.addDataStyle(name, &node)
 			}
 		}
-	}
-}
-
-func (reg *styleRegistry) addStyle(rec *odsStyleRecord) {
-	if rec == nil || rec.name == "" {
-		return
-	}
-	switch rec.family {
-	case "table-cell":
-		reg.cellStyles[rec.name] = rec
-	case "table-column":
-		reg.colStyles[rec.name] = rec
-	case "table-row":
-		reg.rowStyles[rec.name] = rec
 	}
 }
 
@@ -110,11 +95,30 @@ type pendingFormula struct {
 	hasFallback bool
 }
 
-func parseContentXML(data []byte, reg *styleRegistry) (*engine.Workbook, error) {
+type odsReadState struct {
+	reg                 *styleRegistry
+	raw                 *engine.ODSRaw
+	rc                  *rawXMLCollector
+	validationTemplates map[string]*odsValidationTemplate
+	validationCells     map[string][]cell.Coord
+	pendingNames        []pendingDefinedName
+	pendingCF           []engine.ConditionalFormat
+	pendingDBRanges     []pendingDatabaseRange
+	protections         []odsSheetProtection
+}
+
+func parseContentXML(data []byte, reg *styleRegistry, raw *engine.ODSRaw, rc *rawXMLCollector) (*engine.Workbook, error) {
 	d := xml.NewDecoder(bytes.NewReader(data))
 	wb := engine.NewBlank()
 	wb.SetUndoEnabled(false)
 	var pending []pendingFormula
+	st := &odsReadState{
+		reg:                 reg,
+		raw:                 raw,
+		rc:                  rc,
+		validationTemplates: make(map[string]*odsValidationTemplate),
+		validationCells:     make(map[string][]cell.Coord),
+	}
 	inSpreadsheet := false
 	sheetCount := 0
 	for {
@@ -149,20 +153,58 @@ func parseContentXML(data []byte, reg *styleRegistry) (*engine.Workbook, error) 
 				}
 				name := attrMap(node.Attrs)["name"]
 				if name != "" {
-					if f := dataStyleNodeToExcel(&node); f != "" {
-						reg.numberFormats[name] = f
-					}
+					reg.addDataStyle(name, &node)
 				}
 			case "spreadsheet":
 				inSpreadsheet = true
 			case "table":
 				if inSpreadsheet {
-					tp, err := parseTable(d, t, wb, reg)
+					tp, err := parseTable(d, t, wb, st)
 					if err != nil {
 						return nil, err
 					}
 					pending = append(pending, tp.pending...)
 					sheetCount++
+				}
+			case "content-validations":
+				if inSpreadsheet {
+					var node xmlNode
+					if err := d.DecodeElement(&node, &t); err != nil {
+						return nil, fmt.Errorf("ods: parse content-validations: %w", err)
+					}
+					for name, tpl := range parseContentValidations(&node) {
+						st.validationTemplates[name] = tpl
+					}
+				}
+			case "named-expressions":
+				if inSpreadsheet {
+					var node xmlNode
+					if err := d.DecodeElement(&node, &t); err != nil {
+						return nil, fmt.Errorf("ods: parse named-expressions: %w", err)
+					}
+					st.pendingNames = append(st.pendingNames, parseNamedExpressionsNode(&node, -1)...)
+				}
+			case "database-ranges":
+				if inSpreadsheet {
+					var node xmlNode
+					if err := d.DecodeElement(&node, &t); err != nil {
+						return nil, fmt.Errorf("ods: parse database-ranges: %w", err)
+					}
+					st.pendingDBRanges = append(st.pendingDBRanges, parseDatabaseRangesNode(&node)...)
+				}
+			case "calculation-settings":
+				if inSpreadsheet {
+					if err := d.Skip(); err != nil {
+						return nil, fmt.Errorf("ods: parse calculation-settings: %w", err)
+					}
+				}
+			default:
+				if inSpreadsheet && raw != nil && rc != nil && t.Name.Space == nsTable {
+					rawXML, err := rc.capture(d, t)
+					if err != nil {
+						return nil, fmt.Errorf("ods: preserve spreadsheet element: %w", err)
+					}
+					raw.SpreadsheetElements = append(raw.SpreadsheetElements, rawXML)
 				}
 			}
 		case xml.EndElement:
@@ -174,6 +216,13 @@ func parseContentXML(data []byte, reg *styleRegistry) (*engine.Workbook, error) 
 	if sheetCount == 0 {
 		return nil, fmt.Errorf("ods: document has no sheets")
 	}
+	for _, def := range st.pendingNames {
+		dn := engine.DefinedName{Name: def.name, Sheet: def.sheet, Formula: def.formula, Opaque: def.opaque}
+		if err := wb.SetName(dn); err != nil {
+			_ = wb.SetOpaqueName(engine.DefinedName{Name: def.name, Sheet: def.sheet, Formula: def.formula, Opaque: true})
+		}
+	}
+	applyDatabaseRanges(wb, st.pendingDBRanges)
 	for _, pf := range pending {
 		if err := wb.SetFormula(pf.coord, pf.formula); err != nil {
 			if pf.hasFallback {
@@ -181,25 +230,130 @@ func parseContentXML(data []byte, reg *styleRegistry) (*engine.Workbook, error) 
 			}
 		}
 	}
+	for _, cf := range st.pendingCF {
+		_, _ = wb.SetConditionalFormat(cf)
+	}
+	applyPendingValidations(wb, st)
+	for _, prot := range st.protections {
+		if prot.options != nil {
+			_ = wb.SetSheetProtectionOptions(prot.sheet, prot.options)
+		}
+		if prot.key != nil && raw != nil {
+			if raw.ProtectionKeys == nil {
+				raw.ProtectionKeys = make(map[uint16]engine.ODSProtectionKey)
+			}
+			raw.ProtectionKeys[prot.sheet] = *prot.key
+		}
+	}
+	if raw != nil && !raw.IsEmpty() {
+		extras := wb.PackageExtras()
+		extras.ODS = *raw
+		wb.SetPackageExtras(extras)
+	}
+	for _, prot := range st.protections {
+		if prot.protected {
+			_ = wb.SetSheetProtected(prot.sheet, true)
+		}
+	}
 	wb.SetUndoEnabled(true)
 	return wb, nil
 }
 
-type tableParser struct {
-	d          *xml.Decoder
-	wb         *engine.Workbook
-	reg        *styleRegistry
-	sheet      uint16
-	meta       engine.SheetMeta
-	merges     []engine.MergeRange
-	pending    []pendingFormula
-	row        uint32
-	headerRows uint32
-	headerCols uint32
-	nextCol    uint32
+func applyPendingValidations(wb *engine.Workbook, st *odsReadState) {
+	for name, coords := range st.validationCells {
+		tpl := st.validationTemplates[name]
+		if tpl == nil || len(coords) == 0 {
+			continue
+		}
+		bySheet := make(map[uint16][]cell.Coord)
+		for _, c := range coords {
+			bySheet[c.Sheet()] = append(bySheet[c.Sheet()], c)
+		}
+		for sheet, list := range bySheet {
+			for _, rect := range groupValidationRects(list) {
+				dv := tpl.dv
+				dv.Sheet = sheet
+				dv.R1, dv.C1, dv.R2, dv.C2 = rect[0], rect[1], rect[2], rect[3]
+				_, _ = wb.SetDataValidation(dv)
+			}
+		}
+	}
 }
 
-func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, reg *styleRegistry) (*tableParser, error) {
+// groupValidationRects merges per-cell validation references into rectangular
+// ranges by combining contiguous horizontal runs across adjacent rows.
+func groupValidationRects(coords []cell.Coord) [][4]uint32 {
+	rows := make(map[uint32]map[uint32]bool)
+	for _, c := range coords {
+		if rows[c.Row()] == nil {
+			rows[c.Row()] = make(map[uint32]bool)
+		}
+		rows[c.Row()][c.Col()] = true
+	}
+	type run struct{ r, c1, c2 uint32 }
+	var runs []run
+	rowNums := make([]uint32, 0, len(rows))
+	for r := range rows {
+		rowNums = append(rowNums, r)
+	}
+	sort.Slice(rowNums, func(i, j int) bool { return rowNums[i] < rowNums[j] })
+	for _, r := range rowNums {
+		cols := make([]uint32, 0, len(rows[r]))
+		for c := range rows[r] {
+			cols = append(cols, c)
+		}
+		sort.Slice(cols, func(i, j int) bool { return cols[i] < cols[j] })
+		start := cols[0]
+		prev := cols[0]
+		for _, c := range cols[1:] {
+			if c == prev+1 {
+				prev = c
+				continue
+			}
+			runs = append(runs, run{r: r, c1: start, c2: prev})
+			start, prev = c, c
+		}
+		runs = append(runs, run{r: r, c1: start, c2: prev})
+	}
+	active := make(map[[2]uint32][2]uint32) // (c1,c2) -> (r1, r2)
+	var out [][4]uint32
+	for _, rn := range runs {
+		key := [2]uint32{rn.c1, rn.c2}
+		if span, ok := active[key]; ok && span[1]+1 == rn.r {
+			active[key] = [2]uint32{span[0], rn.r}
+			continue
+		}
+		if span, ok := active[key]; ok {
+			out = append(out, [4]uint32{span[0], rn.c1, span[1], rn.c2})
+		}
+		active[key] = [2]uint32{rn.r, rn.r}
+	}
+	for key, span := range active {
+		out = append(out, [4]uint32{span[0], key[0], span[1], key[1]})
+	}
+	return out
+}
+
+type tableParser struct {
+	d                 *xml.Decoder
+	wb                *engine.Workbook
+	reg               *styleRegistry
+	st                *odsReadState
+	sheet             uint16
+	name              string
+	meta              engine.SheetMeta
+	merges            []engine.MergeRange
+	pending           []pendingFormula
+	row               uint32
+	headerRows        uint32
+	headerCols        uint32
+	nextCol           uint32
+	protected         bool
+	protectionOptions *engine.SheetProtectionOptions
+	protectionKey     *engine.ODSProtectionKey
+}
+
+func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, st *odsReadState) (*tableParser, error) {
 	attrs := attrMap(start.Attr)
 	name := strings.TrimSpace(attrs["name"])
 	if name == "" {
@@ -209,7 +363,15 @@ func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, reg
 	if err != nil {
 		return nil, fmt.Errorf("ods: add sheet %q: %w", name, err)
 	}
-	tp := &tableParser{d: d, wb: wb, reg: reg, sheet: sheet}
+	tp := &tableParser{d: d, wb: wb, reg: st.reg, st: st, sheet: sheet, name: name}
+	tp.protected = strings.EqualFold(strings.TrimSpace(attrs["protected"]), "true") || strings.TrimSpace(attrs["protected"]) == "1"
+	if key := strings.TrimSpace(attrs["protection-key"]); key != "" {
+		tp.protectionKey = &engine.ODSProtectionKey{
+			Key:       key,
+			Digest:    strings.TrimSpace(attrs["protection-key-digest-algorithm"]),
+			DigestAlt: strings.TrimSpace(attrs["protection-key-digest-algorithm-2"]),
+		}
+	}
 	headerRowsDepth, headerColsDepth := 0, 0
 	depth := 1
 	for depth > 0 {
@@ -234,7 +396,33 @@ func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, reg
 			case "table-header-columns":
 				headerColsDepth++
 				depth++
+			case "table-protection":
+				tp.protectionOptions = parseLoextTableProtection(attrMap(t.Attr))
+				depth++
+			case "named-expressions":
+				var node xmlNode
+				if err := d.DecodeElement(&node, &t); err != nil {
+					return nil, fmt.Errorf("ods: sheet %q named expressions: %w", name, err)
+				}
+				st.pendingNames = append(st.pendingNames, parseNamedExpressionsNode(&node, int(sheet))...)
+			case "conditional-formats":
+				var node xmlNode
+				if err := d.DecodeElement(&node, &t); err != nil {
+					return nil, fmt.Errorf("ods: sheet %q conditional formats: %w", name, err)
+				}
+				st.pendingCF = append(st.pendingCF, parseConditionalFormatsNode(&node, st.reg, sheet)...)
 			default:
+				if depth == 1 && st.raw != nil && st.rc != nil {
+					rawXML, err := st.rc.capture(d, t)
+					if err != nil {
+						return nil, fmt.Errorf("ods: sheet %q preserve element: %w", name, err)
+					}
+					if st.raw.SheetElements == nil {
+						st.raw.SheetElements = make(map[uint16][]string)
+					}
+					st.raw.SheetElements[sheet] = append(st.raw.SheetElements[sheet], rawXML)
+					continue
+				}
 				depth++
 			}
 		case xml.EndElement:
@@ -262,6 +450,11 @@ func parseTable(d *xml.Decoder, start xml.StartElement, wb *engine.Workbook, reg
 	}
 	if strings.EqualFold(strings.TrimSpace(attrs["display"]), "false") {
 		_ = wb.SetSheetVisibility(sheet, engine.SheetHidden)
+	}
+	if tp.protected || tp.protectionOptions != nil || tp.protectionKey != nil {
+		st.protections = append(st.protections, odsSheetProtection{
+			sheet: sheet, protected: tp.protected, options: tp.protectionOptions, key: tp.protectionKey,
+		})
 	}
 	return tp, nil
 }
@@ -311,27 +504,33 @@ func (tp *tableParser) applyColumnDecl(start xml.StartElement, inHeaderCols bool
 }
 
 type parsedRowCell struct {
-	col         uint32
-	repeat      int
-	styleName   string
-	formulaRaw  string
-	spanCols    uint32
-	spanRows    uint32
-	valueType   string
-	calcextType string
-	valueStr    string
-	stringValue string
-	hasString   bool
-	booleanVal  string
-	dateValue   string
-	timeValue   string
-	text        string
+	col            uint32
+	repeat         int
+	styleName      string
+	formulaRaw     string
+	spanCols       uint32
+	spanRows       uint32
+	valueType      string
+	calcextType    string
+	valueStr       string
+	stringValue    string
+	hasString      bool
+	booleanVal     string
+	dateValue      string
+	timeValue      string
+	validationName string
+	text           string
+	comment        *engine.Comment
+	runs           []engine.RichTextRun
+	hasRuns        bool
+	extras         []string
 }
 
 func (pc *parsedRowCell) isEmpty() bool {
 	return pc.styleName == "" && pc.formulaRaw == "" && pc.spanCols <= 1 && pc.spanRows <= 1 &&
 		pc.valueType == "" && !pc.hasString && pc.valueStr == "" && pc.booleanVal == "" &&
-		pc.dateValue == "" && pc.timeValue == "" && pc.text == ""
+		pc.dateValue == "" && pc.timeValue == "" && pc.text == "" &&
+		pc.validationName == "" && pc.comment == nil && len(pc.extras) == 0
 }
 
 func (tp *tableParser) parseRow(start xml.StartElement, inHeaderRows bool) error {
@@ -432,7 +631,7 @@ func (tp *tableParser) parseRow(start xml.StartElement, inHeaderRows bool) error
 			tp.meta.HiddenRows[r] = true
 		}
 		for i := range cells {
-			if err := tp.applyCell(r, &cells[i]); err != nil {
+			if err := tp.applyCell(r, &cells[i], k == 0); err != nil {
 				return err
 			}
 		}
@@ -472,91 +671,23 @@ func (tp *tableParser) parseCell(start xml.StartElement) (parsedRowCell, error) 
 			pc.dateValue = a.Value
 		case "time-value":
 			pc.timeValue = a.Value
+		case "content-validation-name":
+			pc.validationName = a.Value
 		}
 	}
-	text, err := readCellText(tp.d)
+	content, err := readCellChildren(tp.d, tp.reg, tp.st.rc)
 	if err != nil {
 		return parsedRowCell{}, err
 	}
-	pc.text = text
+	pc.text = content.text
+	pc.comment = content.comment
+	pc.runs = content.runs
+	pc.hasRuns = content.hasRuns
+	pc.extras = content.extras
 	return pc, nil
 }
 
-// readCellText consumes the current cell element's children and returns its
-// text content, joining multiple text:p paragraphs with newlines and expanding
-// text:s, text:tab, and text:line-break elements.
-func readCellText(d *xml.Decoder) (string, error) {
-	var paras []string
-	var cur strings.Builder
-	inP := false
-	depth := 1
-	ignoreAt := 0
-	for depth > 0 {
-		tok, err := d.Token()
-		if err != nil {
-			return "", err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			depth++
-			if ignoreAt == 0 && (t.Name.Local == "annotation" || t.Name.Local == "comment") {
-				ignoreAt = depth
-				continue
-			}
-			if ignoreAt != 0 {
-				continue
-			}
-			switch t.Name.Local {
-			case "p":
-				inP = true
-				cur.Reset()
-			case "s":
-				n := atoiDefault(attrMap(t.Attr)["c"], 1)
-				if n < 1 {
-					n = 1
-				}
-				if inP {
-					cur.WriteString(strings.Repeat(" ", n))
-				}
-			case "tab":
-				if inP {
-					cur.WriteByte('\t')
-				}
-			case "line-break":
-				if inP {
-					cur.WriteByte('\n')
-				}
-			}
-		case xml.EndElement:
-			if ignoreAt != 0 {
-				if depth == ignoreAt {
-					ignoreAt = 0
-				}
-				depth--
-				continue
-			}
-			if t.Name.Local == "p" {
-				paras = append(paras, cur.String())
-				cur.Reset()
-				inP = false
-			}
-			depth--
-		case xml.CharData:
-			if ignoreAt == 0 && inP {
-				cur.Write(t)
-			}
-		}
-	}
-	if inP {
-		paras = append(paras, cur.String())
-	}
-	if len(paras) == 0 {
-		return "", nil
-	}
-	return strings.Join(paras, "\n"), nil
-}
-
-func (tp *tableParser) applyCell(row uint32, pc *parsedRowCell) error {
+func (tp *tableParser) applyCell(row uint32, pc *parsedRowCell, firstRowRepeat bool) error {
 	col := pc.col
 	repeats := pc.repeat
 	if repeats < 1 {
@@ -572,6 +703,7 @@ func (tp *tableParser) applyCell(row uint32, pc *parsedRowCell) error {
 	for k := 0; k < repeats; k++ {
 		c := col + uint32(k)
 		coord := cell.MakeCoord(tp.sheet, row, c)
+		first := firstRowRepeat && k == 0
 		if pc.styleName != "" {
 			if spec, ok := tp.reg.resolveCellStyle(pc.styleName); ok {
 				if _, err := tp.wb.SetCellStyleSpec(coord, spec); err != nil {
@@ -596,6 +728,24 @@ func (tp *tableParser) applyCell(row uint32, pc *parsedRowCell) error {
 				})
 			}
 		}
+		if pc.comment != nil && first {
+			comment := *pc.comment
+			comment.Sheet = tp.sheet
+			comment.Row = row
+			comment.Col = c
+			if err := tp.wb.SetComment(comment); err != nil {
+				return err
+			}
+		}
+		if len(pc.extras) > 0 && first && tp.st.raw != nil {
+			if tp.st.raw.CellElements == nil {
+				tp.st.raw.CellElements = make(map[cell.Coord][]string)
+			}
+			tp.st.raw.CellElements[coord] = append(tp.st.raw.CellElements[coord], pc.extras...)
+		}
+		if pc.validationName != "" {
+			tp.st.validationCells[pc.validationName] = append(tp.st.validationCells[pc.validationName], coord)
+		}
 		if pc.formulaRaw != "" {
 			if excel, err := openFormulaToExcel(pc.formulaRaw); err == nil && strings.TrimSpace(excel) != "" {
 				fb := pc.cellValue(tp.wb)
@@ -606,6 +756,15 @@ func (tp *tableParser) applyCell(row uint32, pc *parsedRowCell) error {
 			}
 		}
 		v := pc.cellValue(tp.wb)
+		if pc.hasRuns && v.Type == cell.TypeString {
+			s := tp.wb.String(v.Handle)
+			if runsPlainText(pc.runs) == s {
+				if err := tp.wb.SetCellRichRuns(coord, pc.runs); err != nil {
+					return err
+				}
+				continue
+			}
+		}
 		if v.Type != cell.TypeEmpty {
 			if err := tp.wb.SetValue(coord, v); err != nil {
 				return err

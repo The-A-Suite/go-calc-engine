@@ -566,3 +566,595 @@ func TestODSEdgeCases(t *testing.T) {
 		t.Fatalf("missing content.xml error = %v", err)
 	}
 }
+
+// --- multi-format, features, and preservation tests ---
+
+func roundTripNumberFormat(t *testing.T, format string) (string, string) {
+	t.Helper()
+	xmlOut, ok := excelFormatToODSStyles(format, "N1")
+	if !ok {
+		t.Fatalf("excelFormatToODSStyles(%q) not representable", format)
+	}
+	root := `<root xmlns:number="` + nsNumber + `" xmlns:style="` + nsStyle + `">` + xmlOut + `</root>`
+	dec := xml.NewDecoder(strings.NewReader(root))
+	reg := newStyleRegistry()
+	for {
+		tok, err := dec.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			t.Fatalf("tokenize data styles: %v", err)
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok || start.Name.Local == "root" {
+			continue
+		}
+		var node xmlNode
+		if err := dec.DecodeElement(&node, &start); err != nil {
+			t.Fatalf("decode data style: %v", err)
+		}
+		if name := attrMap(node.Attrs)["name"]; name != "" {
+			reg.addDataStyle(name, &node)
+		}
+	}
+	return reg.resolveDataStyleFormat("N1"), xmlOut
+}
+
+func TestExtendedNumberFormats(t *testing.T) {
+	formats := []string{
+		`#,##0.00;-#,##0.00;"zero"`,
+		`#,##0.00;-#,##0.00;"zero";"txt "@`,
+		"# ?/?",
+		"# ??/??",
+		"# ?/8",
+		"0.00E+00",
+		"0.0E+0",
+		"[h]:mm:ss",
+		"[mm]:ss",
+		"0.00##",
+		"#,##0;(#,##0)",
+		"$#,##0.00;($#,##0.00)",
+	}
+	for _, f := range formats {
+		got, xmlOut := roundTripNumberFormat(t, f)
+		if got != f {
+			t.Errorf("multi-section round-trip %q -> %s -> %q", f, xmlOut, got)
+		}
+	}
+
+	// Empty zero/hidden sections survive a three-section format.
+	got, _ := roundTripNumberFormat(t, "0;-0;")
+	if got != "0;-0;" {
+		t.Errorf("empty zero section = %q", got)
+	}
+
+	// ODS scientific/fraction elements read without a write round-trip.
+	sci := &xmlNode{Name: xml.Name{Local: "number-style"}, Children: []*xmlNode{
+		{Name: xml.Name{Local: "scientific-number"}, Attrs: []xml.Attr{
+			{Name: xml.Name{Local: "decimal-places"}, Value: "2"},
+			{Name: xml.Name{Local: "min-decimal-places"}, Value: "2"},
+			{Name: xml.Name{Local: "min-integer-digits"}, Value: "1"},
+			{Name: xml.Name{Local: "min-exponent-digits"}, Value: "2"},
+			{Name: xml.Name{Local: "forced-exponent-sign"}, Value: "true"},
+		}},
+	}}
+	if got := dataStyleNodeToExcel(sci); got != "0.00E+00" {
+		t.Errorf("scientific read = %q", got)
+	}
+	frac := &xmlNode{Name: xml.Name{Local: "number-style"}, Children: []*xmlNode{
+		{Name: xml.Name{Local: "fraction"}, Attrs: []xml.Attr{
+			{Name: xml.Name{Local: "min-integer-digits"}, Value: "0"},
+			{Name: xml.Name{Local: "min-numerator-digits"}, Value: "1"},
+			{Name: xml.Name{Local: "min-denominator-digits"}, Value: "2"},
+		}},
+	}}
+	if got := dataStyleNodeToExcel(frac); got != "# ?/??" {
+		t.Errorf("fraction read = %q", got)
+	}
+}
+
+func TestFormulaTranslationExtended(t *testing.T) {
+	toExcel := []struct{ ods, excel string }{
+		{"of:=SUM([$Sheet2.A1:$Sheet3.A1])", "SUM(Sheet2:Sheet3!A1)"},
+		{"of:=SUM([$Sheet2.A1:$Sheet3.B1])", "SUM(Sheet2:Sheet3!A1:B1)"},
+		{"of:=SUM([$'Data Sheet'.A1:$'Sheet 3'.B2])", "SUM('Data Sheet:Sheet 3'!A1:B2)"},
+		{"of:=['file:///tmp/Book2.xlsx'#$Data.A1]", "[Book2.xlsx]Data!A1"},
+		{"of:=SUM(['file:///tmp/Book2.xlsx'#$Data.A1:.B2])", "SUM([Book2.xlsx]Data!A1:B2)"},
+		{"of:=['file:///C:/dir/My%20Book.xlsx'#$'Data Sheet'.$A$1]", "'[My Book.xlsx]Data Sheet'!$A$1"},
+	}
+	for _, tc := range toExcel {
+		got, err := openFormulaToExcel(tc.ods)
+		if err != nil {
+			t.Errorf("openFormulaToExcel(%q): %v", tc.ods, err)
+			continue
+		}
+		if got != tc.excel {
+			t.Errorf("openFormulaToExcel(%q) = %q, want %q", tc.ods, got, tc.excel)
+		}
+	}
+	toODS := []struct{ excel, ods string }{
+		{"SUM(Sheet2:Sheet3!A1)", "of:=SUM([$Sheet2.A1:$Sheet3.A1])"},
+		{"SUM(Sheet2:Sheet3!A1:B1)", "of:=SUM([$Sheet2.A1:$Sheet3.B1])"},
+		{"SUM('Data Sheet:Sheet 3'!A1:B2)", "of:=SUM([$'Data Sheet'.A1:$'Sheet 3'.B2])"},
+		{"[Book2.xlsx]Data!A1", "of:=['file:///Book2.xlsx'#$Data.A1]"},
+		{"SUM([Book2.xlsx]Data!A1:B2)", "of:=SUM(['file:///Book2.xlsx'#$Data.A1:.B2])"},
+		{"'[Book2.xlsx]Data Sheet'!A1", "of:=['file:///Book2.xlsx'#$'Data Sheet'.A1]"},
+	}
+	for _, tc := range toODS {
+		got, err := excelFormulaToOpenFormula(tc.excel)
+		if err != nil {
+			t.Errorf("excelFormulaToOpenFormula(%q): %v", tc.excel, err)
+			continue
+		}
+		if got != tc.ods {
+			t.Errorf("excelFormulaToOpenFormula(%q) = %q, want %q", tc.excel, got, tc.ods)
+		}
+	}
+}
+
+func TestODSValidationConditions(t *testing.T) {
+	cases := []engine.DataValidation{
+		{Type: engine.DataValidationList, Formula1: `"Red,Green,Blue"`},
+		{Type: engine.DataValidationList, Formula1: "$A$2:$A$4"},
+		{Type: engine.DataValidationWhole, Operator: engine.DataValidationBetween, Formula1: "1", Formula2: "10"},
+		{Type: engine.DataValidationDecimal, Operator: engine.DataValidationGreaterThan, Formula1: "1.5"},
+		{Type: engine.DataValidationDate, Operator: engine.DataValidationBetween, Formula1: "45292", Formula2: "45300"},
+		{Type: engine.DataValidationTime, Operator: engine.DataValidationLessThan, Formula1: "0.5"},
+		{Type: engine.DataValidationTextLength, Operator: engine.DataValidationLessThanOrEqual, Formula1: "5"},
+		{Type: engine.DataValidationCustom, Formula1: "=F11>0"},
+	}
+	for _, dv := range cases {
+		cond, err := odsValidationConditionString(dv)
+		if err != nil {
+			t.Errorf("odsValidationConditionString(%+v): %v", dv, err)
+			continue
+		}
+		got, err := parseODSValidationCondition(cond)
+		if err != nil {
+			t.Errorf("parseODSValidationCondition(%q): %v", cond, err)
+			continue
+		}
+		if got.Type != dv.Type || got.Operator != dv.Operator || got.Formula1 != dv.Formula1 || got.Formula2 != dv.Formula2 {
+			t.Errorf("condition round-trip %+v -> %q -> %+v", dv, cond, got)
+		}
+	}
+}
+
+func TestODSRoundTripFeatures(t *testing.T) {
+	wb := engine.New()
+	setString(t, wb, coord(0, 0, 0), "Item")
+	setString(t, wb, coord(0, 0, 1), "Qty")
+	setString(t, wb, coord(0, 1, 0), "Pen")
+	setNumber(t, wb, coord(0, 1, 1), 2)
+	setString(t, wb, coord(0, 2, 0), "Book")
+	setNumber(t, wb, coord(0, 2, 1), 5)
+	if err := wb.SetTable(engine.Table{
+		Name: "Sales", Sheet: 0, R1: 0, C1: 0, R2: 2, C2: 1, HeaderRows: 1,
+		Columns: []string{"Item", "Qty"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetComment(engine.Comment{Sheet: 0, Row: 0, Col: 0, Author: "Alice", Text: "Note line1\nline2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetCellRichRuns(coord(0, 4, 2), []engine.RichTextRun{
+		{Text: "Bold", Bold: true, Color: "#FF0000"},
+		{Text: " plain"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetName(engine.DefinedName{Name: "MyRange", Sheet: -1, Formula: "Sheet1!$A$1:$B$3"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetName(engine.DefinedName{Name: "Rate", Sheet: -1, Formula: "Sheet1!$A$1*2"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetName(engine.DefinedName{Name: "LocalName", Sheet: 0, Formula: "Sheet1!$B$2"}); err != nil {
+		t.Fatal(err)
+	}
+	listID, err := wb.SetDataValidation(engine.DataValidation{
+		Sheet: 0, R1: 0, C1: 1, R2: 2, C2: 1,
+		Type: engine.DataValidationList, Formula1: `"Red,Green,Blue"`,
+		AllowBlank: true, ShowErrorMessage: true, ErrorTitle: "Color",
+		ErrorMessage: "Pick a color", PromptTitle: "Choose", PromptMessage: "Red/Green/Blue",
+		ShowInputMessage: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = listID
+	if _, err := wb.SetDataValidation(engine.DataValidation{
+		Sheet: 0, R1: 0, C1: 2, R2: 2, C2: 2,
+		Type: engine.DataValidationWhole, Operator: engine.DataValidationBetween,
+		Formula1: "1", Formula2: "10", ErrorStyle: engine.ValidationErrorWarning,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 1, R2: 2, C2: 1,
+		Type: engine.ConditionalCellValue, Operator: engine.ConditionalGreaterThan,
+		Formula1: "3", Style: engine.ConditionalFormatStyle{FillColor: "#FFFF00", Bold: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 2, R2: 2, C2: 2,
+		Type: engine.ConditionalExpression, Formula1: "=C1>0",
+		Style: engine.ConditionalFormatStyle{FontColor: "#112233", Italic: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 0, R2: 3, C2: 0,
+		Type: engine.ConditionalColorScale, ColorScale: &engine.ColorScaleRule{
+			MinType: "min", MinColor: "#FF0000",
+			MidType: "percentile", MidValue: "50", MidColor: "#FFFF00",
+			MaxType: "max", MaxColor: "#00FF00",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 3, R2: 2, C2: 3,
+		Type: engine.ConditionalFormatDataBar, DataBar: &engine.DataBarRule{
+			MinType: "min", MaxType: "max", Color: "#0000FF", ShowValue: false,
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 4, R2: 2, C2: 4,
+		Type: engine.ConditionalTop10, Rank: 3, Bottom: true,
+		Style: engine.ConditionalFormatStyle{FillColor: "#FFCC00"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 1, C1: 1, R2: 2, C2: 2,
+		Type: engine.ConditionalTextContains, Text: "East",
+		Style: engine.ConditionalFormatStyle{Bold: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 5, R2: 2, C2: 5,
+		Type: engine.ConditionalAboveAverage, BelowAverage: true,
+		Style: engine.ConditionalFormatStyle{Italic: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	opts := engine.DefaultSheetProtectionOptions()
+	opts.FormatCells = false
+	opts.SelectLockedCells = true
+	if err := wb.SetSheetProtectionOptions(0, &opts); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetSheetProtectionPassword(0, "secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := wb.SetSheetProtected(0, true); err != nil {
+		t.Fatal(err)
+	}
+	formats := []string{"#,##0.00", `#,##0.00;-#,##0.00;"zero"`, "# ?/?", "0.00E+00", "[h]:mm:ss", "0.00##"}
+	for i, f := range formats {
+		c := coord(0, uint32(6+i), 0)
+		if _, err := wb.SetCellStyleSpec(c, engine.CellStyleSpec{NumberFormat: f}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	back, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+
+	comments := back.Comments()
+	if len(comments) != 1 || comments[0].Author != "Alice" || comments[0].Text != "Note line1\nline2" {
+		t.Fatalf("comments = %+v", comments)
+	}
+	runs := back.CellRichRuns(coord(0, 4, 2))
+	if len(runs) != 2 || runs[0].Text != "Bold" || !runs[0].Bold || runs[0].Color != "#FF0000" || runs[1].Text != " plain" {
+		t.Fatalf("rich runs = %+v", runs)
+	}
+	names := back.Names()
+	if len(names) != 3 {
+		t.Fatalf("names = %+v", names)
+	}
+	byName := map[string]engine.DefinedName{}
+	for _, n := range names {
+		byName[n.Name] = n
+	}
+	if n := byName["MYRANGE"]; n.Sheet != -1 || n.Formula != "Sheet1!$A$1:$B$3" {
+		t.Fatalf("MyRange = %+v (all=%+v)", n, names)
+	}
+	if n := byName["RATE"]; n.Sheet != -1 || n.Formula != "Sheet1!$A$1*2" {
+		t.Fatalf("Rate = %+v", n)
+	}
+	if n := byName["LOCALNAME"]; n.Sheet != 0 || n.Formula != "Sheet1!$B$2" {
+		t.Fatalf("LocalName = %+v", n)
+	}
+	tables := back.Tables()
+	if len(tables) != 1 || tables[0].Name != "Sales" || tables[0].Sheet != 0 ||
+		tables[0].R1 != 0 || tables[0].C1 != 0 || tables[0].R2 != 2 || tables[0].C2 != 1 ||
+		tables[0].HeaderRows != 1 || len(tables[0].Columns) != 2 ||
+		tables[0].Columns[0] != "Item" || tables[0].Columns[1] != "Qty" {
+		t.Fatalf("tables = %+v", tables)
+	}
+	dvs := back.DataValidations()
+	if len(dvs) != 2 {
+		t.Fatalf("validations = %+v", dvs)
+	}
+	byDVType := map[engine.DataValidationType]engine.DataValidation{}
+	for _, dv := range dvs {
+		byDVType[dv.Type] = dv
+	}
+	list := byDVType[engine.DataValidationList]
+	if list.Formula1 != `"Red,Green,Blue"` || !list.AllowBlank || !list.ShowInputMessage ||
+		!list.ShowErrorMessage || list.PromptTitle != "Choose" || list.PromptMessage != "Red/Green/Blue" ||
+		list.ErrorTitle != "Color" || list.ErrorMessage != "Pick a color" ||
+		list.R1 != 0 || list.C1 != 1 || list.R2 != 2 || list.C2 != 1 {
+		t.Fatalf("list validation = %+v", list)
+	}
+	whole := byDVType[engine.DataValidationWhole]
+	if whole.Operator != engine.DataValidationBetween || whole.Formula1 != "1" || whole.Formula2 != "10" ||
+		whole.ErrorStyle != engine.ValidationErrorWarning || whole.R1 != 0 || whole.C1 != 2 || whole.R2 != 2 || whole.C2 != 2 {
+		t.Fatalf("whole validation = %+v", whole)
+	}
+	cfs := back.ConditionalFormats()
+	if len(cfs) != 7 {
+		t.Fatalf("conditional formats (%d) = %+v", len(cfs), cfs)
+	}
+	byCFType := map[engine.ConditionalFormatType]engine.ConditionalFormat{}
+	for _, cf := range cfs {
+		byCFType[cf.Type] = cf
+	}
+	if cf := byCFType[engine.ConditionalCellValue]; cf.Operator != engine.ConditionalGreaterThan ||
+		cf.Formula1 != "3" || cf.Style.FillColor != "#FFFF00" || !cf.Style.Bold ||
+		cf.R1 != 0 || cf.C1 != 1 || cf.R2 != 2 || cf.C2 != 1 {
+		t.Fatalf("cellValue cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalExpression]; cf.Formula1 != "=C1>0" ||
+		cf.Style.FontColor != "#112233" || !cf.Style.Italic {
+		t.Fatalf("expression cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalColorScale]; cf.ColorScale == nil ||
+		cf.ColorScale.MinColor != "#FF0000" || cf.ColorScale.MidColor != "#FFFF00" ||
+		cf.ColorScale.MidType != "percentile" || cf.ColorScale.MidValue != "50" ||
+		cf.ColorScale.MaxColor != "#00FF00" {
+		t.Fatalf("colorScale cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalFormatDataBar]; cf.DataBar == nil ||
+		cf.DataBar.Color != "#0000FF" || cf.DataBar.ShowValue || cf.DataBar.MinType != "min" || cf.DataBar.MaxType != "max" {
+		t.Fatalf("dataBar cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalTop10]; cf.Rank != 3 || !cf.Bottom || cf.Style.FillColor != "#FFCC00" {
+		t.Fatalf("top10 cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalTextContains]; cf.Text != "East" || !cf.Style.Bold ||
+		cf.R1 != 1 || cf.C1 != 1 || cf.R2 != 2 || cf.C2 != 2 {
+		t.Fatalf("containsText cf = %+v", cf)
+	}
+	if cf := byCFType[engine.ConditionalAboveAverage]; !cf.BelowAverage || !cf.Style.Italic {
+		t.Fatalf("aboveAverage cf = %+v", cf)
+	}
+	if !back.SheetProtected(0) {
+		t.Fatal("sheet protection not preserved")
+	}
+	gotOpts := back.SheetProtectionOptions(0)
+	if gotOpts == nil || gotOpts.FormatCells != opts.FormatCells || gotOpts.SelectLockedCells != opts.SelectLockedCells ||
+		gotOpts.InsertRows != opts.InsertRows || gotOpts.Sort != opts.Sort {
+		t.Fatalf("protection options = %+v, want %+v", gotOpts, opts)
+	}
+	if rawKey := back.PackageExtras().ODS.ProtectionKeys[0]; rawKey.Key == "" || !strings.Contains(rawKey.Digest, "legacy-hash-excel") {
+		t.Fatalf("protection key not preserved: %+v", rawKey)
+	}
+	for i, f := range formats {
+		spec, ok := back.StyleSpecAt(coord(0, uint32(6+i), 0))
+		if !ok || spec.NumberFormat != f {
+			t.Errorf("format %q round-trip = %+v (ok=%v)", f, spec, ok)
+		}
+	}
+	if _, err := back.Calculate(); err != nil {
+		t.Fatal(err)
+	}
+	// Second round-trip stays stable.
+	data2, err := Marshal(back)
+	if err != nil {
+		t.Fatalf("second Marshal: %v", err)
+	}
+	back2, err := Read(bytes.NewReader(data2), int64(len(data2)))
+	if err != nil {
+		t.Fatalf("second Read: %v", err)
+	}
+	if len(back2.Comments()) != 1 || len(back2.Names()) != 3 || len(back2.Tables()) != 1 ||
+		len(back2.DataValidations()) != 2 || len(back2.ConditionalFormats()) != 7 || !back2.SheetProtected(0) {
+		t.Fatalf("second round-trip lost features: comments=%d names=%d tables=%d dv=%d cf=%d protected=%v",
+			len(back2.Comments()), len(back2.Names()), len(back2.Tables()),
+			len(back2.DataValidations()), len(back2.ConditionalFormats()), back2.SheetProtected(0))
+	}
+}
+
+func TestODSStructuredReferences(t *testing.T) {
+	wb := engine.New()
+	setString(t, wb, coord(0, 0, 0), "Item")
+	setString(t, wb, coord(0, 0, 1), "Qty")
+	setString(t, wb, coord(0, 1, 0), "Pen")
+	setNumber(t, wb, coord(0, 1, 1), 2)
+	setString(t, wb, coord(0, 2, 0), "Book")
+	setNumber(t, wb, coord(0, 2, 1), 5)
+	if err := wb.SetTable(engine.Table{
+		Name: "Sales", Sheet: 0, R1: 0, C1: 0, R2: 2, C2: 1, HeaderRows: 1,
+		Columns: []string{"Item", "Qty"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	coordD1 := coord(0, 0, 3)
+	snap := wb.PublishSnapshot()
+	cases := []struct {
+		src  string
+		at   cell.Coord
+		want string
+	}{
+		{"SUM(Sales[Qty])", coordD1, "SUM($B$2:$B$3)"},
+		{"Sales[[#Headers],[Qty]]", coordD1, "$B$1"},
+		{"Sales[[#All],[Item]:[Qty]]", coordD1, "$A$1:$B$3"},
+		{"Sales[@Qty]", coord(0, 1, 3), "$B$2"},
+		{"[@Qty]", coord(0, 2, 0), "$B$3"},
+	}
+	for _, tc := range cases {
+		got, err := resolveStructuredReferences(tc.src, snap, 0, tc.at)
+		if err != nil {
+			t.Errorf("resolveStructuredReferences(%q): %v", tc.src, err)
+			continue
+		}
+		if got != tc.want {
+			t.Errorf("resolveStructuredReferences(%q) = %q, want %q", tc.src, got, tc.want)
+		}
+	}
+	if _, err := resolveStructuredReferences("SUM(Sales[Nope])", snap, 0, coordD1); err == nil {
+		t.Error("expected unknown column error")
+	}
+
+	if err := wb.SetFormula(coordD1, "=SUM(Sales[Qty])"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatal(err)
+	}
+	data, err := Marshal(wb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, ok := back.FormulaText(coordD1)
+	if !ok || f != "SUM($B$2:$B$3)" {
+		t.Fatalf("round-trip structured formula = %q (ok=%v)", f, ok)
+	}
+	if _, err := back.Calculate(); err != nil {
+		t.Fatal(err)
+	}
+	wantNumber(t, back, coordD1, 7)
+	if tbls := back.Tables(); len(tbls) != 1 || tbls[0].Name != "Sales" {
+		t.Fatalf("table after round-trip = %+v", tbls)
+	}
+}
+
+func TestODSRawPreservation(t *testing.T) {
+	content := `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-content
+ xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"
+ xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ xmlns:xlink="http://www.w3.org/1999/xlink"
+ xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"
+ xmlns:form="urn:oasis:names:tc:opendocument:xmlns:form:1.0"
+ xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
+ office:version="1.3">
+<office:automatic-styles>
+ <style:style style:name="gr1" style:family="graphic">
+  <style:graphic-properties draw:fill="solid" draw:fill-color="#ffff00"/>
+ </style:style>
+</office:automatic-styles>
+<office:body><office:spreadsheet>
+ <table:table table:name="Sheet1">
+  <office:forms form:automatic-focus="false" form:apply-design-mode="false"/>
+  <table:table-column/>
+  <table:table-row>
+   <table:table-cell office:value-type="string"><text:p>Hi</text:p>
+    <draw:frame draw:style-name="gr1" svg:width="5in" svg:height="2in"><draw:object xlink:href="./Object 1"/></draw:frame>
+   </table:table-cell>
+  </table:table-row>
+ </table:table>
+ <table:data-pilot-tables>
+  <table:data-pilot-table table:name="P1" table:target-range-address="Sheet1.A4:Sheet1.B6"/>
+ </table:data-pilot-tables>
+</office:spreadsheet></office:body></office:document-content>`
+	styles := `<?xml version="1.0" encoding="UTF-8"?>
+<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+ xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"
+ xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+ office:version="1.3"><office:styles>
+ <style:style style:name="Note" style:family="graphic"><style:graphic-properties draw:fill="solid"/></style:style>
+</office:styles></office:document-styles>`
+	manifest := `<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
+ <manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/>
+ <manifest:file-entry manifest:full-path="Object 1/" manifest:media-type="application/vnd.oasis.opendocument.chart"/>
+ <manifest:file-entry manifest:full-path="Object 1/content.xml" manifest:media-type="text/xml"/>
+</manifest:manifest>`
+	part := []byte(`<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"><chart/></office:document-content>`)
+	data := makeODSArchive(t, map[string]string{
+		"mimetype":              odsMimeType,
+		"META-INF/manifest.xml": manifest,
+		"content.xml":           content,
+		"styles.xml":            styles,
+		"Object 1/content.xml":  string(part),
+	})
+	wb, err := Read(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	raw := wb.PackageExtras().ODS
+	if string(raw.Parts["Object 1/content.xml"]) != string(part) {
+		t.Fatalf("preserved parts = %v", raw.Parts)
+	}
+	if len(raw.Styles) == 0 || len(raw.SheetElements[0]) == 0 || len(raw.CellElements) == 0 || len(raw.SpreadsheetElements) == 0 {
+		t.Fatalf("raw extras missing: styles=%d sheet=%d cell=%d spreadsheet=%d",
+			len(raw.Styles), len(raw.SheetElements[0]), len(raw.CellElements), len(raw.SpreadsheetElements))
+	}
+	wantString(t, wb, coord(0, 0, 0), "Hi")
+
+	out, err := Marshal(wb)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(out), int64(len(out)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := map[string]string{}
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(rc)
+		_ = rc.Close()
+		entries[f.Name] = string(b)
+	}
+	if entries["Object 1/content.xml"] != string(part) {
+		t.Fatalf("output missing preserved part; entries=%v", entries)
+	}
+	if !strings.Contains(entries["META-INF/manifest.xml"], `manifest:full-path="Object 1/"`) ||
+		!strings.Contains(entries["META-INF/manifest.xml"], `application/vnd.oasis.opendocument.chart`) {
+		t.Fatalf("output manifest missing preserved entries:\n%s", entries["META-INF/manifest.xml"])
+	}
+	if !strings.Contains(entries["styles.xml"], `style:name="Note"`) ||
+		!strings.Contains(entries["styles.xml"], `style:name="gr1"`) {
+		t.Fatalf("output styles missing preserved styles:\n%s", entries["styles.xml"])
+	}
+	if !strings.Contains(entries["content.xml"], `draw:frame`) ||
+		!strings.Contains(entries["content.xml"], `table:data-pilot-tables`) ||
+		!strings.Contains(entries["content.xml"], `office:forms`) {
+		t.Fatalf("output content missing raw elements:\n%s", entries["content.xml"])
+	}
+
+	back, err := Read(bytes.NewReader(out), int64(len(out)))
+	if err != nil {
+		t.Fatalf("re-read: %v", err)
+	}
+	raw2 := back.PackageExtras().ODS
+	if len(raw2.Parts) == 0 || len(raw2.CellElements) == 0 || len(raw2.SpreadsheetElements) == 0 ||
+		len(raw2.SheetElements[0]) == 0 {
+		t.Fatalf("re-read raw extras missing: %+v", raw2)
+	}
+}

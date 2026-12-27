@@ -3,10 +3,13 @@ package ods
 import (
 	"archive/zip"
 	"bytes"
+	"compress/flate"
 	"fmt"
+	"hash/crc32"
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/The-A-Suite/go-calc-engine/cell"
 	"github.com/The-A-Suite/go-calc-engine/engine"
@@ -23,19 +26,32 @@ func Marshal(wb *engine.Workbook) ([]byte, error) {
 	if len(snap.Sheets) == 0 {
 		return nil, fmt.Errorf("ods: cannot write a workbook with no sheets")
 	}
-	sb := newStyleBuilder()
+	raw := snap.Extras.ODS
+	sb := newStyleBuilder(&raw)
+	ctx := newWriteContext(snap, sb)
 	var body strings.Builder
-	for _, sh := range snap.Sheets {
-		writeSheet(&body, snap, sh, sb)
+	if ctx.dvDefsXML != "" {
+		body.WriteString(ctx.dvDefsXML)
 	}
-	content := buildContentXML(sb.autoStylesXML(), body.String())
-	styles := buildStylesXML()
+	for _, sh := range snap.Sheets {
+		writeSheet(&body, snap, sh, sb, ctx)
+	}
+	body.WriteString(ctx.workbookNamesXML())
+	body.WriteString(writeDatabaseRangeElements(snap))
+	for _, el := range raw.SpreadsheetElements {
+		body.WriteString(el)
+	}
+	content := buildContentXML(sb.autoStylesXML(), body.String(), &raw)
+	styles := buildStylesXML(sb, &raw)
 	meta := buildMetaXML()
-	manifest := buildManifestXML()
-	return writePackage(content, styles, meta, manifest)
+	manifest := buildManifestXML(&raw)
+	return writePackage(content, styles, meta, manifest, &raw)
 }
 
 type styleBuilder struct {
+	raw      *engine.ODSRaw
+	reserved map[string]bool
+
 	dataNames map[string]string
 	dataXML   strings.Builder
 	nextData  int
@@ -51,14 +67,65 @@ type styleBuilder struct {
 	rowNames map[float64]string
 	rowXML   strings.Builder
 	nextRow  int
+
+	textNames map[string]string
+	textXML   strings.Builder
+	nextText  int
+
+	cfNames map[engine.ConditionalFormatStyle]string
+	cfXML   strings.Builder
+	nextCF  int
 }
 
-func newStyleBuilder() *styleBuilder {
-	return &styleBuilder{
+func extractRawStyleName(rawXML string) string {
+	const marker = `style:name="`
+	i := strings.Index(rawXML, marker)
+	if i < 0 {
+		return ""
+	}
+	start := i + len(marker)
+	end := strings.IndexByte(rawXML[start:], '"')
+	if end < 0 {
+		return ""
+	}
+	return rawXML[start : start+end]
+}
+
+func newStyleBuilder(raw *engine.ODSRaw) *styleBuilder {
+	sb := &styleBuilder{
+		raw:       raw,
+		reserved:  make(map[string]bool),
 		dataNames: make(map[string]string),
 		cellNames: make(map[engine.CellStyleSpec]string),
 		colNames:  make(map[float64]string),
 		rowNames:  make(map[float64]string),
+		textNames: make(map[string]string),
+		cfNames:   make(map[engine.ConditionalFormatStyle]string),
+	}
+	if raw != nil {
+		for _, def := range raw.DefaultStyles {
+			if name := extractRawStyleName(def); name != "" {
+				sb.reserved[name] = true
+			}
+		}
+		for _, def := range raw.Styles {
+			if name := extractRawStyleName(def); name != "" {
+				sb.reserved[name] = true
+			}
+		}
+	}
+	return sb
+}
+
+func (sb *styleBuilder) claim(prefix string, counter *int) string {
+	for {
+		*counter++
+		name := fmt.Sprintf("%s%d", prefix, *counter)
+		if sb.reserved[name] {
+			continue
+		}
+		sb.reserved[name] = true
+		return name
 	}
 }
 
@@ -68,6 +135,7 @@ func (sb *styleBuilder) autoStylesXML() string {
 	b.WriteString(sb.cellXML.String())
 	b.WriteString(sb.colXML.String())
 	b.WriteString(sb.rowXML.String())
+	b.WriteString(sb.textXML.String())
 	return b.String()
 }
 
@@ -78,15 +146,92 @@ func (sb *styleBuilder) dataStyle(formatCode string) string {
 	if name, ok := sb.dataNames[formatCode]; ok {
 		return name
 	}
-	name := fmt.Sprintf("N%d", sb.nextData+1)
-	xml, ok := excelFormatToODSDataStyle(formatCode, name)
+	name := sb.claim("N", &sb.nextData)
+	xml, ok := excelFormatToODSStyles(formatCode, name)
 	if !ok {
 		sb.dataNames[formatCode] = ""
 		return ""
 	}
-	sb.nextData++
 	sb.dataNames[formatCode] = name
 	sb.dataXML.WriteString(xml)
+	return name
+}
+
+func (sb *styleBuilder) textStyle(run engine.RichTextRun) string {
+	tmpl := run
+	tmpl.Text = ""
+	if !runHasFormatting(tmpl) {
+		return ""
+	}
+	key := fmt.Sprintf("%t|%t|%t|%t|%s|%g|%s", tmpl.Bold, tmpl.Italic, tmpl.Underline, tmpl.Strike,
+		tmpl.FontName, tmpl.FontSize, tmpl.Color)
+	if name, ok := sb.textNames[key]; ok {
+		return name
+	}
+	name := sb.claim("T", &sb.nextText)
+	var attrs []string
+	if tmpl.Bold {
+		attrs = append(attrs, `fo:font-weight="bold"`)
+	}
+	if tmpl.Italic {
+		attrs = append(attrs, `fo:font-style="italic"`)
+	}
+	if tmpl.Underline {
+		attrs = append(attrs, `style:text-underline-style="solid"`)
+	}
+	if tmpl.Strike {
+		attrs = append(attrs, `fo:strike-through="true" style:text-line-through-type="solid"`)
+	}
+	if c := odsColor(tmpl.Color); c != "" {
+		attrs = append(attrs, `fo:color="`+c+`"`)
+	}
+	if tmpl.FontSize > 0 {
+		attrs = append(attrs, `fo:font-size="`+strconv.FormatFloat(tmpl.FontSize, 'f', -1, 64)+`pt"`)
+	}
+	if tmpl.FontName != "" {
+		attrs = append(attrs, `fo:font-family="`+escXML(tmpl.FontName)+`"`)
+	}
+	if len(attrs) == 0 {
+		return ""
+	}
+	sb.textXML.WriteString(`<style:style style:name="` + name + `" style:family="text"><style:text-properties ` +
+		strings.Join(attrs, " ") + `/></style:style>`)
+	sb.textNames[key] = name
+	return name
+}
+
+func (sb *styleBuilder) cfStyle(style engine.ConditionalFormatStyle) string {
+	if style == (engine.ConditionalFormatStyle{}) {
+		return ""
+	}
+	if name, ok := sb.cfNames[style]; ok {
+		return name
+	}
+	name := sb.claim("cs", &sb.nextCF)
+	var b strings.Builder
+	b.WriteString(`<style:style style:name="` + name + `" style:family="table-cell">`)
+	if c := odsColor(style.FillColor); c != "" {
+		b.WriteString(`<style:table-cell-properties fo:background-color="` + c + `"/>`)
+	}
+	var textAttrs []string
+	if c := odsColor(style.FontColor); c != "" {
+		textAttrs = append(textAttrs, `fo:color="`+c+`"`)
+	}
+	if style.Bold {
+		textAttrs = append(textAttrs, `fo:font-weight="bold"`)
+	}
+	if style.Italic {
+		textAttrs = append(textAttrs, `fo:font-style="italic"`)
+	}
+	if style.Underline {
+		textAttrs = append(textAttrs, `style:text-underline-style="solid"`)
+	}
+	if len(textAttrs) > 0 {
+		b.WriteString(`<style:text-properties ` + strings.Join(textAttrs, " ") + `/>`)
+	}
+	b.WriteString(`</style:style>`)
+	sb.cfXML.WriteString(b.String())
+	sb.cfNames[style] = name
 	return name
 }
 
@@ -276,7 +421,7 @@ type writeCell struct {
 	spanRows  uint32
 }
 
-func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *styleBuilder) {
+func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *styleBuilder, ctx *writeContext) {
 	sheet := sh.ID
 	meta := snap.SheetMeta[sheet]
 	rows := make(map[uint32]map[uint32]*writeCell)
@@ -364,6 +509,17 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 		}
 	}
 
+	for coord := range ctx.comments {
+		if coord.Sheet() == sheet {
+			get(coord.Row(), coord.Col())
+		}
+	}
+	for coord := range ctx.extras {
+		if coord.Sheet() == sheet {
+			get(coord.Row(), coord.Col())
+		}
+	}
+
 	rowSet := make(map[uint32]bool)
 	hasCells, maxCol := false, uint32(0)
 	bumpCol := func(c uint32) {
@@ -414,6 +570,39 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 	}
 	_ = hasRow
 
+	const maxValidationCells = 100000
+	for _, rule := range ctx.dvRules {
+		if rule.sheet != sheet {
+			continue
+		}
+		rr2, cc2 := rule.r2, rule.c2
+		area := uint64(rr2-rule.r1+1) * uint64(cc2-rule.c1+1)
+		if area > maxValidationCells {
+			limRow := maxRow
+			if !hasRow || limRow < rule.r1 {
+				limRow = rule.r1
+			}
+			limCol := maxCol
+			if !hasCells || limCol < rule.c1 {
+				limCol = rule.c1
+			}
+			if limRow < rr2 {
+				rr2 = limRow
+			}
+			if limCol < cc2 {
+				cc2 = limCol
+			}
+		}
+		for r := rule.r1; r <= rr2; r++ {
+			rowSet[r] = true
+			bumpRow(r)
+			for c := rule.c1; c <= cc2; c++ {
+				get(r, c)
+				bumpCol(c)
+			}
+		}
+	}
+
 	colSpecials := make(map[uint32]colSpecial)
 	for c, w := range meta.ColWidths {
 		cs := colSpecials[c]
@@ -430,7 +619,26 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 	if sh.Visibility != engine.SheetVisible {
 		b.WriteString(` table:display="false"`)
 	}
+	rawODS := snap.Extras.ODS
+	if meta.Protected {
+		b.WriteString(` table:protected="true"`)
+		if rawKey, ok := rawODS.ProtectionKeys[sheet]; ok {
+			b.WriteString(odsProtectionKeyAttrs(meta.ProtectionHash, rawKey, true))
+		} else {
+			b.WriteString(odsProtectionKeyAttrs(meta.ProtectionHash, engine.ODSProtectionKey{}, false))
+		}
+	}
 	b.WriteString(`>`)
+	if meta.Protected && meta.ProtectionOptions != nil {
+		if attrs := loextProtectionAttrs(meta.ProtectionOptions); attrs != "" {
+			b.WriteString(`<loext:table-protection ` + attrs + `/>`)
+		} else {
+			b.WriteString(`<loext:table-protection/>`)
+		}
+	}
+	for _, el := range rawODS.SheetElements[sheet] {
+		b.WriteString(el)
+	}
 
 	if meta.FreezeCols > 0 {
 		b.WriteString(`<table:table-header-columns>`)
@@ -448,17 +656,19 @@ func writeSheet(b *strings.Builder, snap *engine.Snapshot, sh engine.Sheet, sb *
 	sort.Slice(sortedRows, func(i, j int) bool { return sortedRows[i] < sortedRows[j] })
 
 	if len(sortedRows) == 0 && meta.FreezeRows == 0 {
-		writeRow(b, snap, sheet, 0, nil, meta, sb)
+		writeRow(b, snap, sheet, 0, nil, meta, sb, ctx)
 	} else if meta.FreezeRows > 0 {
 		b.WriteString(`<table:table-header-rows>`)
-		writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, 0, meta.FreezeRows-1)
+		writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, ctx, 0, meta.FreezeRows-1)
 		b.WriteString(`</table:table-header-rows>`)
 		if maxRow >= meta.FreezeRows {
-			writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, meta.FreezeRows, maxRow)
+			writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, ctx, meta.FreezeRows, maxRow)
 		}
 	} else {
-		writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, 0, maxRow)
+		writeRowsRange(b, snap, sheet, rows, sortedRows, meta, sb, ctx, 0, maxRow)
 	}
+	b.WriteString(ctx.localNamesXML(sheet))
+	b.WriteString(ctx.conditionalFormatsXML(sheet))
 	b.WriteString(`</table:table>`)
 }
 
@@ -472,27 +682,28 @@ func writeColumns(b *strings.Builder, start, end uint32, specials map[uint32]col
 		return
 	}
 	for c := start; c <= end; {
-		if sp, ok := specials[c]; ok {
-			b.WriteString(`<table:table-column`)
-			if sp.style != "" {
-				b.WriteString(` table:style-name="` + sp.style + `"`)
-			}
-			if sp.hidden {
-				b.WriteString(` table:visibility="collapse"`)
-			}
-			b.WriteString(`/>`)
-			c++
-			continue
-		}
+		sp, hasSp := specials[c]
 		runEnd := c
 		for runEnd+1 <= end {
-			if _, ok := specials[runEnd+1]; ok {
+			next, hasNext := specials[runEnd+1]
+			if hasNext != hasSp {
+				break
+			}
+			if hasSp && next != sp {
 				break
 			}
 			runEnd++
 		}
 		n := runEnd - c + 1
 		b.WriteString(`<table:table-column`)
+		if hasSp {
+			if sp.style != "" {
+				b.WriteString(` table:style-name="` + sp.style + `"`)
+			}
+			if sp.hidden {
+				b.WriteString(` table:visibility="collapse"`)
+			}
+		}
 		if n > 1 {
 			fmt.Fprintf(b, ` table:number-columns-repeated="%d"`, n)
 		}
@@ -501,7 +712,7 @@ func writeColumns(b *strings.Builder, start, end uint32, specials map[uint32]col
 	}
 }
 
-func writeRowsRange(b *strings.Builder, snap *engine.Snapshot, sheet uint16, rows map[uint32]map[uint32]*writeCell, sortedRows []uint32, meta engine.SheetMeta, sb *styleBuilder, start, end uint32) {
+func writeRowsRange(b *strings.Builder, snap *engine.Snapshot, sheet uint16, rows map[uint32]map[uint32]*writeCell, sortedRows []uint32, meta engine.SheetMeta, sb *styleBuilder, ctx *writeContext, start, end uint32) {
 	if start > end {
 		return
 	}
@@ -516,7 +727,7 @@ func writeRowsRange(b *strings.Builder, snap *engine.Snapshot, sheet uint16, row
 		if r > cursor {
 			writeEmptyRows(b, r-cursor)
 		}
-		writeRow(b, snap, sheet, r, rows[r], meta, sb)
+		writeRow(b, snap, sheet, r, rows[r], meta, sb, ctx)
 		cursor = r + 1
 	}
 	if cursor <= end {
@@ -535,7 +746,7 @@ func writeEmptyRows(b *strings.Builder, n uint32) {
 	b.WriteString(`><table:table-cell/></table:table-row>`)
 }
 
-func writeRow(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r uint32, cells map[uint32]*writeCell, meta engine.SheetMeta, sb *styleBuilder) {
+func writeRow(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r uint32, cells map[uint32]*writeCell, meta engine.SheetMeta, sb *styleBuilder, ctx *writeContext) {
 	b.WriteString(`<table:table-row`)
 	if h, ok := meta.RowHeights[r]; ok {
 		if name := sb.rowStyle(h); name != "" {
@@ -564,14 +775,14 @@ func writeRow(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r uint32,
 				}
 				b.WriteString(`/>`)
 			}
-			writeCellXML(b, snap, sheet, r, c, cells[c])
+			writeCellXML(b, snap, sheet, r, c, cells[c], sb, ctx)
 			cursor = c + 1
 		}
 	}
 	b.WriteString(`</table:table-row>`)
 }
 
-func writeCellXML(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r, c uint32, wc *writeCell) {
+func writeCellXML(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r, c uint32, wc *writeCell, sb *styleBuilder, ctx *writeContext) {
 	if wc.covered {
 		b.WriteString(`<table:covered-table-cell/>`)
 		return
@@ -588,13 +799,24 @@ func writeCellXML(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r, c 
 		fmt.Fprintf(&attrs, ` table:number-rows-spanned="%d"`, wc.spanRows)
 	}
 	if f, ok := snap.FormulaText(coord); ok {
-		if odsFormula, err := excelFormulaToOpenFormula(f); err == nil && odsFormula != "" {
-			attrs.WriteString(` table:formula="` + escXML(odsFormula) + `"`)
+		if resolved, err := resolveStructuredReferences(f, snap, sheet, coord); err == nil {
+			if odsFormula, err2 := excelFormulaToOpenFormula(resolved); err2 == nil && odsFormula != "" {
+				attrs.WriteString(` table:formula="` + escXML(odsFormula) + `"`)
+			}
 		}
 	}
+	if name := ctx.validationNameAt(sheet, r, c); name != "" {
+		attrs.WriteString(` table:content-validation-name="` + name + `"`)
+	}
 
+	var inner strings.Builder
+	if comment, ok := ctx.comments[coord]; ok {
+		inner.WriteString(writeAnnotationXML(comment))
+	}
+	for _, el := range ctx.extras[coord] {
+		inner.WriteString(el)
+	}
 	v := snap.CellAt(coord)
-	var inner string
 	switch v.Type {
 	case cell.TypeNumber:
 		attrs.WriteString(` office:value-type="float" office:value="` + escXML(strconv.FormatFloat(v.Num, 'g', -1, 64)) + `"`)
@@ -602,14 +824,14 @@ func writeCellXML(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r, c 
 		if res, err := snap.Display(coord); err == nil && res.Text != "" {
 			disp = res.Text
 		}
-		inner = `<text:p>` + escXML(disp) + `</text:p>`
+		inner.WriteString(`<text:p>` + escXML(disp) + `</text:p>`)
 	case cell.TypeBool:
 		if v.Bool {
 			attrs.WriteString(` office:value-type="boolean" office:boolean-value="true"`)
-			inner = `<text:p>TRUE</text:p>`
+			inner.WriteString(`<text:p>TRUE</text:p>`)
 		} else {
 			attrs.WriteString(` office:value-type="boolean" office:boolean-value="false"`)
-			inner = `<text:p>FALSE</text:p>`
+			inner.WriteString(`<text:p>FALSE</text:p>`)
 		}
 	case cell.TypeString:
 		s := ""
@@ -617,18 +839,30 @@ func writeCellXML(b *strings.Builder, snap *engine.Snapshot, sheet uint16, r, c 
 			s = snap.In.Get(v.Handle)
 		}
 		attrs.WriteString(` office:value-type="string"`)
-		inner = writeODFStringContent(s)
+		runs := snap.CellRichRuns(coord)
+		formatted := false
+		for _, run := range runs {
+			if runHasFormatting(run) {
+				formatted = true
+				break
+			}
+		}
+		if len(runs) > 0 && formatted && runsPlainText(runs) == s {
+			inner.WriteString(writeRichTextCell(runs, sb))
+		} else {
+			inner.WriteString(writeODFStringContent(s))
+		}
 	case cell.TypeError:
 		attrs.WriteString(` office:value-type="string" calcext:value-type="error"`)
-		inner = `<text:p>` + escXML(v.Err.Literal()) + `</text:p>`
+		inner.WriteString(`<text:p>` + escXML(v.Err.Literal()) + `</text:p>`)
 	}
 	b.WriteString(`<table:table-cell`)
 	b.WriteString(attrs.String())
-	if inner == "" {
+	if inner.Len() == 0 {
 		b.WriteString(`/>`)
 	} else {
 		b.WriteString(`>`)
-		b.WriteString(inner)
+		b.WriteString(inner.String())
 		b.WriteString(`</table:table-cell>`)
 	}
 }
@@ -683,17 +917,11 @@ func writeODFTextRun(b *strings.Builder, text string) {
 	}
 }
 
-func buildContentXML(autoStyles, body string) []byte {
+func buildContentXML(autoStyles, body string, raw *engine.ODSRaw) []byte {
 	var b strings.Builder
 	b.WriteString(xmlDecl)
 	b.WriteString(`<office:document-content`)
-	b.WriteString(` xmlns:office="` + nsOffice + `"`)
-	b.WriteString(` xmlns:style="` + nsStyle + `"`)
-	b.WriteString(` xmlns:text="` + nsText + `"`)
-	b.WriteString(` xmlns:table="` + nsTable + `"`)
-	b.WriteString(` xmlns:fo="` + nsFo + `"`)
-	b.WriteString(` xmlns:number="` + nsNumber + `"`)
-	b.WriteString(` xmlns:calcext="` + nsCalcext + `"`)
+	b.WriteString(rootNamespaceAttrs(raw))
 	b.WriteString(` office:version="1.3">`)
 	b.WriteString(`<office:scripts/><office:font-face-decls/>`)
 	b.WriteString(`<office:automatic-styles>` + autoStyles + `</office:automatic-styles>`)
@@ -702,17 +930,25 @@ func buildContentXML(autoStyles, body string) []byte {
 	return []byte(b.String())
 }
 
-func buildStylesXML() []byte {
+func buildStylesXML(sb *styleBuilder, raw *engine.ODSRaw) []byte {
 	var b strings.Builder
 	b.WriteString(xmlDecl)
 	b.WriteString(`<office:document-styles`)
-	b.WriteString(` xmlns:office="` + nsOffice + `"`)
-	b.WriteString(` xmlns:style="` + nsStyle + `"`)
-	b.WriteString(` xmlns:text="` + nsText + `"`)
-	b.WriteString(` xmlns:fo="` + nsFo + `"`)
-	b.WriteString(` xmlns:number="` + nsNumber + `"`)
+	b.WriteString(rootNamespaceAttrs(raw))
 	b.WriteString(` office:version="1.3">`)
-	b.WriteString(`<office:styles><style:default-style style:family="table-cell"/></office:styles>`)
+	b.WriteString(`<office:styles><style:default-style style:family="table-cell"/>`)
+	if raw != nil {
+		for _, def := range raw.DefaultStyles {
+			b.WriteString(def)
+		}
+		for _, st := range raw.Styles {
+			b.WriteString(st)
+		}
+	}
+	if sb != nil {
+		b.WriteString(sb.cfXML.String())
+	}
+	b.WriteString(`</office:styles>`)
 	b.WriteString(`<office:automatic-styles/><office:master-styles/>`)
 	b.WriteString(`</office:document-styles>`)
 	return []byte(b.String())
@@ -730,7 +966,7 @@ func buildMetaXML() []byte {
 	return []byte(b.String())
 }
 
-func buildManifestXML() []byte {
+func buildManifestXML(raw *engine.ODSRaw) []byte {
 	var b strings.Builder
 	b.WriteString(xmlDecl)
 	b.WriteString(`<manifest:manifest xmlns:manifest="` + nsManifest + `" manifest:version="1.3">`)
@@ -738,30 +974,64 @@ func buildManifestXML() []byte {
 	b.WriteString(`<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>`)
 	b.WriteString(`<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>`)
 	b.WriteString(`<manifest:file-entry manifest:full-path="meta.xml" manifest:media-type="text/xml"/>`)
+	if raw != nil {
+		for _, e := range preservedManifestEntries(*raw) {
+			if e.FullPath == "" {
+				continue
+			}
+			b.WriteString(`<manifest:file-entry manifest:full-path="` + escXML(e.FullPath) + `"`)
+			if e.Version != "" {
+				b.WriteString(` manifest:version="` + escXML(e.Version) + `"`)
+			}
+			b.WriteString(` manifest:media-type="` + escXML(e.MediaType) + `"/>`)
+		}
+	}
 	b.WriteString(`</manifest:manifest>`)
 	return []byte(b.String())
 }
 
 const xmlDecl = `<?xml version="1.0" encoding="UTF-8"?>` + "\n"
 
-func writePackage(content, styles, meta, manifest []byte) ([]byte, error) {
+func writePackage(content, styles, meta, manifest []byte, raw *engine.ODSRaw) ([]byte, error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	mh := &zip.FileHeader{Name: "mimetype", Method: zip.Store}
-	mw, err := zw.CreateHeader(mh)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := mw.Write([]byte(odsMimeType)); err != nil {
-		return nil, err
-	}
-	add := func(name string, data []byte) error {
-		w, err := zw.Create(name)
+	modTime := time.Now()
+	writeEntry := func(name string, data []byte, method uint16) error {
+		compressed := data
+		if method == zip.Deflate {
+			var cbuf bytes.Buffer
+			fw, err := flate.NewWriter(&cbuf, flate.DefaultCompression)
+			if err != nil {
+				return err
+			}
+			if _, err := fw.Write(data); err != nil {
+				return err
+			}
+			if err := fw.Close(); err != nil {
+				return err
+			}
+			compressed = cbuf.Bytes()
+		}
+		hdr := &zip.FileHeader{
+			Name:               name,
+			Method:             method,
+			Modified:           modTime,
+			CRC32:              crc32.ChecksumIEEE(data),
+			CompressedSize64:   uint64(len(compressed)),
+			UncompressedSize64: uint64(len(data)),
+		}
+		w, err := zw.CreateRaw(hdr)
 		if err != nil {
 			return err
 		}
-		_, err = w.Write(data)
+		_, err = w.Write(compressed)
 		return err
+	}
+	if err := writeEntry("mimetype", []byte(odsMimeType), zip.Store); err != nil {
+		return nil, err
+	}
+	add := func(name string, data []byte) error {
+		return writeEntry(name, data, zip.Deflate)
 	}
 	if err := add("META-INF/manifest.xml", manifest); err != nil {
 		return nil, err
@@ -774,6 +1044,20 @@ func writePackage(content, styles, meta, manifest []byte) ([]byte, error) {
 	}
 	if err := add("meta.xml", meta); err != nil {
 		return nil, err
+	}
+	if raw != nil && len(raw.Parts) > 0 {
+		names := make([]string, 0, len(raw.Parts))
+		for name := range raw.Parts {
+			if !isCorePart(name) {
+				names = append(names, name)
+			}
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if err := add(name, raw.Parts[name]); err != nil {
+				return nil, err
+			}
+		}
 	}
 	if err := zw.Close(); err != nil {
 		return nil, err

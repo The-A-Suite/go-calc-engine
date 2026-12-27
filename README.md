@@ -8,11 +8,11 @@ Zero third-party dependencies · deterministic recalculation · real `.xlsx`, `.
 ![Dependencies 0](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![Tests 577](https://img.shields.io/badge/tests-577%20passing-success)
 ![Excel 33/33](https://img.shields.io/badge/Excel%20reopen-33%2F33%20clean-success)
-![Version 1.21.0](https://img.shields.io/badge/version-1.21.0-blue)
+![Version 1.22.0](https://img.shields.io/badge/version-1.22.0-blue)
 ![License PolyForm](https://img.shields.io/badge/license-PolyForm%20Internal%20Use-orange)
 
 > [!NOTE]
-> Current version: **1.21.0**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
+> Current version: **1.22.0**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
 
 ---
 
@@ -100,7 +100,7 @@ Design in one line: **`formula` evaluates expressions, `engine` owns workbook st
 | ✏️ | **Editing & what-if** | Row/column/sheet edits with formula rewriting, copy/move/paste, fill/sort/find-replace, undo/redo, goal seek, data tables, scenarios, merged cells, sheet visibility |
 | 📊 | **Tables, pivots & analytics** | Structured tables, relationships, hash joins, grouped reports, pivot tables + `GETPIVOTDATA` + pivots from joins, `RenderPivot`/`CreatePivotChart`, AutoFilter, filter views, columnar analytics |
 | 📄 | **XLSX & OOXML** | Streaming worksheet read/write, shared formulas, styles/themes, conditional formatting, data validation, comments/threaded comments, hyperlinks, rich text, charts/chart sheets, pivot regeneration, external links, unknown-part passthrough, XLSM macro preservation (`vbaProject.bin` kept verbatim, never executed) |
-| 🔄 | **CSV, TSV, ODS & XLS** | CSV/TSV read/write with delimiter, encoding (UTF-8/BOM/UTF-16/Latin-1), decimal-separator and quoting detection; ODS read/write (ODF 1.3, OpenFormula translation, styles, merges, layout); legacy `.xls` (BIFF8/OLE2) read-only import |
+| 🔄 | **CSV, TSV, ODS & XLS** | CSV/TSV read/write with delimiter, encoding (UTF-8/BOM/UTF-16/Latin-1), decimal-separator and quoting detection; ODS read/write (ODF 1.3, OpenFormula ↔ Excel translation incl. 3-D spans, external refs and structured tables, styles, multi-section/fraction/scientific/elapsed number formats, merges, layout, comments, rich text, names, tables, validations, conditional formatting, protection, raw chart/pivot/drawing passthrough); legacy `.xls` (BIFF8/OLE2) read-only import |
 | 🔒 | **Protection & validation** | Worksheet/workbook protection flags, legacy/modern password hashes, per-cell locked/hidden styles, protected ranges with actor metadata, opt-in validation enforce/annotate/block modes |
 | 🛠️ | **Automation & integration** | Headless `cmd/calc-engine` CLI/JSON server, JSON patch/viewport projections, custom Go functions, external-data resolvers, render hints (`IMAGE`/`SPARKLINE`), CSV/JSON export |
 
@@ -192,7 +192,7 @@ HTTP endpoints: `/healthz`, `/v1/evaluate`, `/v1/recalc`, `/metrics` — with bo
 - **Data-table bodies** are cached values; `CalcAutoExceptTables` defers them until `RecalculateTables` or `Calculate`.
 - **Host boundaries** — web/external-data functions (`WEBSERVICE`, `STOCKHISTORY`, `PY`, `CUBE*`, `IMPORT*`, etc.) use host resolvers; the engine makes no network or file-side-effect calls.
 - **Custom `.xlsx` parts** (`sheetsModels`, `relationalModels`, `scenarioModels`, `columnarTables`, table metadata extension) round-trip through this engine; desktop Excel ignores them.
-- **Format limits** — `.xls` is read-only (no writer); CSV/TSV are single-sheet values-only (formulas become their computed values, no styles); ODS round-trips modeled cells, formulas, styles, merges, and layout but does not preserve unmodeled ODF parts (charts, pivots, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs).
+- **Format limits** — `.xls` is read-only (no writer); CSV/TSV are single-sheet values-only (formulas become their computed values, no styles); ODS round-trips modeled cells, formulas (structured references export as resolved A1 ranges), styles/multi-section number formats, merges, layout, comments, rich-text runs, named ranges, tables, validations, `calcext` conditional formatting, and protection metadata, and preserves unmodeled package parts/XML (embedded charts, pivot tables, drawings) verbatim through `PackageExtras.ODSRaw`; conditional-formatting icon sets/time periods and workbook-structure protection are not yet written to ODS.
 - **Macros** — `.xlsm` VBA projects are preserved verbatim on round-trip and never executed.
 - **Approximation boundaries** — some ETS, odd-period bond, `FILTERXML`, `PHONETIC`, DBCS and `CONVERT` cases are documented approximations.
 - **OpenTelemetry** export is intentionally deferred to preserve the zero-dependency policy; telemetry is exposed via `EngineStats` and `RecalcPatch`.

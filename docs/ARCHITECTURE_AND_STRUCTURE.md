@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.21.0)
+├── VERSION                   # Current version (1.22.0)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
@@ -106,7 +106,7 @@ formula package owns all parsing/evaluation semantics.
 ├── cell/                     # coord.go, value.go, coerce.go, date.go, tests
 ├── columnar/                 # optional typed nullable column tables/analytics
 ├── csv/                      # CSV/TSV reader-writer: encoding, sniffing, parse, write
-├── ods/                      # OpenDocument Spreadsheet reader-writer + OpenFormula/styles
+├── ods/                      # OpenDocument Spreadsheet reader-writer + OpenFormula/styles/features/passthrough
 ├── engine/                   # workbook, calc/dirty, spills, structure, undo,
 │                             # display, serialize/viewport, columnar bridge,
 │                             # what-if, calcbin, tests, benchmarks
@@ -136,7 +136,7 @@ formula package owns all parsing/evaluation semantics.
 | `cell` | `coord.go`, `value.go`, `coerce.go`, `date.go` | 50-bit coordinates, 16-byte values, errors, coercion/compare/arithmetic, date serials |
 | `columnar` | `column.go`, `table.go`, `aggregate.go` | Immutable typed nullable columns, builders, filter/select/take/sort, column aggregates, grouped aggregation |
 | `csv` | `csv.go`, `encoding.go`, `parse.go`, `write.go` | CSV/TSV codec: `Open`/`Read`/`Save`/`Write`/`Marshal`/`Sniff`, delimiter/decimal/encoding detection (comma/semicolon/tab/pipe; UTF-8/BOM/UTF-16/Latin-1), quoted fields, locale number coercion, `TextOnly`, `QuoteAll`, line endings |
-| `ods` | `ods.go`, `read.go`, `write.go`, `formula.go`, `styles.go` | ODF 1.3 reader/writer: streaming `content.xml`, OpenFormula ↔ Excel translation, cell/number/date styles, merges, layout metadata, hidden sheets, style deduplication |
+| `ods` | `ods.go`, `read.go`, `write.go`, `formula.go`, `styles.go`, `features.go`, `features_write.go`, `structured.go`, `rawxml.go` | ODF 1.3 reader/writer: streaming `content.xml`, OpenFormula ↔ Excel translation (3-D spans, external refs, structured table resolution), single/multi-section number/date styles, merges, layout metadata, hidden sheets, comments, rich text, names, tables, validations, conditional formatting, protection metadata, and raw chart/pivot/drawing passthrough |
 | `xls` | `xls.go`, `cfb.go`, `biff.go`, `formula.go`, `style.go` | Read-only legacy Excel 97–2003 import: OLE2 CFB streams, BIFF8 globals/worksheets, SST/CONTINUE strings, shared/3-D formulas, styles, merges, layout |
 | `storage` | `tile.go`, `segment.go`, `slab.go` | 64×64 tiles + masks, promoted column segments, generational slabs and copy-promotion |
 | `intern` | `interner.go` | Concurrent string interning, reserved empty string, byte ceiling/epoch sweep |

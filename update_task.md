@@ -280,7 +280,7 @@
 - [x] Add XLSM open/save with `vbaProject.bin` preservation and workbook macro-enabled content type.
 - [x] Show the “macros preserved but not executed” notice (using `Workbook.HasVBAProject()`) in A Sheet.
 - [x] Add PDF export from A Sheet print preview.
-- [ ] Preserve unmodeled ODS features when needed: charts, pivot tables, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs.
-- [ ] Extend ODS formula translation for structured references, external workbook references, and exotic sheet spans.
-- [ ] Extend ODS number-format handling for multi-section negative/zero variants and less common formats.
+- [x] Preserve unmodeled ODS features when needed: charts, pivot tables, drawings, comments, conditional formatting, data validation, named ranges, protection metadata, rich text runs. (`ods/features.go`, `ods/features_write.go`, `ods/rawxml.go`, `engine.PackageExtras.ODSRaw`; comments, rich runs, names, database ranges/tables, validations, `calcext` conditional formats, and protection metadata map through engine models; charts/pivots/drawings and other unmodeled parts/XML/styles round-trip verbatim.)
+- [x] Extend ODS formula translation for structured references, external workbook references, and exotic sheet spans. (`ods/formula.go`, `ods/structured.go`: 3-D sheet spans, quoted span sheets, external workbook file-URL references, structured refs resolved from `engine.Table` on export.)
+- [x] Extend ODS number-format handling for multi-section negative/zero variants and less common formats. (`ods/styles.go`: `style:map` positive/negative/zero/text sections, fractions, scientific, elapsed time, optional decimals, empty sections.)
 - [x] Update README/docs public package lists and repository layout for `csv/`, `ods/`, and `xls/`.

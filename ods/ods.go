@@ -2,18 +2,25 @@
 //
 // Open/Read decode content.xml and styles.xml into an engine workbook: multiple
 // sheets, cell values (numbers, text, booleans, dates, times, errors),
-// formulas translated from OpenFormula to canonical Excel syntax, merged
-// cells, column widths, row heights, frozen panes, hidden rows/columns, and a
-// modeled subset of cell styles (fonts, fill, alignment, borders, and common
-// number/date formats). Save/Write/Marshal emit a complete ODF 1.3 package
-// (mimetype, manifest, content.xml, styles.xml, meta.xml) from a workbook
-// snapshot, translating formulas back to OpenFormula and serializing cell
-// values and modeled styles. Unmodeled ODS features (charts, pivot tables,
-// drawings, comments, conditional formatting) are not preserved.
+// formulas translated from OpenFormula to canonical Excel syntax (including
+// 3-D sheet spans and external workbook references), merged cells, column
+// widths, row heights, frozen panes, hidden rows/columns, a modeled subset of
+// cell styles (fonts, fill, alignment, borders, and single- or multi-section
+// number/date formats including fractions, scientific, and elapsed time),
+// cell comments, rich-text runs, defined names, database ranges (tables),
+// content validations, conditional formatting (calcext), and sheet protection
+// metadata. Save/Write/Marshal emit a complete ODF 1.3 package (mimetype,
+// manifest, content.xml, styles.xml, meta.xml) from a workbook snapshot,
+// translating structured table references and formulas back to OpenFormula and
+// serializing cell values and modeled features. Unmodeled package parts and
+// XML constructs (embedded charts, drawings, pivot tables, and their styles)
+// are preserved through engine.PackageExtras.ODSRaw.
 package ods
 
 import (
 	"archive/zip"
+	"bytes"
+	"encoding/xml"
 	"fmt"
 	"io"
 	"os"
@@ -65,13 +72,39 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 	for _, f := range zr.File {
 		files[f.Name] = f
 	}
+	raw := &engine.ODSRaw{}
+	for _, f := range zr.File {
+		if isCorePart(f.Name) || strings.HasSuffix(f.Name, "/") {
+			continue
+		}
+		data, err := readPart(f)
+		if err != nil {
+			return nil, err
+		}
+		if raw.Parts == nil {
+			raw.Parts = make(map[string][]byte)
+		}
+		raw.Parts[f.Name] = data
+	}
+	if mf := findPart(files, "META-INF/manifest.xml"); mf != nil {
+		data, err := readPart(mf)
+		if err != nil {
+			return nil, err
+		}
+		raw.Manifest = parseManifestEntries(data)
+	}
 	reg := newStyleRegistry()
+	rc := newRawXMLCollector(raw)
+	seenStyles := make(map[string]bool)
 	if f := findPart(files, "styles.xml"); f != nil {
 		data, err := readPart(f)
 		if err != nil {
 			return nil, err
 		}
 		if err := parseStylesXML(data, reg); err != nil {
+			return nil, err
+		}
+		if err := collectRawStyles(data, seenStyles, raw, rc); err != nil {
 			return nil, err
 		}
 	}
@@ -82,7 +115,54 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 		}
 		return nil, err
 	}
-	return parseContentXML(content, reg)
+	if err := collectRawStyles(content, seenStyles, raw, rc); err != nil {
+		return nil, err
+	}
+	return parseContentXML(content, reg, raw, rc)
+}
+
+func isCorePart(name string) bool {
+	switch strings.ToLower(name) {
+	case "mimetype", "meta-inf/manifest.xml", "content.xml", "styles.xml", "meta.xml":
+		return true
+	}
+	return false
+}
+
+// parseManifestEntries extracts non-core manifest file entries so preserved
+// auxiliary parts keep their media types across round-trips.
+func parseManifestEntries(data []byte) []engine.ODSManifestEntry {
+	d := xml.NewDecoder(bytes.NewReader(data))
+	var out []engine.ODSManifestEntry
+	for {
+		tok, err := d.Token()
+		if err == io.EOF {
+			return out
+		}
+		if err != nil {
+			return out
+		}
+		start, ok := tok.(xml.StartElement)
+		if !ok || start.Name.Local != "file-entry" {
+			continue
+		}
+		attrs := attrMap(start.Attr)
+		fullPath := strings.TrimSpace(attrs["full-path"])
+		if fullPath == "" || fullPath == "/" || isCorePart(fullPath) {
+			if err := d.Skip(); err != nil {
+				return out
+			}
+			continue
+		}
+		out = append(out, engine.ODSManifestEntry{
+			FullPath:  fullPath,
+			Version:   strings.TrimSpace(attrs["version"]),
+			MediaType: strings.TrimSpace(attrs["media-type"]),
+		})
+		if err := d.Skip(); err != nil {
+			return out
+		}
+	}
 }
 
 // Save writes wb to path as .ods.

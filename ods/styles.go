@@ -119,15 +119,16 @@ func (l *styleLayer) applyTo(dst *engine.CellStyleSpec) {
 }
 
 type odsStyleRecord struct {
-	name   string
-	family string
-	parent string
-	data   string
-	layer  *styleLayer
-	colCM  float64
-	hasCol bool
-	rowCM  float64
-	hasRow bool
+	name        string
+	displayName string
+	family      string
+	parent      string
+	data        string
+	layer       *styleLayer
+	colCM       float64
+	hasCol      bool
+	rowCM       float64
+	hasRow      bool
 }
 
 type resolveResult struct {
@@ -139,8 +140,11 @@ type styleRegistry struct {
 	cellStyles    map[string]*odsStyleRecord
 	colStyles     map[string]*odsStyleRecord
 	rowStyles     map[string]*odsStyleRecord
+	textStyles    map[string]*odsStyleRecord
 	defaultCell   *styleLayer
 	numberFormats map[string]string
+	dataStyles    map[string]*xmlNode
+	formatCache   map[string]string
 	resolved      map[string]resolveResult
 }
 
@@ -149,9 +153,104 @@ func newStyleRegistry() *styleRegistry {
 		cellStyles:    make(map[string]*odsStyleRecord),
 		colStyles:     make(map[string]*odsStyleRecord),
 		rowStyles:     make(map[string]*odsStyleRecord),
+		textStyles:    make(map[string]*odsStyleRecord),
 		numberFormats: make(map[string]string),
+		dataStyles:    make(map[string]*xmlNode),
+		formatCache:   make(map[string]string),
 		resolved:      make(map[string]resolveResult),
 	}
+}
+
+func (reg *styleRegistry) addStyle(rec *odsStyleRecord) {
+	if rec == nil || rec.name == "" {
+		return
+	}
+	switch rec.family {
+	case "table-cell":
+		reg.cellStyles[rec.name] = rec
+		if rec.displayName != "" && rec.displayName != rec.name {
+			reg.cellStyles[rec.displayName] = rec
+		}
+	case "table-column":
+		reg.colStyles[rec.name] = rec
+	case "table-row":
+		reg.rowStyles[rec.name] = rec
+	case "text":
+		reg.textStyles[rec.name] = rec
+		if rec.displayName != "" && rec.displayName != rec.name {
+			reg.textStyles[rec.displayName] = rec
+		}
+	}
+}
+
+// resolveTextStyle resolves a text style (used by rich-text spans) into
+// run-level formatting.
+func (reg *styleRegistry) resolveTextStyle(name string) engine.RichTextRun {
+	run := engine.RichTextRun{}
+	if name == "" {
+		return run
+	}
+	var chain []*odsStyleRecord
+	seen := make(map[string]bool)
+	for cur := name; cur != "" && !seen[cur]; {
+		seen[cur] = true
+		rec := reg.textStyles[cur]
+		if rec == nil {
+			break
+		}
+		chain = append(chain, rec)
+		cur = rec.parent
+	}
+	var spec engine.CellStyleSpec
+	for i := len(chain) - 1; i >= 0; i-- {
+		chain[i].layer.applyTo(&spec)
+	}
+	run.Bold = spec.Bold
+	run.Italic = spec.Italic
+	run.Underline = spec.Underline
+	run.Strike = spec.Strike
+	run.FontName = spec.FontName
+	run.FontSize = spec.FontSize
+	run.Color = spec.FontColor
+	return run
+}
+
+func (reg *styleRegistry) addDataStyle(name string, node *xmlNode) {
+	if name == "" || node == nil {
+		return
+	}
+	reg.dataStyles[name] = node
+	reg.formatCache = make(map[string]string)
+}
+
+// resolveDataStyleFormat renders the Excel number format for a named ODS data
+// style, expanding style:map value() condition maps into Excel multi-section
+// formats (positive;negative;zero;text).
+func (reg *styleRegistry) resolveDataStyleFormat(name string) string {
+	if name == "" {
+		return ""
+	}
+	if f, ok := reg.formatCache[name]; ok {
+		return f
+	}
+	node := reg.dataStyles[name]
+	if node == nil {
+		if f, ok := reg.numberFormats[name]; ok {
+			return f
+		}
+		return ""
+	}
+	visited := map[string]bool{name: true}
+	f := dataStyleNodeToExcelWith(node, func(target string) string {
+		if target == "" || visited[target] {
+			return ""
+		}
+		visited[target] = true
+		defer delete(visited, target)
+		return reg.resolveDataStyleFormat(target)
+	}, 0)
+	reg.formatCache[name] = f
+	return f
 }
 
 func (reg *styleRegistry) resolveCellStyle(name string) (engine.CellStyleSpec, bool) {
@@ -184,7 +283,7 @@ func (reg *styleRegistry) resolveCellStyle(name string) (engine.CellStyleSpec, b
 		chain[i].layer.applyTo(&spec)
 	}
 	if dataStyle != "" {
-		if f, ok := reg.numberFormats[dataStyle]; ok && f != "" {
+		if f := reg.resolveDataStyleFormat(dataStyle); f != "" {
 			spec.NumberFormat = f
 		}
 	}
@@ -235,11 +334,12 @@ func (reg *styleRegistry) rowHeightCM(name string) (float64, bool) {
 func parseStyleElement(d *xml.Decoder, start xml.StartElement) (*odsStyleRecord, error) {
 	attrs := attrMap(start.Attr)
 	rec := &odsStyleRecord{
-		name:   attrs["name"],
-		family: attrs["family"],
-		parent: attrs["parent-style-name"],
-		data:   attrs["data-style-name"],
-		layer:  newStyleLayer(),
+		name:        attrs["name"],
+		displayName: attrs["display-name"],
+		family:      attrs["family"],
+		parent:      attrs["parent-style-name"],
+		data:        attrs["data-style-name"],
+		layer:       newStyleLayer(),
 	}
 	depth := 1
 	for depth > 0 {
@@ -368,6 +468,10 @@ func applyTextProps(layer *styleLayer, attrs map[string]string) {
 	if v, ok := attrs["strike-through"]; ok {
 		u := strings.ToLower(strings.TrimSpace(v))
 		layer.spec.Strike = u == "true" || u == "solid" || u == "1"
+		layer.set["strike"] = true
+	} else if v, ok := attrs["text-line-through-type"]; ok {
+		u := strings.ToLower(strings.TrimSpace(v))
+		layer.spec.Strike = u != "" && u != "none" && u != "false"
 		layer.set["strike"] = true
 	}
 	if v, ok := attrs["color"]; ok {
@@ -650,27 +754,243 @@ func odsBorder(line engine.BorderLine) string {
 // --- number/date data style parsing (ODS -> Excel format) ---
 
 func dataStyleNodeToExcel(node *xmlNode) string {
+	return dataStyleNodeToExcelWith(node, nil, 0)
+}
+
+func dataStyleNodeToExcelWith(node *xmlNode, lookup func(string) string, depth int) string {
+	if node == nil || depth > 6 {
+		return ""
+	}
+	if maps := dataStyleValueMaps(node); len(maps) > 0 {
+		if out, ok := dataStyleMultiSection(node, maps, lookup, depth); ok {
+			return out
+		}
+	}
+	return dataStylePattern(node)
+}
+
+type dataStyleMapEntry struct {
+	condition string
+	target    string
+}
+
+func dataStyleValueMaps(node *xmlNode) []dataStyleMapEntry {
+	var out []dataStyleMapEntry
+	for _, ch := range node.Children {
+		if ch.Name.Local != "map" {
+			continue
+		}
+		attrs := attrMap(ch.Attrs)
+		cond := strings.TrimSpace(attrs["condition"])
+		if classifyValueCondition(cond) == "" {
+			continue
+		}
+		out = append(out, dataStyleMapEntry{condition: cond, target: strings.TrimSpace(attrs["apply-style-name"])})
+	}
+	return out
+}
+
+func classifyValueCondition(cond string) string {
+	c := strings.ToLower(strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(cond), " ", ""), "\t", ""))
+	switch c {
+	case "value()>0", "value()>=1":
+		return "pos"
+	case "value()<0", "value()<=-1":
+		return "neg"
+	case "value()=0", "value()==0":
+		return "zero"
+	case "value()>=0":
+		return "nonneg"
+	}
+	return ""
+}
+
+func nodeHasTextContent(node *xmlNode) bool {
+	for _, ch := range node.Children {
+		if ch.Name.Local == "text-content" {
+			return true
+		}
+	}
+	return false
+}
+
+func nodeHasTextLiteral(node *xmlNode) bool {
+	for _, ch := range node.Children {
+		if ch.Name.Local == "text" && strings.TrimSpace(ch.Text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func dataStyleMultiSection(node *xmlNode, maps []dataStyleMapEntry, lookup func(string) string, depth int) (string, bool) {
+	if lookup == nil {
+		return "", false
+	}
+	targets := make(map[string]string, 4)
+	present := make(map[string]bool, 4)
+	for _, m := range maps {
+		kind := classifyValueCondition(m.condition)
+		if kind == "" || m.target == "" {
+			continue
+		}
+		present[kind] = true
+		targets[kind] = lookup(m.target)
+	}
+	if len(present) == 0 {
+		return "", false
+	}
+	base := dataStylePattern(node)
+	textSection := ""
+	if node.Name.Local == "text-style" && nodeHasTextLiteral(node) {
+		textSection = base
+	}
+	if present["pos"] && present["neg"] {
+		pos, neg := targets["pos"], targets["neg"]
+		zero, zeroPresent := targets["zero"], present["zero"]
+		if !zeroPresent {
+			if textSection != "" {
+				zero = pos
+			} else {
+				zero = base
+			}
+		}
+		if textSection != "" {
+			return strings.Join([]string{pos, neg, zero, textSection}, ";"), true
+		}
+		if zero == pos && zero != "" {
+			if neg == pos {
+				return pos, true
+			}
+			return pos + ";" + neg, true
+		}
+		return pos + ";" + neg + ";" + zero, true
+	}
+	if present["nonneg"] {
+		pos := targets["nonneg"]
+		neg := base
+		if neg == "" || neg == pos {
+			return pos, true
+		}
+		return pos + ";" + neg, true
+	}
+	if present["neg"] {
+		neg := targets["neg"]
+		pos := base
+		if pos == "" {
+			return neg, true
+		}
+		if pos == neg {
+			return pos, true
+		}
+		return pos + ";" + neg, true
+	}
+	return "", false
+}
+
+// dataStylePattern renders the element's own formatting elements, ignoring
+// style:map conditions.
+func dataStylePattern(node *xmlNode) string {
 	kind := node.Name.Local
 	switch kind {
 	case "text-style":
-		return "@"
+		if len(node.Children) == 0 {
+			return "@"
+		}
 	case "boolean-style":
 		return ""
+	}
+	rootAttrs := attrMap(node.Attrs)
+	elapsed := false
+	if v, ok := rootAttrs["truncate-on-overflow"]; ok {
+		elapsed = !truthy(v)
+	}
+	hasHours, hasMinutes, hasSeconds := false, false, false
+	for _, ch := range node.Children {
+		switch ch.Name.Local {
+		case "hours":
+			hasHours = true
+		case "minutes":
+			hasMinutes = true
+		case "seconds":
+			hasSeconds = true
+		}
+	}
+	wrapKind := byte(0)
+	if elapsed {
+		switch {
+		case hasHours:
+			wrapKind = 'h'
+		case hasMinutes:
+			wrapKind = 'm'
+		case hasSeconds:
+			wrapKind = 's'
+		}
 	}
 	var b strings.Builder
 	for _, ch := range node.Children {
 		switch ch.Name.Local {
-		case "text":
+		case "text", "embedded-text":
 			b.WriteString(excelLiteralText(ch.Text))
 		case "number":
 			attrs := attrMap(ch.Attrs)
+			dec := atoiDefault(attrs["decimal-places"], 0)
+			minDec := atoiDefault(attrs["min-decimal-places"], dec)
 			b.WriteString(odsNumberToExcelPattern(
 				truthy(attrs["grouping"]),
 				atoiDefault(attrs["min-integer-digits"], 1),
-				atoiDefault(attrs["decimal-places"], 0),
+				dec, minDec,
 			))
+		case "scientific-number":
+			attrs := attrMap(ch.Attrs)
+			dec := atoiDefault(attrs["decimal-places"], 0)
+			minDec := atoiDefault(attrs["min-decimal-places"], dec)
+			exp := atoiDefault(attrs["min-exponent-digits"], 1)
+			if exp < 1 {
+				exp = 1
+			}
+			sign := byte('+')
+			if v, ok := attrs["forced-exponent-sign"]; ok && !truthy(v) {
+				sign = '-'
+			}
+			b.WriteString(odsNumberToExcelPattern(
+				truthy(attrs["grouping"]),
+				atoiDefault(attrs["min-integer-digits"], 1),
+				dec, minDec,
+			))
+			b.WriteByte('E')
+			b.WriteByte(sign)
+			b.WriteString(strings.Repeat("0", exp))
+		case "fraction":
+			attrs := attrMap(ch.Attrs)
+			minInt := atoiDefault(attrs["min-integer-digits"], 0)
+			minNum := atoiDefault(attrs["min-numerator-digits"], 1)
+			if minNum < 1 {
+				minNum = 1
+			}
+			if minInt > 0 {
+				b.WriteString(strings.Repeat("0", minInt))
+			} else {
+				b.WriteByte('#')
+			}
+			b.WriteByte(' ')
+			b.WriteString(strings.Repeat("?", minNum))
+			b.WriteByte('/')
+			if denom := atoiDefault(attrs["denominator-value"], 0); denom > 0 {
+				b.WriteString(strconv.Itoa(denom))
+			} else {
+				minDen := atoiDefault(attrs["min-denominator-digits"], 1)
+				if minDen < 1 {
+					minDen = 1
+				}
+				b.WriteString(strings.Repeat("?", minDen))
+			}
 		case "currency-symbol":
-			b.WriteString(excelLiteralText(strings.TrimSpace(ch.Text)))
+			sym := strings.TrimSpace(ch.Text)
+			if sym == "" && kind == "currency-style" {
+				sym = "$"
+			}
+			b.WriteString(excelLiteralText(sym))
 		case "year":
 			if strings.ToLower(attrMap(ch.Attrs)["style"]) == "short" {
 				b.WriteString("yy")
@@ -698,24 +1018,35 @@ func dataStyleNodeToExcel(node *xmlNode) string {
 				b.WriteString("dd")
 			}
 		case "hours":
+			tok := "hh"
 			if strings.ToLower(attrMap(ch.Attrs)["style"]) == "short" {
-				b.WriteString("h")
+				tok = "h"
+			}
+			if wrapKind == 'h' {
+				b.WriteString("[" + tok + "]")
 			} else {
-				b.WriteString("hh")
+				b.WriteString(tok)
 			}
 		case "minutes":
+			tok := "mm"
 			if strings.ToLower(attrMap(ch.Attrs)["style"]) == "short" {
-				b.WriteString("m")
+				tok = "m"
+			}
+			if wrapKind == 'm' {
+				b.WriteString("[" + tok + "]")
 			} else {
-				b.WriteString("mm")
+				b.WriteString(tok)
 			}
 		case "seconds":
 			a := attrMap(ch.Attrs)
+			tok := "ss"
 			if strings.ToLower(a["style"]) == "short" {
-				b.WriteString("s")
-			} else {
-				b.WriteString("ss")
+				tok = "s"
 			}
+			if wrapKind == 's' {
+				tok = "[" + tok + "]"
+			}
+			b.WriteString(tok)
 			if dec := atoiDefault(a["decimal-places"], 0); dec > 0 {
 				b.WriteString("." + strings.Repeat("0", dec))
 			}
@@ -738,9 +1069,18 @@ func dataStyleNodeToExcel(node *xmlNode) string {
 	return out
 }
 
-func odsNumberToExcelPattern(grouping bool, minInt, decimals int) string {
+func odsNumberToExcelPattern(grouping bool, minInt, decimals, minDecimals int) string {
 	if minInt < 0 {
 		minInt = 0
+	}
+	if decimals < 0 {
+		decimals = 0
+	}
+	if minDecimals < 0 {
+		minDecimals = decimals
+	}
+	if minDecimals > decimals {
+		minDecimals = decimals
 	}
 	var intPart string
 	if grouping {
@@ -754,7 +1094,7 @@ func odsNumberToExcelPattern(grouping bool, minInt, decimals int) string {
 		intPart = strings.Repeat("0", minInt)
 	}
 	if decimals > 0 {
-		return intPart + "." + strings.Repeat("0", decimals)
+		return intPart + "." + strings.Repeat("0", minDecimals) + strings.Repeat("#", decimals-minDecimals)
 	}
 	return intPart
 }
@@ -780,11 +1120,48 @@ func excelLiteralText(text string) string {
 // --- Excel format -> ODS data style XML (write direction) ---
 
 type xlFormatToken struct {
-	kind byte // y m d h i s a n t p T
-	n    int
-	text string
-	pat  string
-	dec  int
+	kind    byte // y m d h i s a n t p T
+	n       int
+	text    string
+	pat     string
+	dec     int
+	elapsed bool
+}
+
+// isElapsedFormatToken reports whether an Excel bracket token such as [h],
+// [hh], [mm], or [ss] denotes cumulative elapsed time.
+func isElapsedFormatToken(content string) bool {
+	u := strings.ToLower(strings.TrimSpace(content))
+	if len(u) < 1 || len(u) > 2 {
+		return false
+	}
+	ch := u[0]
+	if ch != 'h' && ch != 'm' && ch != 's' {
+		return false
+	}
+	for i := 0; i < len(u); i++ {
+		if u[i] != ch {
+			return false
+		}
+	}
+	return true
+}
+
+func hasElapsedFormatToken(sec string) bool {
+	for i := 0; i < len(sec); i++ {
+		if sec[i] != '[' {
+			continue
+		}
+		end := strings.IndexByte(sec[i:], ']')
+		if end < 0 {
+			return false
+		}
+		if isElapsedFormatToken(sec[i+1 : i+end]) {
+			return true
+		}
+		i += end
+	}
+	return false
 }
 
 func firstFormatSection(pattern string) string {
@@ -874,7 +1251,11 @@ func tokenizeExcelFormat(sec string, dateMode bool) []xlFormatToken {
 				break
 			}
 			content := sec[i+1 : i+end]
-			if strings.HasPrefix(content, "$") {
+			if isElapsedFormatToken(content) {
+				flush()
+				u := strings.ToLower(strings.TrimSpace(content))
+				toks = append(toks, xlFormatToken{kind: u[0], n: len(u), elapsed: true})
+			} else if strings.HasPrefix(content, "$") {
 				sym := content[1:]
 				if idx := strings.IndexAny(sym, "-"); idx >= 0 {
 					sym = sym[:idx]
@@ -976,15 +1357,337 @@ func isDateTokenKind(k byte) bool {
 	return false
 }
 
-// excelFormatToODSDataStyle renders an ODS data style element for an Excel
-// number format, returning the XML element and true when representable.
+type odsDataStyleSection struct {
+	kind      string
+	body      string
+	rootAttrs string
+}
+
+func (s odsDataStyleSection) render(name string) string {
+	return fmt.Sprintf(`<number:%s style:name="%s"%s>%s</number:%s>`,
+		s.kind, escXML(name), s.rootAttrs, s.body, s.kind)
+}
+
+type odsStyleMap struct {
+	condition string
+	target    string
+}
+
+func (s odsDataStyleSection) renderWithMaps(name string, maps []odsStyleMap) string {
+	var b strings.Builder
+	b.WriteString(s.renderStart(name))
+	b.WriteString(s.body)
+	for _, m := range maps {
+		b.WriteString(`<style:map style:condition="` + escXML(m.condition) +
+			`" style:apply-style-name="` + escXML(m.target) + `"/>`)
+	}
+	b.WriteString("</number:")
+	b.WriteString(s.kind)
+	b.WriteByte('>')
+	return b.String()
+}
+
+func (s odsDataStyleSection) renderStart(name string) string {
+	return fmt.Sprintf(`<number:%s style:name="%s"%s>`, s.kind, escXML(name), s.rootAttrs)
+}
+
+func emptyODSDataSection() odsDataStyleSection {
+	return odsDataStyleSection{kind: "number-style", body: "<number:text/>"}
+}
+
+// splitFormatSections splits an Excel number format into its up-to-four
+// sections, respecting quoted literals, backslash escapes, and bracketed
+// tokens.
+func splitFormatSections(pattern string) []string {
+	var sections []string
+	start := 0
+	inQuote := false
+	bracketDepth := 0
+	for i := 0; i < len(pattern); i++ {
+		c := pattern[i]
+		switch {
+		case c == '\\':
+			i++
+		case c == '"':
+			inQuote = !inQuote
+		case inQuote:
+		case c == '[':
+			bracketDepth++
+		case c == ']' && bracketDepth > 0:
+			bracketDepth--
+		case c == ';' && bracketDepth == 0:
+			sections = append(sections, pattern[start:i])
+			start = i + 1
+		}
+	}
+	sections = append(sections, pattern[start:])
+	if len(sections) > 4 {
+		sections = sections[:4]
+	}
+	return sections
+}
+
+// excelFormatToODSStyles renders one or more ODS data style elements for an
+// Excel number format. Multi-section formats become a base style plus
+// style:map value() condition maps and secondary Pn styles, matching
+// LibreOffice's ODF encoding.
+func excelFormatToODSStyles(pattern, baseName string) (string, bool) {
+	pattern = strings.TrimSpace(pattern)
+	if pattern == "" || strings.EqualFold(pattern, "General") {
+		return "", false
+	}
+	sections := splitFormatSections(pattern)
+	dataStyleSection := func(sec string) odsDataStyleSection {
+		if st, ok := formatSectionStyle(sec); ok {
+			return st
+		}
+		return emptyODSDataSection()
+	}
+	switch len(sections) {
+	case 1:
+		st, ok := formatSectionStyle(sections[0])
+		if !ok {
+			return "", false
+		}
+		return st.render(baseName), true
+	case 2:
+		pos, okPos := formatSectionStyle(sections[0])
+		neg, okNeg := formatSectionStyle(sections[1])
+		if !okPos && !okNeg {
+			return "", false
+		}
+		if !okPos {
+			pos = emptyODSDataSection()
+		}
+		if !okNeg {
+			neg = emptyODSDataSection()
+		}
+		maps := []odsStyleMap{{"value()>=0", baseName + "P0"}}
+		return neg.renderWithMaps(baseName, maps) + pos.render(baseName+"P0"), true
+	case 3:
+		pos := dataStyleSection(sections[0])
+		neg := dataStyleSection(sections[1])
+		zero := dataStyleSection(sections[2])
+		maps := []odsStyleMap{
+			{"value()>0", baseName + "P0"},
+			{"value()<0", baseName + "P1"},
+		}
+		return zero.renderWithMaps(baseName, maps) +
+			pos.render(baseName+"P0") + neg.render(baseName+"P1"), true
+	default:
+		pos := dataStyleSection(sections[0])
+		neg := dataStyleSection(sections[1])
+		zero := dataStyleSection(sections[2])
+		text, okText := formatSectionStyle(sections[3])
+		if !okText {
+			text = emptyODSDataSection()
+		} else if text.kind == "number-style" && !strings.Contains(sections[3], "0#?") {
+			// Literal-only fourth sections format text values.
+			text.kind = "text-style"
+		}
+		maps := []odsStyleMap{
+			{"value()>0", baseName + "P0"},
+			{"value()<0", baseName + "P1"},
+			{"value()=0", baseName + "P2"},
+		}
+		return text.renderWithMaps(baseName, maps) +
+			pos.render(baseName+"P0") + neg.render(baseName+"P1") + zero.render(baseName+"P2"), true
+	}
+}
+
+// excelFormatToODSDataStyle renders a single-section ODS data style element
+// for an Excel number format.
 func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 	pattern = strings.TrimSpace(pattern)
 	if pattern == "" || strings.EqualFold(pattern, "General") {
 		return "", false
 	}
-	sec := firstFormatSection(pattern)
-	dateMode := format.IsDatePattern(sec)
+	st, ok := formatSectionStyle(firstFormatSection(pattern))
+	if !ok {
+		return "", false
+	}
+	return st.render(name), true
+}
+
+func parseExcelNumberPattern(pat string) (grouping bool, minInt, minDec, decimals int) {
+	grouping = strings.Contains(pat, ",")
+	cleaned := strings.ReplaceAll(pat, ",", "")
+	intPart, fracPart, hasDot := strings.Cut(cleaned, ".")
+	if hasDot {
+		decimals = len(fracPart)
+	}
+	for i := 0; i < len(intPart); i++ {
+		if intPart[i] == '0' {
+			minInt++
+		}
+	}
+	for i := 0; i < len(fracPart); i++ {
+		if fracPart[i] == '0' {
+			minDec++
+		}
+	}
+	return grouping, minInt, minDec, decimals
+}
+
+func numberElementXML(grouping bool, minInt, minDec, decimals int) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `<number:number number:decimal-places="%d" number:min-decimal-places="%d" number:min-integer-digits="%d"`,
+		decimals, minDec, minInt)
+	if grouping {
+		b.WriteString(` number:grouping="true"`)
+	}
+	b.WriteString("/>")
+	return b.String()
+}
+
+// parseScientificPattern recognizes plain scientific formats such as
+// 0.00E+00 and 0.0E-0.
+func parseScientificPattern(sec string) (grouping bool, minInt, minDec, decimals, expDigits int, forced bool, ok bool) {
+	s := strings.TrimSpace(sec)
+	inQuote := false
+	idx := -1
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '"' {
+			inQuote = !inQuote
+			continue
+		}
+		if inQuote {
+			continue
+		}
+		if c == 'e' || c == 'E' {
+			idx = i
+			break
+		}
+	}
+	if idx <= 0 || idx+2 >= len(s) {
+		return false, 0, 0, 0, 0, false, false
+	}
+	prefix := s[:idx]
+	for i := 0; i < len(prefix); i++ {
+		switch prefix[i] {
+		case '0', '#', '?', ',', '.':
+		default:
+			return false, 0, 0, 0, 0, false, false
+		}
+	}
+	if !strings.ContainsAny(prefix, "0#?") {
+		return false, 0, 0, 0, 0, false, false
+	}
+	rest := s[idx+1:]
+	forced = true
+	if rest[0] == '+' {
+		rest = rest[1:]
+	} else if rest[0] == '-' {
+		forced = false
+		rest = rest[1:]
+	}
+	if rest == "" {
+		return false, 0, 0, 0, 0, false, false
+	}
+	for i := 0; i < len(rest); i++ {
+		if rest[i] != '0' && rest[i] != '#' {
+			return false, 0, 0, 0, 0, false, false
+		}
+		if rest[i] == '0' {
+			expDigits++
+		}
+	}
+	if expDigits < 1 {
+		expDigits = len(rest)
+	}
+	grouping, minInt, minDec, decimals = parseExcelNumberPattern(prefix)
+	return grouping, minInt, minDec, decimals, expDigits, forced, true
+}
+
+// parseFractionPattern recognizes # ?/?, # ??/??, and fixed-denominator forms.
+func parseFractionPattern(sec string) (minInt, minNum, minDen, denomValue int, ok bool) {
+	s := strings.TrimSpace(sec)
+	if s == "" {
+		return 0, 0, 0, 0, false
+	}
+	slash := strings.LastIndexByte(s, '/')
+	if slash < 0 || slash == len(s)-1 {
+		return 0, 0, 0, 0, false
+	}
+	right := strings.TrimSpace(s[slash+1:])
+	if right == "" {
+		return 0, 0, 0, 0, false
+	}
+	denomValue, minDen = 0, 0
+	for i := 0; i < len(right); i++ {
+		c := right[i]
+		if c >= '0' && c <= '9' {
+			continue
+		}
+		if c == '?' {
+			minDen++
+			continue
+		}
+		return 0, 0, 0, 0, false
+	}
+	if minDen < len(right) {
+		v, err := strconv.Atoi(right)
+		if err != nil || v <= 0 {
+			return 0, 0, 0, 0, false
+		}
+		denomValue = v
+	} else if minDen == 0 {
+		minDen = 1
+	}
+	left := strings.TrimSpace(s[:slash])
+	if left == "" {
+		return 0, 0, 0, 0, false
+	}
+	// The numerator is the trailing run of '?' in the left side.
+	i := len(left)
+	for i > 0 && left[i-1] == '?' {
+		i--
+	}
+	minNum = len(left) - i
+	if minNum == 0 {
+		return 0, 0, 0, 0, false
+	}
+	intPart := strings.TrimSpace(left[:i])
+	for j := 0; j < len(intPart); j++ {
+		switch intPart[j] {
+		case '0':
+			minInt++
+		case '#', '?', ',', ' ':
+		default:
+			return 0, 0, 0, 0, false
+		}
+	}
+	return minInt, minNum, minDen, denomValue, true
+}
+
+// formatSectionStyle renders one Excel number-format section as an ODS data
+// style element body.
+func formatSectionStyle(sec string) (odsDataStyleSection, bool) {
+	if strings.TrimSpace(sec) == "" {
+		return emptyODSDataSection(), true
+	}
+	if grouping, minInt, minDec, decimals, exp, forced, ok := parseScientificPattern(sec); ok {
+		var b strings.Builder
+		fmt.Fprintf(&b, `<number:scientific-number number:decimal-places="%d" number:min-decimal-places="%d" number:min-integer-digits="%d" number:min-exponent-digits="%d" number:forced-exponent-sign="%t"`,
+			decimals, minDec, minInt, exp, forced)
+		if grouping {
+			b.WriteString(` number:grouping="true"`)
+		}
+		b.WriteString("/>")
+		return odsDataStyleSection{kind: "number-style", body: b.String()}, true
+	}
+	if minInt, minNum, minDen, denomValue, ok := parseFractionPattern(sec); ok {
+		var b strings.Builder
+		fmt.Fprintf(&b, `<number:fraction number:min-integer-digits="%d" number:min-numerator-digits="%d" number:min-denominator-digits="%d"`,
+			minInt, minNum, minDen)
+		if denomValue > 0 {
+			fmt.Fprintf(&b, ` number:denominator-value="%d"`, denomValue)
+		}
+		b.WriteString("/>")
+		return odsDataStyleSection{kind: "number-style", body: b.String()}, true
+	}
+	dateMode := format.IsDatePattern(sec) || hasElapsedFormatToken(sec)
 	toks := disambiguateMinuteTokens(tokenizeExcelFormat(sec, dateMode))
 
 	var body strings.Builder
@@ -993,6 +1696,7 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 	hasText := false
 	hasDatePart := false
 	hasTimePart := false
+	hasElapsed := false
 
 	for _, tok := range toks {
 		switch tok.kind {
@@ -1005,26 +1709,11 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 			body.WriteString("<number:text>%</number:text>")
 		case 'T':
 			hasText = true
+			body.WriteString("<number:text-content/>")
 		case 'n':
 			hasNum = true
-			grouping := strings.Contains(tok.pat, ",")
-			cleaned := strings.ReplaceAll(tok.pat, ",", "")
-			intPart, fracPart, hasDot := strings.Cut(cleaned, ".")
-			decimals := 0
-			if hasDot {
-				decimals = len(fracPart)
-			}
-			minInt := 0
-			for i := 0; i < len(intPart); i++ {
-				if intPart[i] == '0' || intPart[i] == '?' {
-					minInt++
-				}
-			}
-			body.WriteString(fmt.Sprintf(`<number:number number:decimal-places="%d" number:min-integer-digits="%d"`, decimals, minInt))
-			if grouping {
-				body.WriteString(` number:grouping="true"`)
-			}
-			body.WriteString("/>")
+			grouping, minInt, minDec, decimals := parseExcelNumberPattern(tok.pat)
+			body.WriteString(numberElementXML(grouping, minInt, minDec, decimals))
 		case 'y':
 			hasDatePart = true
 			style := "long"
@@ -1033,6 +1722,16 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 			}
 			body.WriteString(`<number:year number:style="` + style + `"/>`)
 		case 'm':
+			if tok.elapsed {
+				hasTimePart = true
+				hasElapsed = true
+				style := "short"
+				if tok.n >= 2 {
+					style = "long"
+				}
+				body.WriteString(`<number:minutes number:style="` + style + `"/>`)
+				break
+			}
 			hasDatePart = true
 			switch {
 			case tok.n >= 3:
@@ -1060,6 +1759,9 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 			}
 		case 'h':
 			hasTimePart = true
+			if tok.elapsed {
+				hasElapsed = true
+			}
 			style := "short"
 			if tok.n >= 2 {
 				style = "long"
@@ -1067,6 +1769,9 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 			body.WriteString(`<number:hours number:style="` + style + `"/>`)
 		case 'i':
 			hasTimePart = true
+			if tok.elapsed {
+				hasElapsed = true
+			}
 			style := "short"
 			if tok.n >= 2 {
 				style = "long"
@@ -1074,6 +1779,9 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 			body.WriteString(`<number:minutes number:style="` + style + `"/>`)
 		case 's':
 			hasTimePart = true
+			if tok.elapsed {
+				hasElapsed = true
+			}
 			style := "short"
 			if tok.n >= 2 {
 				style = "long"
@@ -1099,16 +1807,20 @@ func excelFormatToODSDataStyle(pattern, name string) (string, bool) {
 		kind = "percentage-style"
 	case hasText && !hasNum:
 		kind = "text-style"
-		body.Reset()
-		body.WriteString("<number:text-content/>")
 	case hasNum:
 		kind = "number-style"
 	default:
-		return "", false
+		if body.Len() == 0 {
+			return odsDataStyleSection{}, false
+		}
+		kind = "number-style"
 	}
 	if body.Len() == 0 {
-		return "", false
+		return odsDataStyleSection{}, false
 	}
-	return fmt.Sprintf(`<number:%s style:name="%s">%s</number:%s>`,
-		kind, escXML(name), body.String(), kind), true
+	section := odsDataStyleSection{kind: kind, body: body.String()}
+	if hasElapsed && kind == "time-style" {
+		section.rootAttrs = ` number:truncate-on-overflow="false"`
+	}
+	return section, true
 }

@@ -2,6 +2,8 @@ package ods
 
 import (
 	"fmt"
+	"net/url"
+	"path"
 	"strconv"
 	"strings"
 
@@ -107,9 +109,26 @@ func excelFormulaToOpenFormula(src string) (string, error) {
 			}
 			b.WriteString(s[i:end])
 			i = end
+		case c == '[':
+			if end, book, sheet, ref, ok := parseUnquotedExternalReference(s, i); ok {
+				b.WriteString(excelExternalToODS(book, sheet, ref))
+				i = end
+				continue
+			}
+			b.WriteByte(c)
+			i++
 		case c == '\'':
-			if end, sheet, ref, ok := parseQuotedSheetReference(s, i); ok {
-				b.WriteString(excelReferenceToODS(sheet, ref))
+			if end, book, sheet, ref, ok := parseQuotedExternalReference(s, i); ok {
+				b.WriteString(excelExternalToODS(book, sheet, ref))
+				i = end
+				continue
+			}
+			if end, sheet, sheet2, hasSpan, ref, ok := parseQuotedSheetSpanReference(s, i); ok {
+				if hasSpan {
+					b.WriteString(excelReferenceToODSSpan(sheet, sheet2, ref))
+				} else {
+					b.WriteString(excelReferenceToODS(sheet, ref))
+				}
 				i = end
 				continue
 			}
@@ -122,8 +141,12 @@ func excelFormulaToOpenFormula(src string) (string, error) {
 			b.WriteString(s[i:end])
 			i = end
 		case isFormulaIdentStart(c):
-			if end, sheet, ref, ok := parseUnquotedSheetReference(s, i); ok {
-				b.WriteString(excelReferenceToODS(sheet, ref))
+			if end, sheet, sheet2, hasSpan, ref, ok := parseUnquotedSheetSpanReference(s, i); ok {
+				if hasSpan {
+					b.WriteString(excelReferenceToODSSpan(sheet, sheet2, ref))
+				} else {
+					b.WriteString(excelReferenceToODS(sheet, ref))
+				}
 				i = end
 				continue
 			}
@@ -220,9 +243,46 @@ func scanBracket(s string, i int) (int, string, bool) {
 }
 
 // odsReferenceToExcel converts the content of an ODS reference bracket, such
-// as ".A1:.B2" or "$Sheet2.$A$1", into Excel A1 notation.
+// as ".A1:.B2", "$Sheet2.$A$1", "['file:///Book.ods'#$Sheet.A1]", or a 3-D
+// span "$Sheet2.A1:$Sheet3.B1", into Excel A1 notation.
 func odsReferenceToExcel(content string) (string, error) {
 	content = strings.TrimSpace(content)
+	if hash := indexOutsideQuotes(content, '#'); hash >= 0 {
+		bookPart := strings.TrimSpace(content[:hash])
+		rest := strings.TrimSpace(content[hash+1:])
+		book := parseODSExternalBook(bookPart)
+		if book == "" || rest == "" {
+			return "", fmt.Errorf("ods: invalid reference [%s]", content)
+		}
+		parts := splitOutsideQuotes(rest, ':')
+		switch len(parts) {
+		case 1:
+			ep, err := parseODSEndpoint(parts[0])
+			if err != nil {
+				return "", err
+			}
+			return formatExcelExternalRef(book, ep.sheet, ep.ref), nil
+		case 2:
+			a, err := parseODSEndpoint(parts[0])
+			if err != nil {
+				return "", err
+			}
+			b, err := parseODSEndpoint(parts[1])
+			if err != nil {
+				return "", err
+			}
+			sheet := a.sheet
+			if b.sheet != "" && sheet != "" && !strings.EqualFold(sheet, b.sheet) {
+				return "", fmt.Errorf("ods: external range spans sheets %q and %q", sheet, b.sheet)
+			}
+			if sheet == "" {
+				sheet = b.sheet
+			}
+			return formatExcelExternalRef(book, sheet, a.ref+":"+b.ref), nil
+		default:
+			return "", fmt.Errorf("ods: invalid reference [%s]", content)
+		}
+	}
 	parts := splitOutsideQuotes(content, ':')
 	switch len(parts) {
 	case 1:
@@ -240,10 +300,14 @@ func odsReferenceToExcel(content string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		sheet := a.sheet
-		if b.sheet != "" && sheet != "" && !strings.EqualFold(sheet, b.sheet) {
-			return "", fmt.Errorf("ods: range spans sheets %q and %q", sheet, b.sheet)
+		if a.sheet != "" && b.sheet != "" && !strings.EqualFold(a.sheet, b.sheet) {
+			ref := a.ref
+			if !strings.EqualFold(a.ref, b.ref) {
+				ref = a.ref + ":" + b.ref
+			}
+			return formatExcelSheetSpanRef(a.sheet, b.sheet, ref), nil
 		}
+		sheet := a.sheet
 		if sheet == "" {
 			sheet = b.sheet
 		}
@@ -251,6 +315,88 @@ func odsReferenceToExcel(content string) (string, error) {
 	default:
 		return "", fmt.Errorf("ods: invalid reference [%s]", content)
 	}
+}
+
+func indexOutsideQuotes(s string, target byte) int {
+	inQuote := false
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\'' {
+			if inQuote {
+				if i+1 < len(s) && s[i+1] == '\'' {
+					i++
+					continue
+				}
+				inQuote = false
+			} else {
+				inQuote = true
+			}
+			continue
+		}
+		if !inQuote && s[i] == target {
+			return i
+		}
+	}
+	return -1
+}
+
+// parseODSExternalBook extracts the workbook file name from an OpenFormula
+// external-reference target such as 'file:///tmp/Book1.ods'.
+func parseODSExternalBook(s string) string {
+	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(strings.TrimPrefix(s, "$"))
+	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
+		s = unquoteSingle(s)
+	}
+	if s == "" {
+		return ""
+	}
+	decoded := s
+	if u, err := url.Parse(s); err == nil && u.Path != "" {
+		decoded = u.Path
+	}
+	if unesc, err := url.PathUnescape(decoded); err == nil {
+		decoded = unesc
+	}
+	base := path.Base(strings.ReplaceAll(decoded, "\\", "/"))
+	if base == "." || base == "/" || base == "" {
+		base = path.Base(s)
+	}
+	return base
+}
+
+func formatExcelExternalRef(book, sheet, ref string) string {
+	book = strings.TrimSpace(book)
+	sheet = strings.TrimSpace(sheet)
+	if sheet == "" {
+		return "[" + book + "]!" + ref
+	}
+	if excelSheetSimple(sheet) && excelBookSimple(book) {
+		return "[" + book + "]" + sheet + "!" + ref
+	}
+	escSheet := strings.ReplaceAll(sheet, "'", "''")
+	escBook := strings.ReplaceAll(book, "'", "''")
+	return "'[" + escBook + "]" + escSheet + "'!" + ref
+}
+
+func excelBookSimple(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func formatExcelSheetSpanRef(first, second, ref string) string {
+	if excelSheetSimple(first) && excelSheetSimple(second) {
+		return first + ":" + second + "!" + ref
+	}
+	esc := func(s string) string { return strings.ReplaceAll(s, "'", "''") }
+	return "'" + esc(first) + ":" + esc(second) + "'!" + ref
 }
 
 type odsEndpoint struct {
@@ -374,20 +520,52 @@ func formatExcelRef(sheet, ref string) string {
 }
 
 func quoteExcelSheet(name string) string {
-	simple := name != "" && !(name[0] >= '0' && name[0] <= '9')
-	if simple {
-		for i := 0; i < len(name); i++ {
-			c := name[i]
-			if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.') {
-				simple = false
-				break
-			}
-		}
-	}
-	if simple {
+	if excelSheetSimple(name) {
 		return name
 	}
 	return "'" + strings.ReplaceAll(name, "'", "''") + "'"
+}
+
+func excelSheetSimple(name string) bool {
+	if name == "" || (name[0] >= '0' && name[0] <= '9') {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.') {
+			return false
+		}
+	}
+	return true
+}
+
+// excelReferenceToODSSpan renders an Excel 3-D sheet-span reference
+// (Sheet1:Sheet3!A1:B2) as an OpenFormula bracket reference.
+func excelReferenceToODSSpan(first, second, ref string) string {
+	parts := strings.Split(ref, ":")
+	firstPrefix := "$" + quoteODSSheet(first)
+	secondPrefix := "$" + quoteODSSheet(second)
+	if len(parts) == 1 {
+		return "[" + firstPrefix + "." + parts[0] + ":" + secondPrefix + "." + parts[0] + "]"
+	}
+	return "[" + firstPrefix + "." + parts[0] + ":" + secondPrefix + "." + parts[1] + "]"
+}
+
+// excelExternalToODS renders an Excel external workbook reference
+// ([Book.xlsx]Sheet!A1:B2) as an OpenFormula bracket reference.
+func excelExternalToODS(book, sheet, ref string) string {
+	book = strings.TrimSpace(book)
+	bookURL := book
+	if !strings.Contains(bookURL, "://") {
+		bookURL = "file:///" + strings.TrimPrefix(bookURL, "/")
+	}
+	quoteURL := "'" + strings.ReplaceAll(bookURL, "'", "''") + "'"
+	sheetPart := "$" + quoteODSSheet(sheet)
+	parts := strings.SplitN(ref, ":", 2)
+	if len(parts) == 1 {
+		return "[" + quoteURL + "#" + sheetPart + "." + parts[0] + "]"
+	}
+	return "[" + quoteURL + "#" + sheetPart + "." + parts[0] + ":." + parts[1] + "]"
 }
 
 func quoteODSSheet(name string) string {
@@ -556,46 +734,190 @@ func parseExcelReference(s string, i int) (int, string, bool) {
 	return first.end, first.text, true
 }
 
-func parseQuotedSheetReference(s string, i int) (end int, sheet, ref string, ok bool) {
+func parseUnquotedExternalReference(s string, i int) (end int, book, sheet, ref string, ok bool) {
+	if i >= len(s) || s[i] != '[' {
+		return 0, "", "", "", false
+	}
+	closeRel := strings.IndexByte(s[i+1:], ']')
+	if closeRel <= 0 {
+		return 0, "", "", "", false
+	}
+	bookEnd := i + 1 + closeRel
+	book = s[i+1 : bookEnd]
+	j := bookEnd + 1
+	sheetStart := j
+	for j < len(s) {
+		c := s[j]
+		if c == '!' {
+			break
+		}
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.') {
+			return 0, "", "", "", false
+		}
+		j++
+	}
+	if j >= len(s) || j == sheetStart {
+		return 0, "", "", "", false
+	}
+	sheet = s[sheetStart:j]
+	refEnd, refText, ok := parseExcelReference(s, j+1)
+	if !ok {
+		return 0, "", "", "", false
+	}
+	return refEnd, book, sheet, refText, true
+}
+
+func parseQuotedExternalReference(s string, i int) (end int, book, sheet, ref string, ok bool) {
 	qend, ok := scanQuoted(s, i, '\'')
 	if !ok {
-		return 0, "", "", false
+		return 0, "", "", "", false
+	}
+	content := unquoteSingle(s[i:qend])
+	open := strings.IndexByte(content, '[')
+	if open < 0 {
+		return 0, "", "", "", false
+	}
+	closeRel := strings.IndexByte(content[open+1:], ']')
+	if closeRel < 0 {
+		return 0, "", "", "", false
+	}
+	book = content[open+1 : open+1+closeRel]
+	sheet = content[open+1+closeRel+1:]
+	if book == "" || sheet == "" {
+		return 0, "", "", "", false
 	}
 	j := qend
 	for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
 		j++
 	}
 	if j >= len(s) || s[j] != '!' {
-		return 0, "", "", false
+		return 0, "", "", "", false
 	}
 	refEnd, refText, ok := parseExcelReference(s, j+1)
 	if !ok {
-		return 0, "", "", false
+		return 0, "", "", "", false
 	}
-	return refEnd, unquoteSingle(s[i:qend]), refText, true
+	return refEnd, book, sheet, refText, true
 }
 
-func parseUnquotedSheetReference(s string, i int) (end int, sheet, ref string, ok bool) {
+func parseQuotedSheetSpanReference(s string, i int) (end int, sheet, sheet2 string, hasSpan bool, ref string, ok bool) {
+	qend, ok := scanQuoted(s, i, '\'')
+	if !ok {
+		return 0, "", "", false, "", false
+	}
+	first := unquoteSingle(s[i:qend])
+	j := qend
+	for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+		j++
+	}
+	if j < len(s) && s[j] == ':' {
+		j++
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+			j++
+		}
+		var second string
+		if j < len(s) && s[j] == '\'' {
+			qend2, ok2 := scanQuoted(s, j, '\'')
+			if !ok2 {
+				return 0, "", "", false, "", false
+			}
+			second = unquoteSingle(s[j:qend2])
+			j = qend2
+		} else {
+			start := j
+			for j < len(s) && (isASCIILetter(s[j]) || (s[j] >= '0' && s[j] <= '9') || s[j] == '_' || s[j] == '.') {
+				j++
+			}
+			if j == start {
+				return 0, "", "", false, "", false
+			}
+			second = s[start:j]
+		}
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+			j++
+		}
+		if j >= len(s) || s[j] != '!' {
+			return 0, "", "", false, "", false
+		}
+		refEnd, refText, ok2 := parseExcelReference(s, j+1)
+		if !ok2 {
+			return 0, "", "", false, "", false
+		}
+		return refEnd, first, second, true, refText, true
+	}
+	if j >= len(s) || s[j] != '!' {
+		return 0, "", "", false, "", false
+	}
+	if colon := strings.IndexByte(first, ':'); colon > 0 && colon < len(first)-1 {
+		refEnd, refText, ok2 := parseExcelReference(s, j+1)
+		if !ok2 {
+			return 0, "", "", false, "", false
+		}
+		return refEnd, first[:colon], first[colon+1:], true, refText, true
+	}
+	refEnd, refText, ok2 := parseExcelReference(s, j+1)
+	if !ok2 {
+		return 0, "", "", false, "", false
+	}
+	return refEnd, first, "", false, refText, true
+}
+
+func parseUnquotedSheetSpanReference(s string, i int) (end int, sheet, sheet2 string, hasSpan bool, ref string, ok bool) {
 	j := i
 	if j >= len(s) || !(isASCIILetter(s[j]) || s[j] == '_') {
-		return 0, "", "", false
+		return 0, "", "", false, "", false
 	}
 	j++
 	for j < len(s) && (isASCIILetter(s[j]) || (s[j] >= '0' && s[j] <= '9') || s[j] == '_' || s[j] == '.') {
 		j++
 	}
-	sheet = s[i:j]
+	first := s[i:j]
 	for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
 		j++
 	}
+	if j < len(s) && s[j] == ':' {
+		j++
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+			j++
+		}
+		var second string
+		if j < len(s) && s[j] == '\'' {
+			qend, ok2 := scanQuoted(s, j, '\'')
+			if !ok2 {
+				return 0, "", "", false, "", false
+			}
+			second = unquoteSingle(s[j:qend])
+			j = qend
+		} else {
+			start := j
+			for j < len(s) && (isASCIILetter(s[j]) || (s[j] >= '0' && s[j] <= '9') || s[j] == '_' || s[j] == '.') {
+				j++
+			}
+			if j == start {
+				return 0, "", "", false, "", false
+			}
+			second = s[start:j]
+		}
+		for j < len(s) && (s[j] == ' ' || s[j] == '\t') {
+			j++
+		}
+		if j >= len(s) || s[j] != '!' {
+			return 0, "", "", false, "", false
+		}
+		refEnd, refText, ok2 := parseExcelReference(s, j+1)
+		if !ok2 {
+			return 0, "", "", false, "", false
+		}
+		return refEnd, first, second, true, refText, true
+	}
 	if j >= len(s) || s[j] != '!' {
-		return 0, "", "", false
+		return 0, "", "", false, "", false
 	}
-	refEnd, refText, ok := parseExcelReference(s, j+1)
-	if !ok {
-		return 0, "", "", false
+	refEnd, refText, ok2 := parseExcelReference(s, j+1)
+	if !ok2 {
+		return 0, "", "", false, "", false
 	}
-	return refEnd, sheet, refText, true
+	return refEnd, first, "", false, refText, true
 }
 
 // excelReferenceToODS renders an Excel reference as an OpenFormula bracket
