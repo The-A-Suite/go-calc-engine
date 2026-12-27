@@ -116,6 +116,12 @@ func (l *styleLayer) applyTo(dst *engine.CellStyleSpec) {
 	if l.set["borderRight"] {
 		dst.Borders.Right = l.spec.Borders.Right
 	}
+	if l.set["unlocked"] {
+		dst.Unlocked = l.spec.Unlocked
+	}
+	if l.set["hidden"] {
+		dst.Hidden = l.spec.Hidden
+	}
 }
 
 type odsStyleRecord struct {
@@ -442,6 +448,15 @@ func applyTableCellProps(layer *styleLayer, attrs map[string]string) {
 		if layer.spec.VAlign != "" {
 			layer.set["vAlign"] = true
 		}
+	}
+	if v, ok := attrs["cell-protect"]; ok {
+		u := strings.ToLower(strings.TrimSpace(v))
+		protected := u == "protected" || strings.Contains(u, "protected ") || strings.Contains(u, "protected-")
+		hidden := strings.Contains(u, "formula-hidden") || u == "hidden"
+		layer.spec.Unlocked = !protected
+		layer.spec.Hidden = hidden
+		layer.set["unlocked"] = true
+		layer.set["hidden"] = true
 	}
 }
 

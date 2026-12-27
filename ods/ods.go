@@ -8,8 +8,9 @@
 // cell styles (fonts, fill, alignment, borders, and single- or multi-section
 // number/date formats including fractions, scientific, and elapsed time),
 // cell comments, rich-text runs, defined names, database ranges (tables),
-// content validations, conditional formatting (calcext), and sheet protection
-// metadata. Save/Write/Marshal emit a complete ODF 1.3 package (mimetype,
+// content validations, conditional formatting (calcext: cell/text/top-bottom/
+// average/duplicate/color-scale/data-bar/icon-set/date-is), and sheet/cell
+// protection metadata. Save/Write/Marshal emit a complete ODF 1.3 package (mimetype,
 // manifest, content.xml, styles.xml, meta.xml) from a workbook snapshot,
 // translating structured table references and formulas back to OpenFormula and
 // serializing cell values and modeled features. Unmodeled package parts and

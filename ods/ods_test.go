@@ -824,6 +824,27 @@ func TestODSRoundTripFeatures(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 6, R2: 2, C2: 6,
+		Type: engine.ConditionalIconSet,
+		IconSet: &engine.IconSetRule{
+			IconSet: "3TrafficLights1", ShowValue: false, Reverse: true, Percent: true,
+			Thresholds: []engine.IconThreshold{
+				{Type: "percent", Value: "0"},
+				{Type: "percent", Value: "33"},
+				{Type: "percent", Value: "67"},
+			},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetConditionalFormat(engine.ConditionalFormat{
+		Sheet: 0, R1: 0, C1: 7, R2: 2, C2: 7,
+		Type: engine.ConditionalTimePeriod, TimePeriod: "lastMonth",
+		Style: engine.ConditionalFormatStyle{FillColor: "#FFCCCC", Bold: true},
+	}); err != nil {
+		t.Fatal(err)
+	}
 	opts := engine.DefaultSheetProtectionOptions()
 	opts.FormatCells = false
 	opts.SelectLockedCells = true
@@ -842,6 +863,15 @@ func TestODSRoundTripFeatures(t *testing.T) {
 		if _, err := wb.SetCellStyleSpec(c, engine.CellStyleSpec{NumberFormat: f}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := wb.SetCellStyleSpec(coord(0, 13, 0), engine.CellStyleSpec{Unlocked: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetCellStyleSpec(coord(0, 13, 1), engine.CellStyleSpec{Hidden: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wb.SetCellStyleSpec(coord(0, 13, 2), engine.CellStyleSpec{Unlocked: true, Hidden: true}); err != nil {
+		t.Fatal(err)
 	}
 
 	data, err := Marshal(wb)
@@ -906,7 +936,7 @@ func TestODSRoundTripFeatures(t *testing.T) {
 		t.Fatalf("whole validation = %+v", whole)
 	}
 	cfs := back.ConditionalFormats()
-	if len(cfs) != 7 {
+	if len(cfs) != 9 {
 		t.Fatalf("conditional formats (%d) = %+v", len(cfs), cfs)
 	}
 	byCFType := map[engine.ConditionalFormatType]engine.ConditionalFormat{}
@@ -942,6 +972,18 @@ func TestODSRoundTripFeatures(t *testing.T) {
 	if cf := byCFType[engine.ConditionalAboveAverage]; !cf.BelowAverage || !cf.Style.Italic {
 		t.Fatalf("aboveAverage cf = %+v", cf)
 	}
+	if cf := byCFType[engine.ConditionalIconSet]; cf.IconSet == nil ||
+		cf.IconSet.IconSet != "3TrafficLights1" || cf.IconSet.ShowValue || !cf.IconSet.Reverse ||
+		!cf.IconSet.Percent || len(cf.IconSet.Thresholds) != 3 ||
+		cf.IconSet.Thresholds[1].Type != "percent" || cf.IconSet.Thresholds[1].Value != "33" ||
+		cf.R1 != 0 || cf.C1 != 6 || cf.R2 != 2 || cf.C2 != 6 {
+		t.Fatalf("iconSet cf = %+v / %+v", cf, cf.IconSet)
+	}
+	if cf := byCFType[engine.ConditionalTimePeriod]; cf.TimePeriod != "lastMonth" ||
+		cf.Style.FillColor != "#FFCCCC" || !cf.Style.Bold ||
+		cf.R1 != 0 || cf.C1 != 7 || cf.R2 != 2 || cf.C2 != 7 {
+		t.Fatalf("timePeriod cf = %+v", cf)
+	}
 	if !back.SheetProtected(0) {
 		t.Fatal("sheet protection not preserved")
 	}
@@ -959,6 +1001,15 @@ func TestODSRoundTripFeatures(t *testing.T) {
 			t.Errorf("format %q round-trip = %+v (ok=%v)", f, spec, ok)
 		}
 	}
+	if spec, ok := back.StyleSpecAt(coord(0, 13, 0)); !ok || !spec.Unlocked || spec.Hidden {
+		t.Errorf("unlocked cell style = %+v (ok=%v)", spec, ok)
+	}
+	if spec, ok := back.StyleSpecAt(coord(0, 13, 1)); !ok || spec.Unlocked || !spec.Hidden {
+		t.Errorf("hidden-formula cell style = %+v (ok=%v)", spec, ok)
+	}
+	if spec, ok := back.StyleSpecAt(coord(0, 13, 2)); !ok || !spec.Unlocked || !spec.Hidden {
+		t.Errorf("unlocked hidden cell style = %+v (ok=%v)", spec, ok)
+	}
 	if _, err := back.Calculate(); err != nil {
 		t.Fatal(err)
 	}
@@ -972,7 +1023,7 @@ func TestODSRoundTripFeatures(t *testing.T) {
 		t.Fatalf("second Read: %v", err)
 	}
 	if len(back2.Comments()) != 1 || len(back2.Names()) != 3 || len(back2.Tables()) != 1 ||
-		len(back2.DataValidations()) != 2 || len(back2.ConditionalFormats()) != 7 || !back2.SheetProtected(0) {
+		len(back2.DataValidations()) != 2 || len(back2.ConditionalFormats()) != 9 || !back2.SheetProtected(0) {
 		t.Fatalf("second round-trip lost features: comments=%d names=%d tables=%d dv=%d cf=%d protected=%v",
 			len(back2.Comments()), len(back2.Names()), len(back2.Tables()),
 			len(back2.DataValidations()), len(back2.ConditionalFormats()), back2.SheetProtected(0))

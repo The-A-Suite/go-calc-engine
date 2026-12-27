@@ -224,8 +224,49 @@ func (ctx *writeContext) conditionalFormatSnippet(cf engine.ConditionalFormat, s
 			`" calcext:type="` + escXML(calcextBoundTypeToODS(maxType)) + `"/>`)
 		b.WriteString(`</calcext:data-bar></calcext:conditional-format>`)
 		return b.String()
-	case engine.ConditionalIconSet, engine.ConditionalTimePeriod:
-		return ""
+	case engine.ConditionalIconSet:
+		if cf.IconSet == nil {
+			return ""
+		}
+		rule := cf.IconSet
+		iconSet := strings.TrimSpace(rule.IconSet)
+		if iconSet == "" {
+			iconSet = "3TrafficLights1"
+		}
+		var b strings.Builder
+		b.WriteString(head)
+		b.WriteString(`<calcext:icon-set calcext:icon-set-type="` + escXML(iconSet) + `"`)
+		if rule.Reverse {
+			b.WriteString(` calcext:reverse="true"`)
+		}
+		if rule.Percent {
+			b.WriteString(` calcext:percent="true"`)
+		}
+		b.WriteString(`>`)
+		for i, th := range rule.Thresholds {
+			b.WriteString(`<calcext:formatting-entry`)
+			if i == 0 && !rule.ShowValue {
+				b.WriteString(` calcext:show-value="false"`)
+			}
+			b.WriteString(` calcext:value="` + escXML(th.Value) + `" calcext:type="` +
+				escXML(calcextBoundTypeToODS(th.Type)) + `"/>`)
+		}
+		b.WriteString(`</calcext:icon-set></calcext:conditional-format>`)
+		return b.String()
+	case engine.ConditionalTimePeriod:
+		date := calcextDateIsName(cf.TimePeriod)
+		if date == "" {
+			return ""
+		}
+		styleName := ctx.sb.cfStyle(cf.Style)
+		var b strings.Builder
+		b.WriteString(head)
+		b.WriteString(`<calcext:date-is`)
+		if styleName != "" {
+			b.WriteString(` calcext:style="` + escXML(styleName) + `"`)
+		}
+		b.WriteString(` calcext:date="` + date + `"/></calcext:conditional-format>`)
+		return b.String()
 	}
 	value, ok := calcextConditionValue(cf)
 	if !ok {

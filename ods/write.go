@@ -339,6 +339,16 @@ func cellPropsXML(spec engine.CellStyleSpec) string {
 	case "bottom":
 		attrs = append(attrs, `style:vertical-align="bottom"`)
 	}
+	if spec.Unlocked || spec.Hidden {
+		switch {
+		case spec.Unlocked && spec.Hidden:
+			attrs = append(attrs, `style:cell-protect="formula-hidden"`)
+		case spec.Unlocked:
+			attrs = append(attrs, `style:cell-protect="none"`)
+		default:
+			attrs = append(attrs, `style:cell-protect="protected formula-hidden"`)
+		}
+	}
 	if len(attrs) == 0 {
 		return ""
 	}

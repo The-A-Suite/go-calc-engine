@@ -1189,6 +1189,59 @@ func parseConditionalFormatsNode(node *xmlNode, reg *styleRegistry, sheet uint16
 					rule.MaxType = "max"
 				}
 				cf.DataBar = rule
+			case "icon-set":
+				cf.Type = engine.ConditionalIconSet
+				ia := attrMap(cond.Attrs)
+				rule := &engine.IconSetRule{
+					IconSet:   strings.TrimSpace(ia["icon-set-type"]),
+					ShowValue: true,
+				}
+				if v, ok := ia["show-value"]; ok {
+					rule.ShowValue = truthy(v)
+				}
+				if v, ok := ia["reverse"]; ok {
+					rule.Reverse = truthy(v)
+				}
+				if v, ok := ia["percent"]; ok {
+					rule.Percent = truthy(v)
+				}
+				for _, e := range cond.Children {
+					if e.Name.Local != "formatting-entry" {
+						continue
+					}
+					ea := attrMap(e.Attrs)
+					if v, ok := ea["show-value"]; ok {
+						rule.ShowValue = truthy(v)
+					}
+					rule.Thresholds = append(rule.Thresholds, engine.IconThreshold{
+						Type:  convCalcextBoundType(ea["type"]),
+						Value: ea["value"],
+					})
+				}
+				if strings.TrimSpace(rule.IconSet) == "" {
+					rule.IconSet = "3TrafficLights1"
+				}
+				cf.IconSet = rule
+			case "date-is":
+				cf.Type = engine.ConditionalTimePeriod
+				da := attrMap(cond.Attrs)
+				styleName := da["style"]
+				if styleName == "" {
+					styleName = da["apply-style-name"]
+				}
+				if spec, ok := reg.resolveCellStyle(styleName); ok {
+					cf.Style = engine.ConditionalFormatStyle{
+						FontColor: spec.FontColor,
+						FillColor: spec.FillColor,
+						Bold:      spec.Bold,
+						Italic:    spec.Italic,
+						Underline: spec.Underline,
+					}
+				}
+				cf.TimePeriod = parseCalcextDateIs(da["date"])
+				if cf.TimePeriod == "" {
+					continue
+				}
 			default:
 				continue
 			}
@@ -1375,6 +1428,53 @@ func parseCalcextCondition(value string, cf *engine.ConditionalFormat) bool {
 		return cf.Formula1 != ""
 	}
 	return false
+}
+
+var calcextTimePeriods = map[string]string{
+	"today":       "today",
+	"yesterday":   "yesterday",
+	"tomorrow":    "tomorrow",
+	"last-7-days": "last7Days",
+	"last7days":   "last7Days",
+	"this-week":   "thisWeek",
+	"last-week":   "lastWeek",
+	"next-week":   "nextWeek",
+	"this-month":  "thisMonth",
+	"last-month":  "lastMonth",
+	"next-month":  "nextMonth",
+	"this-year":   "thisYear",
+	"last-year":   "lastYear",
+}
+
+var calcextTimePeriodNames = map[string]string{
+	"today":     "today",
+	"yesterday": "yesterday",
+	"tomorrow":  "tomorrow",
+	"last7Days": "last-7-days",
+	"thisWeek":  "this-week",
+	"lastWeek":  "last-week",
+	"nextWeek":  "next-week",
+	"thisMonth": "this-month",
+	"lastMonth": "last-month",
+	"nextMonth": "next-month",
+	"thisYear":  "this-year",
+	"lastYear":  "last-year",
+}
+
+func parseCalcextDateIs(s string) string {
+	key := strings.ToLower(strings.TrimSpace(s))
+	key = strings.ReplaceAll(key, "_", "-")
+	if v, ok := calcextTimePeriods[key]; ok {
+		return v
+	}
+	return ""
+}
+
+func calcextDateIsName(period string) string {
+	if v, ok := calcextTimePeriodNames[strings.TrimSpace(period)]; ok {
+		return v
+	}
+	return ""
 }
 
 func calcextConditionValue(cf engine.ConditionalFormat) (string, bool) {

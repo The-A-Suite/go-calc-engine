@@ -68,6 +68,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | Imported style cache (per-lookup styles.xml parse fix) | `1.20.1` |
 | CSV/TSV, ODS, and XLS codecs + XLSM macro preservation | `1.21.0` |
 | ODS feature fidelity, formula spans/external/structured refs, multi-section number formats | `1.22.0` |
+| ODS icon-set/time-period conditional formats and cell-protection metadata | `1.23.0` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.
