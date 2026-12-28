@@ -32,6 +32,13 @@ var (
 func (wb *Workbook) PasteSpecial(sheet uint16, r1, c1, r2, c2 uint32, dst cell.Coord, opts PasteOptions) error {
 	wb.mu.Lock()
 	defer wb.mu.Unlock()
+	return wb.pasteSpecialLocked(sheet, r1, c1, r2, c2, dst, opts, true)
+}
+
+// pasteSpecialLocked implements PasteSpecial with the workbook lock held.
+// record=false is used by the paste undo command's redo closure to re-apply
+// the paste from the (restored) source range without recording another command.
+func (wb *Workbook) pasteSpecialLocked(sheet uint16, r1, c1, r2, c2 uint32, dst cell.Coord, opts PasteOptions, record bool) error {
 	if int(sheet) >= len(wb.sheets) {
 		return fmt.Errorf("engine: sheet %d does not exist", sheet)
 	}
@@ -70,9 +77,28 @@ func (wb *Workbook) PasteSpecial(sheet uint16, r1, c1, r2, c2 uint32, dst cell.C
 	for _, item := range content {
 		byCoord[item.coord] = item
 	}
-	pre := wb.captureStateLocked()
+	// Column-width copies still fall back to a full-state undo snapshot;
+	// value/formula/format pastes use a sparse destination delta so redo can
+	// re-run the paste without retaining millions of cell snapshots.
+	fullState := opts.ColumnWidths
+	var preState *wbState
+	var delta *pasteDelta
+	if fullState {
+		if record {
+			preState = wb.captureStateLocked()
+		}
+	} else {
+		delta = wb.capturePasteDeltaLocked(dst.Sheet(), dst.Row(), dst.Col(),
+			dst.Row()+destRows-1, dst.Col()+destCols-1, opts.Formats)
+	}
 	rollback := func(err error) error {
-		wb.restoreStateLocked(pre)
+		if fullState {
+			if preState != nil {
+				wb.restoreStateLocked(preState)
+			}
+			return err
+		}
+		wb.undoPasteDeltaLocked(delta)
 		return err
 	}
 	resolver := wb.sheetResolverLocked()
@@ -189,15 +215,41 @@ func (wb *Workbook) PasteSpecial(sheet uint16, r1, c1, r2, c2 uint32, dst cell.C
 			return rollback(err)
 		}
 		wb.markAllDirtyLocked()
-		if _, err := wb.calculateLocked(context.Background()); err != nil {
-			return rollback(err)
+		// Redo re-runs the paste without recording; the undo/redo driver
+		// recalculates immediately after applyPost, so skip the extra pass.
+		if record {
+			if _, err := wb.calculateLocked(context.Background()); err != nil {
+				return rollback(err)
+			}
 		}
 	} else {
 		wb.publishLocked()
 	}
-	if wb.undoEnabled {
-		wb.commitFullEditLocked("Paste", pre)
+	if fullState {
+		if record && wb.undoEnabled {
+			wb.commitFullEditLocked("Paste", preState)
+		} else {
+			wb.maybeAutoCalcLocked()
+		}
+		return nil
 	}
+	if record && wb.undoEnabled {
+		pre := delta.pre
+		srcSheet, sr1, sc1, sr2, sc2 := sheet, r1, c1, r2, c2
+		dstCoord, postOpts := dst, opts
+		cmd := EditCommand{
+			Name:        "Paste",
+			PrePins:     deltaPins(pre),
+			PreSlabPins: deltaSlabPins(pre),
+			preDelta:    pre,
+		}
+		cmd.applyPre = func() { wb.undoPasteDeltaLocked(delta) }
+		cmd.applyPost = func() {
+			_ = wb.pasteSpecialLocked(srcSheet, sr1, sc1, sr2, sc2, dstCoord, postOpts, false)
+		}
+		wb.pushUndoLocked(cmd)
+	}
+	wb.maybeAutoCalcLocked()
 	return nil
 }
 

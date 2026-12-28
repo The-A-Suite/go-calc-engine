@@ -460,3 +460,16 @@ Baseline (engine `v1.26.1`, `/tmp/perf500k`, 16-core/15 GB Linux):
   `TestStyleEditUpdatesCellMetaAndSkipsUnaffectedFormulas`,
   `TestSnapshotSharesFormulaMapUntilFormulasChange`. `go vet`, `go test ./...`,
   and `-race` on engine/storage green; A Sheet bumped to `v1.27.1`.
+- 2026-12-28 — **Follow-up `1.27.2`: sparse undo for `PasteSpecial`** (follow-up
+  candidate from A Sheet section 3). `PasteSpecial` now captures a sparse
+  `pasteDelta` (destination bounds, populated destination cells/styles,
+  merged anchors, spill/CSE records) instead of full workbook-state pre/post
+  snapshots; undo clears the destination rectangle and restores the sparse
+  state, redo re-runs the paste from the restored source without a duplicate
+  calculation, and `ColumnWidths` pastes keep the full-state path. Tests:
+  `TestPasteDeltaUndoRedoExactness`, `TestPasteDeltaRestoresSpillAndMerge`,
+  `TestPasteDeltaSparseUndoRecord` (asserts no full-state snapshot and zero
+  captured pre cells on an empty 50K-row destination),
+  `TestPasteColumnWidthsStillUndoable`. `gofmt`, `go vet`, `go test ./...`,
+  and `go test -race ./storage/... ./engine/...` green; A Sheet bumped to
+  `v1.27.2`.

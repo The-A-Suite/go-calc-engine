@@ -8,11 +8,11 @@ Zero third-party dependencies · deterministic recalculation · real `.xlsx`, `.
 ![Dependencies 0](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![Tests 577](https://img.shields.io/badge/tests-577%20passing-success)
 ![Excel 33/33](https://img.shields.io/badge/Excel%20reopen-33%2F33%20clean-success)
-![Version 1.27.1](https://img.shields.io/badge/version-1.27.1-blue)
+![Version 1.27.2](https://img.shields.io/badge/version-1.27.1-blue)
 ![License PolyForm](https://img.shields.io/badge/license-PolyForm%20Internal%20Use-orange)
 
 > [!NOTE]
-> Current version: **1.27.1**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
+> Current version: **1.27.2**. The public API is pre-2.0 and may change in minor releases. See [`VERSIONING.md`](VERSIONING.md).
 
 ---
 

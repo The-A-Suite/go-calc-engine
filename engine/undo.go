@@ -1283,3 +1283,185 @@ func (wb *Workbook) recalcAfterHistoryLocked() {
 		wb.publishLocked()
 	}
 }
+
+// pasteDelta is a sparse undo record for PasteSpecial. pre holds only the
+// destination cells that were populated (or anchored spill/CSE/validation
+// state) before the paste; the destination rectangle bounds let undo clear
+// every pasted cell, and redo re-runs the paste from the restored source range
+// instead of retaining millions of post-state cell snapshots. Column-width
+// pastes still use a full-state snapshot.
+type pasteDelta struct {
+	sheet     uint16
+	r1, c1    uint32
+	r2, c2    uint32
+	formats   bool
+	pre       *cellDelta
+	preStyles map[cell.Coord]uint32
+}
+
+// cellStateInterestingLocked reports whether a coordinate carries state that
+// must be captured to restore it after a paste (anything beyond an empty
+// unstyled cell).
+func (wb *Workbook) cellStateInterestingLocked(c cell.Coord) bool {
+	if _, ok := wb.formulas[c]; ok {
+		return true
+	}
+	if _, ok := wb.opaqueFormulas[c]; ok {
+		return true
+	}
+	if _, ok := wb.richText[c]; ok {
+		return true
+	}
+	if _, ok := wb.spills[c]; ok {
+		return true
+	}
+	if _, ok := wb.arrayRects[c]; ok {
+		return true
+	}
+	if _, ok := wb.validationIssues[c]; ok {
+		return true
+	}
+	key := storage.MakeTileKey(c.Sheet(), c.Row(), c.Col())
+	if t := wb.tiles[key]; t != nil {
+		if t.Get(c.Row(), c.Col()).Type != cell.TypeEmpty || t.IsGhost(c.Row(), c.Col()) {
+			return true
+		}
+	}
+	return false
+}
+
+// capturePasteDeltaLocked records the sparse pre-state of a paste destination
+// rectangle [r1,c1]-[r2,c2].
+func (wb *Workbook) capturePasteDeltaLocked(sheet uint16, r1, c1, r2, c2 uint32, formats bool) *pasteDelta {
+	d := &pasteDelta{sheet: sheet, r1: r1, c1: c1, r2: r2, c2: c2, formats: formats}
+	seen := make(map[cell.Coord]struct{})
+	var anchors []cell.Coord
+	add := func(c cell.Coord) {
+		if _, ok := seen[c]; ok {
+			return
+		}
+		if !wb.cellStateInterestingLocked(c) {
+			return
+		}
+		seen[c] = struct{}{}
+		anchors = append(anchors, c)
+	}
+	for key, tile := range wb.tiles {
+		if key.Sheet() != sheet || tile == nil {
+			continue
+		}
+		tr1, tr2 := key.TileRow()*storage.TileSize, key.TileRow()*storage.TileSize+storage.TileSize-1
+		tc1, tc2 := key.TileCol()*storage.TileSize, key.TileCol()*storage.TileSize+storage.TileSize-1
+		if tr2 < r1 || tr1 > r2 || tc2 < c1 || tc1 > c2 {
+			continue
+		}
+		baseR := key.TileRow() * storage.TileSize
+		baseC := key.TileCol() * storage.TileSize
+		for idx := 0; idx < storage.CellsPerTile; idx++ {
+			if !tile.IsPopulatedLocal(idx) {
+				continue
+			}
+			row := baseR + uint32(idx/storage.TileSize)
+			col := baseC + uint32(idx%storage.TileSize)
+			if row < r1 || row > r2 || col < c1 || col > c2 {
+				continue
+			}
+			add(cell.MakeCoord(sheet, row, col))
+		}
+	}
+	for c := range wb.formulas {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	for c := range wb.opaqueFormulas {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	for c := range wb.richText {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	for c := range wb.validationIssues {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	for c := range wb.spills {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	for c := range wb.arrayRects {
+		if inRect(sheet, r1, c1, r2, c2, c) {
+			add(c)
+		}
+	}
+	// Merged destination cells write to their anchor, which can sit outside
+	// the pasted rectangle; capture those anchors too.
+	if merges := wb.sheetMeta[sheet].Merges; len(merges) > 0 {
+		for _, m := range merges {
+			if m.R2 < r1 || m.R1 > r2 || m.C2 < c1 || m.C1 > c2 {
+				continue
+			}
+			add(cell.MakeCoord(sheet, m.R1, m.C1))
+		}
+	}
+	d.pre = wb.captureCellDeltaLocked(anchors...)
+	if formats {
+		for coord, style := range wb.cellStyles {
+			if style != 0 && inRect(sheet, r1, c1, r2, c2, coord) {
+				if d.preStyles == nil {
+					d.preStyles = make(map[cell.Coord]uint32)
+				}
+				d.preStyles[coord] = style
+			}
+		}
+	}
+	return d
+}
+
+// undoPasteDeltaLocked restores the pre-paste state of a sparse paste delta.
+func (wb *Workbook) undoPasteDeltaLocked(d *pasteDelta) {
+	if d == nil {
+		return
+	}
+	// Drop spills/CSE arrays created inside the destination rectangle; their
+	// footprints can extend past it.
+	for anchor := range wb.spills {
+		if inRect(d.sheet, d.r1, d.c1, d.r2, d.c2, anchor) {
+			wb.clearSpillLocked(anchor)
+		}
+	}
+	for anchor := range wb.arrayRects {
+		if inRect(d.sheet, d.r1, d.c1, d.r2, d.c2, anchor) {
+			wb.clearArrayRectsLocked(anchor)
+		}
+	}
+	// Empty every pasted cell (merged cells store content at their anchor).
+	for r := d.r1; r <= d.r2; r++ {
+		for c := d.c1; c <= d.c2; c++ {
+			coord := cell.MakeCoord(d.sheet, r, c)
+			wb.setValueLocked(wb.mergeAnchorLocked(coord), cell.NewEmpty())
+		}
+	}
+	wb.applyCellDeltaLocked(d.pre)
+	if d.formats {
+		for coord := range wb.cellStyles {
+			if inRect(d.sheet, d.r1, d.c1, d.r2, d.c2, coord) {
+				delete(wb.cellStyles, coord)
+			}
+		}
+		for coord, style := range d.preStyles {
+			if wb.cellStyles == nil {
+				wb.cellStyles = make(map[cell.Coord]uint32)
+			}
+			wb.cellStyles[coord] = style
+		}
+		wb.markStyleDirtyLocked()
+	}
+	wb.invalidateGraphLocked()
+	wb.markAllDirtyLocked()
+}
