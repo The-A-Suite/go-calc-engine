@@ -137,3 +137,50 @@ func TestCellStyleMetadataFunctions(t *testing.T) {
 		t.Fatalf("snapshot A8 info = %+v", info)
 	}
 }
+
+func TestStyleEditUpdatesCellMetaAndSkipsUnaffectedFormulas(t *testing.T) {
+	wb := New()
+	setText := func(c cell.Coord, s string) {
+		t.Helper()
+		if err := wb.SetValue(c, cell.NewString(wb.Intern(s))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	setText(at(0, 0), "Left")
+	mustSetFormula(t, wb, at(0, 1), `=CELL("prefix",A1)`)
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatal(err)
+	}
+	if v := wb.Get(at(0, 1)); v.Type != cell.TypeString || wb.String(v.Handle) != "'" {
+		t.Fatalf(`CELL("prefix",A1) initial = %+v`, v)
+	}
+	if !wb.hasStyleMetaFormulaLocked() {
+		t.Fatal("CELL formula should mark the workbook as style-metadata sensitive")
+	}
+	wb.SetCalcMode(CalcAuto)
+	if _, err := wb.SetCellStyleSpec(at(0, 0), CellStyleSpec{HAlign: "right"}); err != nil {
+		t.Fatal(err)
+	}
+	if v := wb.Get(at(0, 1)); v.Type != cell.TypeString || wb.String(v.Handle) != `"` {
+		t.Fatalf(`CELL("prefix",A1) after right-align = %+v`, v)
+	}
+
+	// A workbook whose formulas never call CELL does not dirty formulas when
+	// only formatting changes (cached results stay valid).
+	plain := New()
+	mustSetValue(t, plain, at(0, 0), cell.NewNumber(1))
+	mustSetFormula(t, plain, at(0, 1), "=A1+1")
+	if _, err := plain.Calculate(); err != nil {
+		t.Fatal(err)
+	}
+	if plain.hasStyleMetaFormulaLocked() {
+		t.Fatal("plain SUM formula reported as style-metadata sensitive")
+	}
+	if _, err := plain.SetColumnStyle(0, 0, 0, CellStyleSpec{Bold: true}); err != nil {
+		t.Fatal(err)
+	}
+	if plain.dirtyAll {
+		t.Fatal("style-only edit marked the whole workbook dirty without CELL formulas")
+	}
+	wantNumber(t, plain, at(0, 1), 2)
+}

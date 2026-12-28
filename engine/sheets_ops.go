@@ -125,6 +125,7 @@ func (wb *Workbook) DuplicateSheet(sheet uint16, newName string) (uint16, error)
 	for c, id := range wb.formulas {
 		if c.Sheet() == sheet {
 			wb.formulas[cell.MakeCoord(newID, c.Row(), c.Col())] = id
+			wb.invalidatePublishedFormulasLocked()
 		}
 	}
 	for c, id := range wb.opaqueFormulas {

@@ -15,6 +15,7 @@ type compiler struct {
 	tail       bool
 	volatile   bool
 	dynamic    bool
+	styleMeta  bool
 	aggregates AggregateSet
 }
 
@@ -61,6 +62,7 @@ func CompileWithNames(n Node, callable func(string) bool) (*Program, error) {
 	c.prog.Code = append(c.prog.Code, Instruction{Op: OpHalt})
 	c.prog.Volatile = c.volatile
 	c.prog.Dynamic = c.dynamic
+	c.prog.StyleMeta = c.styleMeta
 	c.prog.Aggregates = c.aggregates
 	c.detectFastBinary()
 	return c.prog, nil
@@ -354,6 +356,9 @@ func (c *compiler) compileCall(v *CallNode) error {
 	if dynamicBuiltins[fn.Name] {
 		c.dynamic = true
 	}
+	if fn.Name == "CELL" {
+		c.styleMeta = true
+	}
 	c.aggregates |= aggregateBuiltins[fn.Name]
 	if fn.Lazy {
 		return c.compileLazyCall(uint16(id), v.Name, v.Args)
@@ -474,6 +479,10 @@ func (c *compiler) compileLambda(v *CallNode) error {
 	}
 	sub.prog.Aggregates = sub.aggregates
 	c.aggregates |= sub.aggregates
+	sub.prog.StyleMeta = sub.styleMeta
+	if sub.prog.StyleMeta {
+		c.styleMeta = true
+	}
 	c.prog.Lambdas = append(c.prog.Lambdas, LambdaDef{Params: params, Body: sub.prog})
 	c.emit(OpMakeLambda, uint32(len(c.prog.Lambdas)-1), 0)
 	return nil

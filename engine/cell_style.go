@@ -337,7 +337,7 @@ func (wb *Workbook) SetCellStyleSpec(c cell.Coord, spec CellStyleSpec) (uint32, 
 			delta = &styleDelta{cells: []cellStyleChange{{coord: c, pre: preStyle, post: 0}}}
 		}
 		delete(wb.cellStyles, c)
-		wb.markAllDirtyLocked()
+		wb.markStyleDirtyLocked()
 		wb.publishLocked()
 		wb.commitStyleDeltaLocked("SetCellStyleSpec", delta)
 		return 0, nil
@@ -351,7 +351,7 @@ func (wb *Workbook) SetCellStyleSpec(c cell.Coord, spec CellStyleSpec) (uint32, 
 		}
 	}
 	wb.cellStyles[c] = style
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetCellStyleSpec", delta)
 	return style, nil
@@ -475,7 +475,7 @@ func (wb *Workbook) SetCellStyleSpecRect(sheet uint16, r1, c1, r2, c2 uint32, re
 			wb.cellStyles[a.coord] = a.style
 		}
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetCellStyleSpecRect", delta)
 	return len(assignments), nil
@@ -503,7 +503,7 @@ func (wb *Workbook) SetStyleSpec(style uint32, spec CellStyleSpec) error {
 		wb.styleSpecs = make(map[uint32]CellStyleSpec)
 	}
 	wb.styleSpecs[style] = norm
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("SetStyleSpec", pre)
 	return nil
@@ -622,7 +622,7 @@ func (wb *Workbook) AddBaseStyleSpec(spec CellStyleSpec) (uint32, error) {
 	}
 	wb.baseStyleSpecs[index] = norm
 	wb.importedStyles = nil
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("AddBaseStyleSpec", pre)
 	return index, nil
@@ -647,7 +647,7 @@ func (wb *Workbook) SetBaseStyleSpec(index uint32, spec CellStyleSpec) error {
 	}
 	wb.baseStyleSpecs[index] = norm
 	wb.importedStyles = nil
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("SetBaseStyleSpec", pre)
 	return nil
@@ -744,7 +744,7 @@ func (wb *Workbook) SetNamedCellStyle(style NamedCellStyle) error {
 	if !replaced {
 		wb.namedStyles = append(wb.namedStyles, style.clone())
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("SetNamedCellStyle", pre)
 	return nil
@@ -775,7 +775,7 @@ func (wb *Workbook) DeleteNamedCellStyle(name string) bool {
 	next = append(next, styles[:idx]...)
 	next = append(next, styles[idx+1:]...)
 	wb.namedStyles = next
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitFullEditLocked("DeleteNamedCellStyle", pre)
 	return true

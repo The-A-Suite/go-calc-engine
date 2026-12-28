@@ -167,6 +167,7 @@ func (wb *Workbook) rewriteAllTextsLocked(rewrite textRewriteFunc) error {
 		newFormulas[c] = id
 	}
 	wb.formulas = newFormulas
+	wb.invalidatePublishedFormulasLocked()
 	newOpaque := make(map[cell.Coord]uint32, len(wb.opaqueFormulas))
 	for c, id := range wb.opaqueFormulas {
 		text := wb.in.Get(id)

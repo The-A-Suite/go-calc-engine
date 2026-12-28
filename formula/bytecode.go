@@ -159,6 +159,10 @@ type Program struct {
 	// Aggregates records SUBTOTAL/AGGREGATE calls anywhere in the program
 	// (including LAMBDA bodies) for nested-cell filtering.
 	Aggregates AggregateSet
+	// StyleMeta marks programs that call CELL (including inside LAMBDA
+	// bodies). Only formatting changes can affect their results, so style-only
+	// edits dirty just these programs' cells instead of the whole workbook.
+	StyleMeta bool
 
 	// fastBinary describes a simple `cell op number` program evaluated without
 	// the bytecode dispatch loop (numeric operands only; other values fall

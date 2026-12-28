@@ -802,6 +802,7 @@ func UnmarshalCalcBin(data []byte) (*Workbook, error) {
 			return nil, fmt.Errorf("engine: string interner ceiling exceeded")
 		}
 		wb.formulas[coord] = id
+		wb.invalidatePublishedFormulasLocked()
 	}
 	for _, f := range payload.OpaqueFormulas {
 		coord := cell.MakeCoord(f.Sheet, f.Row, f.Col)

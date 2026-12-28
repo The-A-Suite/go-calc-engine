@@ -17,7 +17,7 @@ func (wb *Workbook) SetStyles(xml []byte, formats []string) {
 	wb.stylesXML = append([]byte(nil), xml...)
 	wb.styleFormats = append([]string(nil), formats...)
 	wb.importedStyles = nil
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.commitFullEditLocked("SetStyles", pre)
 }
 
@@ -38,7 +38,7 @@ func (wb *Workbook) SetCellStyle(c cell.Coord, style uint32) error {
 	} else {
 		wb.cellStyles[c] = style
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.commitFullEditLocked("SetCellStyle", pre)
 	return nil
 }

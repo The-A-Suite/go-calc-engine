@@ -168,7 +168,7 @@ func (wb *Workbook) SetColumnStyle(sheet uint16, c1, c2 uint32, spec CellStyleSp
 		}
 	}
 	applyStyleRange(wb.colStyles, sheet, c1, c2, style)
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return int(uint64(c2) - uint64(c1) + 1), nil
@@ -214,7 +214,7 @@ func (wb *Workbook) SetRowStyle(sheet uint16, r1, r2 uint32, spec CellStyleSpec)
 		}
 	}
 	applyStyleRange(wb.rowStyles, sheet, r1, r2, style)
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return int(uint64(r2) - uint64(r1) + 1), nil
@@ -294,7 +294,7 @@ func (wb *Workbook) SetColumnStyleSpecs(sheet uint16, styles map[uint32]CellStyl
 		}
 		applyStyleRange(wb.colStyles, sheet, col, col, style)
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return nil
@@ -350,7 +350,7 @@ func (wb *Workbook) SetRowStyleSpecs(sheet uint16, styles map[uint32]CellStyleSp
 		}
 		applyStyleRange(wb.rowStyles, sheet, row, row, style)
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return nil
@@ -401,7 +401,7 @@ func (wb *Workbook) SetColumnStyleIndices(sheet uint16, styles map[uint32]uint32
 		}
 		applyStyleRange(wb.colStyles, sheet, col, col, style)
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetColumnStyle", delta)
 	return nil
@@ -451,7 +451,7 @@ func (wb *Workbook) SetRowStyleIndices(sheet uint16, styles map[uint32]uint32) e
 		}
 		applyStyleRange(wb.rowStyles, sheet, row, row, style)
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 	wb.publishLocked()
 	wb.commitStyleDeltaLocked("SetRowStyle", delta)
 	return nil

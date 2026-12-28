@@ -345,6 +345,7 @@ func (wb *Workbook) restoreStateLocked(st *wbState) {
 		formulas[k] = v
 	}
 	wb.formulas = formulas
+	wb.invalidatePublishedFormulasLocked()
 	opaque := make(map[cell.Coord]uint32, len(st.opaqueFormulas))
 	for k, v := range st.opaqueFormulas {
 		opaque[k] = v
@@ -704,6 +705,7 @@ func (wb *Workbook) restoreDeltaCellLocked(coord cell.Coord, entry cellDeltaCell
 	} else {
 		delete(wb.formulas, coord)
 	}
+	wb.invalidatePublishedFormulasLocked()
 	if entry.hasOpaque {
 		wb.opaqueFormulas[coord] = entry.opaqueID
 	} else {
@@ -757,6 +759,7 @@ func (wb *Workbook) applyCellDeltaLocked(d *cellDelta) {
 				tw.Set(coord.Row(), coord.Col(), cell.NewEmpty())
 				wb.syncSegmentCellLocked(coord, cell.NewEmpty())
 				delete(wb.formulas, coord)
+				wb.invalidatePublishedFormulasLocked()
 			}
 		}
 	}
@@ -1017,7 +1020,7 @@ func (wb *Workbook) applyStyleDeltaLocked(d *styleDelta, post bool) {
 		}
 		wb.styleSpecs[s.style] = spec
 	}
-	wb.markAllDirtyLocked()
+	wb.markStyleDirtyLocked()
 }
 
 // commitStyleDeltaLocked records a style delta as one undo command (when undo

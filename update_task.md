@@ -450,3 +450,13 @@ Baseline (engine `v1.26.1`, `/tmp/perf500k`, 16-core/15 GB Linux):
   template/relative-offset VM design. `gofmt`, `go vet`, `go test ./...`, and
   `go test -race ./storage/... ./engine/...` green; A Sheet bumped to
   `v1.27.0`.
+- 2026-12-28 — **Follow-up `1.27.1`: shared snapshot formula maps + CELL-gated
+  style dirtying** (needed by A Sheet section 4/7 dev checks). `publishLocked`
+  now reuses the published formula/aggregate maps until formulas change and
+  does one program lookup per formula; a style-only publish on 500K formulas
+  drops 209 ms → 3–4 ms. `formula.Program.StyleMeta` marks formulas that call
+  `CELL`, and style setters/undo use `markStyleDirtyLocked` so formatting does
+  not force a full recalculation of ordinary formulas. Tests:
+  `TestStyleEditUpdatesCellMetaAndSkipsUnaffectedFormulas`,
+  `TestSnapshotSharesFormulaMapUntilFormulasChange`. `go vet`, `go test ./...`,
+  and `-race` on engine/storage green; A Sheet bumped to `v1.27.1`.

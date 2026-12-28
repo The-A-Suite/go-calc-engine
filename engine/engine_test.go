@@ -467,3 +467,37 @@ func TestSnapshotLookupCacheReuse(t *testing.T) {
 		t.Errorf("versioned snapshot did not reuse cached lookup index")
 	}
 }
+
+func TestSnapshotSharesFormulaMapUntilFormulasChange(t *testing.T) {
+	wb := New()
+	mustSetValue(t, wb, at(0, 0), cell.NewNumber(1))
+	mustSetFormula(t, wb, at(0, 1), "=A1+1")
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatalf("Calculate: %v", err)
+	}
+	s1 := wb.PublishSnapshot()
+	if _, err := wb.SetColumnStyle(0, 0, 0, CellStyleSpec{Bold: true}); err != nil {
+		t.Fatalf("SetColumnStyle: %v", err)
+	}
+	s2 := wb.PublishSnapshot()
+	if fmt.Sprintf("%p", s1.Formulas) != fmt.Sprintf("%p", s2.Formulas) {
+		t.Fatal("style-only publish rebuilt the formula map")
+	}
+	mustSetFormula(t, wb, at(1, 0), "=A1*2")
+	s3 := wb.PublishSnapshot()
+	if len(s3.Formulas) != 2 || len(s1.Formulas) != 1 {
+		t.Fatalf("formula map lengths = %d/%d, want 2/1", len(s3.Formulas), len(s1.Formulas))
+	}
+	mustSetValue(t, wb, at(0, 1), cell.NewNumber(9))
+	s4 := wb.PublishSnapshot()
+	if len(s4.Formulas) != 1 || len(s3.Formulas) != 2 {
+		t.Fatalf("formula removal lengths = %d/%d, want 1/2", len(s4.Formulas), len(s3.Formulas))
+	}
+	if !wb.Undo() {
+		t.Fatal("undo SetValue failed")
+	}
+	s5 := wb.PublishSnapshot()
+	if len(s5.Formulas) != 2 {
+		t.Fatalf("formulas after undo = %d, want 2", len(s5.Formulas))
+	}
+}

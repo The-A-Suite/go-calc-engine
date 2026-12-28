@@ -277,6 +277,11 @@ type Workbook struct {
 	sheets               []Sheet
 	in                   *intern.Interner
 	programs             map[progKey]*formula.Program // (formula text, sheet) -> compiled program
+	pubFormulas          map[cell.Coord]uint32        // shared snapshot formula map (rebuilt when formulas change)
+	pubAggregates        map[cell.Coord]formula.AggregateSet
+	pubFormulasValid     bool
+	styleMetaKnown       bool
+	styleMetaAny         bool
 	inputLocale          format.InputLocale
 	date1904             bool
 	clock                func() time.Time
@@ -734,6 +739,7 @@ func (wb *Workbook) setValueLocked(c cell.Coord, v cell.CellValue) {
 	}
 	if hadFormula {
 		delete(wb.formulas, c)
+		wb.invalidatePublishedFormulasLocked()
 		delete(wb.dynamicDeps, c)
 		wb.invalidateGraphLocked()
 	}
@@ -755,6 +761,60 @@ func (wb *Workbook) invalidateGraphLocked() {
 	wb.staticMaxSCC = 0
 	wb.depIndex = nil
 	wb.nameProgs.Clear()
+	wb.invalidatePublishedFormulasLocked()
+	wb.styleMetaKnown = false
+}
+
+// invalidatePublishedFormulasLocked drops the shared published formula map so
+// the next publish rebuilds it from wb.formulas.
+func (wb *Workbook) invalidatePublishedFormulasLocked() {
+	wb.pubFormulasValid = false
+	wb.pubFormulas = nil
+	wb.pubAggregates = nil
+}
+
+// markStyleDirtyLocked marks formula cells dirty after a formatting change.
+// Only CELL() reads style metadata, so workbooks without CELL programs keep
+// their cached results instead of recalculating on every style edit.
+func (wb *Workbook) markStyleDirtyLocked() {
+	if wb.hasStyleMetaFormulaLocked() {
+		wb.markAllDirtyLocked()
+	}
+}
+
+// hasStyleMetaFormulaLocked reports whether any compiled cell formula or
+// defined name calls CELL (including inside LAMBDA bodies). The result is
+// cached until the formula graph changes.
+func (wb *Workbook) hasStyleMetaFormulaLocked() bool {
+	if !wb.styleMetaKnown {
+		found := false
+		for _, p := range wb.programs {
+			if p != nil && p.StyleMeta {
+				found = true
+				break
+			}
+		}
+		wb.styleMetaKnown = true
+		wb.styleMetaAny = found
+	}
+	if wb.styleMetaAny {
+		return true
+	}
+	// Name programs are few and may compile lazily, so check them each time.
+	for _, e := range wb.names {
+		if e != nil && e.prog != nil && e.prog.StyleMeta {
+			return true
+		}
+	}
+	found := false
+	wb.nameProgs.Range(func(_, v interface{}) bool {
+		if p, ok := v.(*formula.Program); ok && p != nil && p.StyleMeta {
+			found = true
+			return false
+		}
+		return true
+	})
+	return found
 }
 
 // SetFormula stores a canonical en-US formula in a cell. It is parsed and
@@ -883,6 +943,7 @@ func (wb *Workbook) setFormulaLocked(c cell.Coord, text string) error {
 	}
 	wb.programs[progKey{id: id, sheet: c.Sheet()}] = prog
 	wb.formulas[c] = id
+	wb.invalidatePublishedFormulasLocked()
 	delete(wb.dynamicDeps, c)
 	delete(wb.opaqueFormulas, c)
 	delete(wb.richText, c)
@@ -935,6 +996,7 @@ func (wb *Workbook) setOpaqueFormulaLocked(c cell.Coord, text string, cached cel
 	}
 	if _, had := wb.formulas[c]; had {
 		delete(wb.formulas, c)
+		wb.invalidatePublishedFormulasLocked()
 		delete(wb.dynamicDeps, c)
 		wb.invalidateGraphLocked()
 	}
@@ -1110,19 +1172,38 @@ func (wb *Workbook) publishLocked() *Snapshot {
 		tiles[k] = t
 		wb.shared[k] = true
 	}
-	formulas := make(map[cell.Coord]uint32, len(wb.formulas))
+	formulas := wb.pubFormulas
 	var aggregates map[cell.Coord]formula.AggregateSet
-	for k, v := range wb.formulas {
-		formulas[k] = v
-		if wb.programs[progKey{id: v, sheet: k.Sheet()}] == nil {
-			wb.ensureProgramLocked(k, v)
-		}
-		if set := wb.aggregateFormulaLocked(k); set != formula.AggregateNone {
-			if aggregates == nil {
-				aggregates = make(map[cell.Coord]formula.AggregateSet)
+	if wb.pubFormulasValid {
+		aggregates = wb.pubAggregates
+	} else {
+		formulas = make(map[cell.Coord]uint32, len(wb.formulas))
+		styleMeta := false
+		for k, v := range wb.formulas {
+			formulas[k] = v
+			key := progKey{id: v, sheet: k.Sheet()}
+			p := wb.programs[key]
+			if p == nil {
+				wb.ensureProgramLocked(k, v)
+				p = wb.programs[key]
 			}
-			aggregates[k] = set
+			if p != nil {
+				if p.StyleMeta {
+					styleMeta = true
+				}
+				if p.Aggregates != formula.AggregateNone {
+					if aggregates == nil {
+						aggregates = make(map[cell.Coord]formula.AggregateSet)
+					}
+					aggregates[k] = p.Aggregates
+				}
+			}
 		}
+		wb.pubFormulas = formulas
+		wb.pubAggregates = aggregates
+		wb.pubFormulasValid = true
+		wb.styleMetaKnown = true
+		wb.styleMetaAny = styleMeta
 	}
 	opaque := make(map[cell.Coord]uint32, len(wb.opaqueFormulas))
 	for k, v := range wb.opaqueFormulas {
