@@ -114,10 +114,10 @@ func TestRewriteDeleteSheet(t *testing.T) {
 func TestRewriteRenameSheet(t *testing.T) {
 	sheets := testSheets{"sheet1": 0, "sheet2": 1, "my sheet": 2}
 	cases := []struct {
-		src      string
-		renamed  uint16
-		newName  string
-		want     string
+		src     string
+		renamed uint16
+		newName string
+		want    string
 	}{
 		{"=Sheet2!A1+5", 1, "Data", "=Data!A1+5"},
 		{"=SUM('my sheet'!A1:B2)", 2, "My Data", "=SUM('My Data'!A1:B2)"},

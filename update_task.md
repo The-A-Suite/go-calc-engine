@@ -301,7 +301,7 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 - [x] Column/row default styles (section 4) — O(1) whole-column/row formatting. (`engine/style_defaults.go`, tests, xlsx/ODS/XLS/CalcBin round-trip, released `1.26.0`.)
 - [x] Delta undo for rectangle style and clear edits (section 7). (`styleDelta`/`cellDelta` undo in `engine/undo.go`, tests, released `1.26.1`.)
-- [ ] Formula/tile storage compaction for comfortable 1M-row workbooks (section 8), only if the profile justifies it.
+- [x] Formula/tile storage compaction for comfortable 1M-row workbooks (section 8), only if the profile justifies it. (Profile justified tile compaction; 16×16 tiles shipped in `1.27.0` — 1M×6 open 1.60 GB RSS / peak 2.08 GB, down from 2.87 GB / 3.54 GB; compiled formula programs deferred.)
 - [x] Keep the module dependency-free (standard library only).
 - [x] Keep existing public API compatible (additive changes only; pre-2.0 minor bump).
 
@@ -401,11 +401,11 @@ Baseline (engine `v1.26.1`, `/tmp/perf500k`, 16-core/15 GB Linux):
 
 ## Verification (every block)
 
-- [ ] `gofmt -w` on touched packages.
-- [ ] `go vet ./...`
-- [ ] `go test ./...`
-- [ ] `go list -m all` shows only `github.com/The-A-Suite/go-calc-engine` (no third-party modules).
-- [ ] Update `CHANGELOG.md`, `VERSION`, `VERSIONING.md`, docs, and this checklist; commit, tag, push; bump A Sheet `go.mod` / `about.go` / README / CHANGELOG / phase_task.
+- [x] `gofmt -w` on touched packages. (`gofmt -l .` clean across the module, including the previously unformatted `formula/rewrite_test.go`.)
+- [x] `go vet ./...` (clean.)
+- [x] `go test ./...` (all packages green; `go test -race ./storage/... ./engine/...` also green.)
+- [x] `go list -m all` shows only `github.com/The-A-Suite/go-calc-engine` (no third-party modules).
+- [x] Update `CHANGELOG.md`, `VERSION`, `VERSIONING.md`, docs, and this checklist; commit, tag, push; bump A Sheet `go.mod` / `about.go` / README / CHANGELOG / phase_task. (Completed per block: `v1.26.0` commit `8206471`, `v1.26.1` commit `30ee114`, `v1.27.0` commit `8917b9d` and tags pushed; A Sheet bumps `f4b23e9`, `3cc2254`, `d09dd98` pushed.)
 
 ## Progress notes
 
