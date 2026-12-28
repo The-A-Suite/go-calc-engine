@@ -318,15 +318,15 @@ func (wb *Workbook) promoteColumnRangeLocked(sheet uint16, col uint32, r1, r2 ui
 			runNumeric++
 		}
 	}
-	colTile := col &^ uint32(63)
-	colOff := int(col & 63)
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		tileRowStart := tr << 6
+	colTile := col &^ uint32(storage.TileSize-1)
+	colOff := int(col & (storage.TileSize - 1))
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		tileRowStart := tr << storage.TileBits
 		rStart := tileRowStart
 		if rStart < r1 {
 			rStart = r1
 		}
-		rEnd := tileRowStart + 63
+		rEnd := tileRowStart + storage.TileSize - 1
 		if rEnd > r2 {
 			rEnd = r2
 		}
@@ -338,7 +338,7 @@ func (wb *Workbook) promoteColumnRangeLocked(sheet uint16, col uint32, r1, r2 ui
 			}
 			var v cell.CellValue
 			if !blocked && tile != nil {
-				v = tile.Cells[int((r&63)<<6)|colOff]
+				v = tile.Cells[storage.LocalIndex(r, 0)|colOff]
 			}
 			if blocked || (v.Type != cell.TypeNumber && v.Type != cell.TypeEmpty) {
 				if runStart >= 0 {
@@ -372,15 +372,15 @@ func (wb *Workbook) promoteColumnRangeLocked(sheet uint16, col uint32, r1, r2 ui
 // promoteColumnExtentLocked promotes the row extent currently spanned by tiles
 // in a column (used after a wave computes new numeric columns).
 func (wb *Workbook) promoteColumnExtentLocked(sheet uint16, col uint32) {
-	tileCol := col >> 6
+	tileCol := col >> storage.TileBits
 	lo := int64(-1)
 	hi := int64(-1)
 	for k := range wb.tiles {
 		if k.Sheet() != sheet || k.TileCol() != tileCol {
 			continue
 		}
-		start := int64(k.TileRow()) << 6
-		end := start + 63
+		start := int64(k.TileRow()) << storage.TileBits
+		end := start + storage.TileSize - 1
 		if lo < 0 || start < lo {
 			lo = start
 		}

@@ -54,10 +54,27 @@ func TestLocalIndex(t *testing.T) {
 	if got := LocalIndex(0, 0); got != 0 {
 		t.Fatalf("LocalIndex(0,0) = %d", got)
 	}
-	if got := LocalIndex(63, 63); got != CellsPerTile-1 {
-		t.Fatalf("LocalIndex(63,63) = %d", got)
+	if got := LocalIndex(TileSize-1, TileSize-1); got != CellsPerTile-1 {
+		t.Fatalf("LocalIndex(TileSize-1,TileSize-1) = %d", got)
 	}
-	if a, b := LocalIndex(65, 2), LocalIndex(1, 2); a != b {
-		t.Fatal("rows 1 and 65 share a tile-local slot (they live in different tiles)")
+	if a, b := LocalIndex(TileSize+1, 2), LocalIndex(1, 2); a != b {
+		t.Fatal("rows 1 and TileSize+1 share a tile-local slot (they live in different tiles)")
+	}
+}
+
+func TestTileIsPopulatedLocal(t *testing.T) {
+	var tile Tile
+	row, col := uint32(TileSize+3), uint32(TileSize+5)
+	tile.Set(row, col, cell.NewNumber(7))
+	idx := LocalIndex(row, col)
+	if !tile.IsPopulatedLocal(idx) {
+		t.Fatalf("IsPopulatedLocal(%d) = false, want true", idx)
+	}
+	if tile.IsPopulatedLocal(idx + 1) {
+		t.Fatalf("IsPopulatedLocal(%d) = true for empty slot", idx+1)
+	}
+	tile.Set(row, col, cell.NewEmpty())
+	if tile.IsPopulatedLocal(idx) {
+		t.Fatalf("IsPopulatedLocal(%d) = true after clearing", idx)
 	}
 }

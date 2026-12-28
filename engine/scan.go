@@ -69,8 +69,8 @@ func scanRangeStats(tiles map[storage.TileKey]*storage.Tile, segments map[storag
 		scanTileColumnStats(tiles, sheet, c1, r1, r2, acc)
 		return st
 	}
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		tileRowStart := tr << 6
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		tileRowStart := tr << storage.TileBits
 		rStart := tileRowStart
 		if rStart < r1 {
 			rStart = r1
@@ -79,8 +79,8 @@ func scanRangeStats(tiles map[storage.TileKey]*storage.Tile, segments map[storag
 		if rEnd > r2 {
 			rEnd = r2
 		}
-		for tc := c1 >> 6; tc <= c2>>6; tc++ {
-			tileColStart := tc << 6
+		for tc := c1 >> storage.TileBits; tc <= c2>>storage.TileBits; tc++ {
+			tileColStart := tc << storage.TileBits
 			cStart := tileColStart
 			if cStart < c1 {
 				cStart = c1
@@ -94,7 +94,7 @@ func scanRangeStats(tiles map[storage.TileKey]*storage.Tile, segments map[storag
 				continue
 			}
 			for r := rStart; r <= rEnd; r++ {
-				base := int((r & (storage.TileSize - 1)) << 6)
+				base := storage.LocalIndex(r, 0)
 				for c := cStart; c <= cEnd; c++ {
 					acc(t.Cells[base+int(c&(storage.TileSize-1))])
 				}
@@ -138,8 +138,8 @@ func scanColumnStatsWithSegments(tiles map[storage.TileKey]*storage.Tile, list [
 func scanTileColumnStats(tiles map[storage.TileKey]*storage.Tile, sheet uint16, c1, r1, r2 uint32, acc func(cell.CellValue)) {
 	off := int(c1 & (storage.TileSize - 1))
 	colTile := c1 &^ uint32(storage.TileSize-1)
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		tileRowStart := tr << 6
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		tileRowStart := tr << storage.TileBits
 		rStart := tileRowStart
 		if rStart < r1 {
 			rStart = r1
@@ -153,14 +153,14 @@ func scanTileColumnStats(tiles map[storage.TileKey]*storage.Tile, sheet uint16, 
 			continue
 		}
 		for r := rStart; r <= rEnd; r++ {
-			acc(t.Cells[int((r&(storage.TileSize-1))<<6)+off])
+			acc(t.Cells[storage.LocalIndex(r, 0)+off])
 		}
 	}
 }
 
 // scanTiles visits every cell in the rectangle row-major, grouping work by
-// 64x64 tiles (or column segments for single-column ranges) to avoid per-cell
-// map lookups.
+// tiles (or column segments for single-column ranges) to avoid per-cell map
+// lookups.
 func scanTiles(tiles map[storage.TileKey]*storage.Tile, segments map[storage.ColumnKey][]*storage.ColumnSegment, sheet uint16, r1, c1, r2, c2 uint32, visit func(cell.CellValue)) {
 	if r1 > r2 {
 		r1, r2 = r2, r1
@@ -175,8 +175,8 @@ func scanTiles(tiles map[storage.TileKey]*storage.Tile, segments map[storage.Col
 		}
 	}
 	empty := cell.NewEmpty()
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		tileRowStart := tr << 6
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		tileRowStart := tr << storage.TileBits
 		rStart := tileRowStart
 		if rStart < r1 {
 			rStart = r1
@@ -185,8 +185,8 @@ func scanTiles(tiles map[storage.TileKey]*storage.Tile, segments map[storage.Col
 		if rEnd > r2 {
 			rEnd = r2
 		}
-		for tc := c1 >> 6; tc <= c2>>6; tc++ {
-			tileColStart := tc << 6
+		for tc := c1 >> storage.TileBits; tc <= c2>>storage.TileBits; tc++ {
+			tileColStart := tc << storage.TileBits
 			cStart := tileColStart
 			if cStart < c1 {
 				cStart = c1
@@ -205,7 +205,7 @@ func scanTiles(tiles map[storage.TileKey]*storage.Tile, segments map[storage.Col
 				continue
 			}
 			for r := rStart; r <= rEnd; r++ {
-				base := int((r & (storage.TileSize - 1)) << 6)
+				base := storage.LocalIndex(r, 0)
 				for c := cStart; c <= cEnd; c++ {
 					visit(t.Cells[base+int(c&(storage.TileSize-1))])
 				}
@@ -258,8 +258,8 @@ func scanTileColumnValues(tiles map[storage.TileKey]*storage.Tile, sheet uint16,
 	empty := cell.NewEmpty()
 	off := int(col & (storage.TileSize - 1))
 	colTile := col &^ uint32(storage.TileSize-1)
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		tileRowStart := tr << 6
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		tileRowStart := tr << storage.TileBits
 		rStart := tileRowStart
 		if rStart < r1 {
 			rStart = r1
@@ -276,7 +276,7 @@ func scanTileColumnValues(tiles map[storage.TileKey]*storage.Tile, sheet uint16,
 			continue
 		}
 		for r := rStart; r <= rEnd; r++ {
-			visit(t.Cells[int((r&(storage.TileSize-1))<<6)+off])
+			visit(t.Cells[storage.LocalIndex(r, 0)+off])
 		}
 	}
 }

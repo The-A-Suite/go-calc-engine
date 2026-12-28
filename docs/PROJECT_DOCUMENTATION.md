@@ -38,8 +38,8 @@ governance, and the roadmap.
 | Language | Go |
 | Go version pinned in `go.mod` | `1.27.5` |
 | Third-party dependencies | None (standard library only) |
-| Current version | `1.26.1` (`VERSION`) |
-| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), style/theme fidelity (`1.19.0`), authoring extras (`1.20.0`), imported-style cache (`1.20.1`), CSV/TSV/ODS/XLS codecs + XLSM macro preservation (`1.21.0`), ODS feature fidelity/formula spans/external/structured refs/multi-section number formats (`1.22.0`), ODS icon-set/time-period conditional formats + cell-protection metadata (`1.23.0`), ODS workbook-structure protection via `gce:` extension namespace (`1.24.0`), indexed range-precedent lookups (`1.24.1`), bulk rectangle style authoring (`1.25.0`), column/row default styles (`1.26.0`), and sparse delta undo for style and clear edits (`1.26.1`) delivered |
+| Current version | `1.27.0` (`VERSION`) |
+| Release stage | v1–v5, UX-0–UX-5, Production Readiness hardening (`1.5.0`), Google Sheets compatibility/sheet models (`1.6.0`), relationships/joins/reporting (`1.7.0`), table workflow/reporting output/OOXML authoring (`1.8.0`), AutoFilter/table extras/content & layout authoring/formula parity (`1.9.0`), formula breadth expansion (`1.10.0`), chart authoring depth (`1.11.0`), pivot export completeness/robustness/CLI (`1.12.0`), 3D/external references (`1.13.0`), CLI/server hardening (`1.14.0`), OOXML modeling depth (`1.15.0`), conditional-formatting breadth/calculation-mode fidelity (`1.16.0`), semantic/structural fidelity (`1.17.0`), table/protection fidelity (`1.18.0`), style/theme fidelity (`1.19.0`), authoring extras (`1.20.0`), imported-style cache (`1.20.1`), CSV/TSV/ODS/XLS codecs + XLSM macro preservation (`1.21.0`), ODS feature fidelity/formula spans/external/structured refs/multi-section number formats (`1.22.0`), ODS icon-set/time-period conditional formats + cell-protection metadata (`1.23.0`), ODS workbook-structure protection via `gce:` extension namespace (`1.24.0`), indexed range-precedent lookups (`1.24.1`), bulk rectangle style authoring (`1.25.0`), column/row default styles (`1.26.0`), sparse delta undo for style and clear edits (`1.26.1`), and 16×16 tile storage compaction (`1.27.0`) delivered |
 | Production status | Production-ready under the documented scope limits |
 | License | PolyForm Internal Use License 1.0.0 (not OSI open source; internal/commercial use allowed, third-party distribution forbidden) |
 | Architecture | [`docs/ARCHITECTURE_AND_STRUCTURE.md`](ARCHITECTURE_AND_STRUCTURE.md) |
@@ -87,7 +87,7 @@ Design constraints:
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── README.md                 # Project overview, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # 1.26.1
+├── VERSION                   # 1.27.0
 ├── VERSIONING.md             # Semantic-versioning and release policy
 ├── go.mod                    # Module path and Go version
 ├── cmd/calc-engine/          # Optional headless CLI and JSON HTTP server
@@ -369,21 +369,31 @@ Comparison and arithmetic:
 
 ### 7.1 Tiles
 
-- Tile geometry: **64 × 64 = 4,096 cells** (`TileSize = 64`,
-  `CellsPerTile = 4096`).
+- Tile geometry: **16 × 16 = 256 cells** (`TileSize = 16`, `TileBits = 4`,
+  `CellsPerTile = 256`). Small tiles keep narrow sheets (a handful of
+  populated columns) from paying for a wide block per tile; a 1M-row × 6-column
+  sheet holds 62,500 tiles ≈ 270 MB instead of 15,625 × 64 KB ≈ 1.02 GB.
 - `storage.Tile` fields:
-  - `Cells [4096]cell.CellValue`
-  - `PopulatedMask [64]uint64`
-  - `SpillGhostMask [64]uint64`
+  - `Cells [256]cell.CellValue`
+  - `PopulatedMask [16]uint64` (one row-major word per tile-local row; bit =
+    local column)
+  - `SpillGhostMask [16]uint64`
   - `MutationVersion uint64`
 - Methods: `Get(row, col)`, `Set(row, col, v)`, `IsPopulated(row, col)`,
-  `SetGhost(row, col)`, `ClearGhost(row, col)`, `IsGhost(row, col)`.
+  `IsPopulatedLocal(idx)`, `SetGhost(row, col)`, `ClearGhost(row, col)`,
+  `IsGhost(row, col)`.
 - `SpillGhostMask` marks active dynamic-array spill ghost cells for write
   protection and footprint cleanup; it is preserved by copy-on-write tile
   clones.
-- `TileKey` packs `(sheet, row>>6, col>>6)`; accessors `Sheet()`, `TileRow()`,
+- `TileKey` packs `(sheet, row>>4, col>>4)`; accessors `Sheet()`, `TileRow()`,
   `TileCol()`.
 - `LocalIndex(row, col)` maps worksheet coordinates into tile-local slots.
+- Large-workbook memory target: opening and recalculating a 1M-row × 6-column
+  sheet with a shared `SUM(A:E)` column stays within ~2.5–3 GB peak RSS
+  (measured after 16×16 tile compaction: open 1.60 GB RSS / 0.90 GB live heap,
+  open + recalc peak 2.08 GB RSS / 1.40 GB live heap, published live heap
+  1.11 GB; 60×6 viewport reads ~0.26 ms). Compiled formula programs (~0.38 GB
+  at 1M formulas) are the largest remaining consumer.
 
 ### 7.2 Generational object slab
 
@@ -1478,7 +1488,7 @@ Calculation details:
    name/table/locale/clock/seed/style/iterative/precision/pivot changes,
    undo/redo, and array-formula edits set `dirtyAll`. A lazily built reverse
    precedence index (`engine/dirty.go`) maps cells to formula readers through
-   direct refs, ranges bucketed by 64×64 tile, structured table references,
+   direct refs, ranges bucketed by tile, structured table references,
    bare table names, recursively expanded defined names, and lambda bodies; it
    also records spill/CSE/data-table footprint readers and owners (editing a
    cell inside a CSE footprint or data-table body dirties the overwriting

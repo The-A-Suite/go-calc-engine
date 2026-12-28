@@ -50,7 +50,7 @@ func (wb *Workbook) sweepInternerLocked(epoch uint64) int {
 				for mask != 0 {
 					b := bits.TrailingZeros64(mask)
 					mask &^= 1 << uint(b)
-					cv := t.Cells[w*64+b]
+					cv := t.Cells[w*storage.TileSize+b]
 					if cv.Type == cell.TypeString {
 						live[cv.Handle] = true
 					}

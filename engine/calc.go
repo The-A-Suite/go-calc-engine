@@ -172,10 +172,10 @@ func (s *Snapshot) RangeVersion(sheet uint16, r1, c1, r2, c2 uint32) uint64 {
 
 func tileRangeVersion(tiles map[storage.TileKey]*storage.Tile, sheet uint16, r1, c1, r2, c2 uint32) uint64 {
 	var h uint64 = 14695981039346656037
-	for tr := r1 >> 6; tr <= r2>>6; tr++ {
-		for tc := c1 >> 6; tc <= c2>>6; tc++ {
+	for tr := r1 >> storage.TileBits; tr <= r2>>storage.TileBits; tr++ {
+		for tc := c1 >> storage.TileBits; tc <= c2>>storage.TileBits; tc++ {
 			var v uint64
-			if t := tiles[storage.MakeTileKey(sheet, tr<<6, tc<<6)]; t != nil {
+			if t := tiles[storage.MakeTileKey(sheet, tr<<storage.TileBits, tc<<storage.TileBits)]; t != nil {
 				v = t.MutationVersion
 			}
 			h ^= v + 0x9e3779b97f4a7c15 + (h << 6) + (h >> 2)

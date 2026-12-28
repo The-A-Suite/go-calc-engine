@@ -1278,7 +1278,7 @@ func (wb *Workbook) cellLocked(c cell.Coord) cell.CellValue {
 
 // tileForWrite returns a tile that is safe to mutate: if the tile is shared
 // with a published snapshot, it is cloned first (copy-on-write). The last
-// writable tile is cached because writes cluster within 64x64 tiles.
+// writable tile is cached because writes cluster within one tile.
 func (wb *Workbook) tileForWrite(c cell.Coord) *storage.Tile {
 	key := storage.MakeTileKey(c.Sheet(), c.Row(), c.Col())
 	if wb.writeTile != nil && wb.writeTileKey == key && wb.writeTileGen == wb.tileGen {

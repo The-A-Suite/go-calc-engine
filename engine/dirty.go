@@ -127,7 +127,7 @@ func (wb *Workbook) roundStoredInputsLocked() {
 		baseRow := key.TileRow() * storage.TileSize
 		baseCol := key.TileCol() * storage.TileSize
 		for idx := 0; idx < storage.CellsPerTile; idx++ {
-			if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !tile.IsPopulatedLocal(idx) {
 				continue
 			}
 			v := tile.Cells[idx]
@@ -554,7 +554,7 @@ func (idx *depIndex) buildRefIndex() {
 			b = &tileRefBucket{}
 			buckets[key] = b
 		}
-		local := uint16((e.target.Row()&63)<<6 | (e.target.Col() & 63))
+		local := uint16(storage.LocalIndex(e.target.Row(), e.target.Col()))
 		n := len(b.spans)
 		if n > 0 && b.spans[n-1].local == local {
 			b.spans[n-1].n++
@@ -575,7 +575,7 @@ func (idx *depIndex) refReaders(x cell.Coord) []uint32 {
 	if b == nil {
 		return nil
 	}
-	local := uint16((x.Row()&63)<<6 | (x.Col() & 63))
+	local := uint16(storage.LocalIndex(x.Row(), x.Col()))
 	lo, hi := 0, len(b.spans)
 	for lo < hi {
 		mid := int(uint(lo+hi) >> 1)
@@ -594,8 +594,8 @@ func (idx *depIndex) refReaders(x cell.Coord) []uint32 {
 
 func (idx *depIndex) addRangeReader(rect formula.RangeRect, reader uint32) {
 	rr := rectReader{id: reader, rect: rect}
-	tr1, tr2 := rect.R1>>6, rect.R2>>6
-	tc1, tc2 := rect.C1>>6, rect.C2>>6
+	tr1, tr2 := rect.R1>>storage.TileBits, rect.R2>>storage.TileBits
+	tc1, tc2 := rect.C1>>storage.TileBits, rect.C2>>storage.TileBits
 	tiles := int64(tr2-tr1+1) * int64(tc2-tc1+1)
 	if tiles > maxIndexedRangeTiles {
 		idx.bigRects = append(idx.bigRects, rr)
@@ -603,7 +603,7 @@ func (idx *depIndex) addRangeReader(rect formula.RangeRect, reader uint32) {
 	}
 	for tr := tr1; tr <= tr2; tr++ {
 		for tc := tc1; tc <= tc2; tc++ {
-			key := storage.MakeTileKey(rect.Sheet, tr<<6, tc<<6)
+			key := storage.MakeTileKey(rect.Sheet, tr<<storage.TileBits, tc<<storage.TileBits)
 			idx.tileReaders[key] = append(idx.tileReaders[key], rr)
 		}
 	}
@@ -669,7 +669,7 @@ func (idx *depIndex) readersOf(x cell.Coord) []cell.Coord {
 	for _, id := range idx.refReaders(x) {
 		out = append(out, idx.coordByID[id])
 	}
-	key := storage.MakeTileKey(x.Sheet(), (x.Row()>>6)<<6, (x.Col()>>6)<<6)
+	key := storage.MakeTileKey(x.Sheet(), (x.Row()>>storage.TileBits)<<storage.TileBits, (x.Col()>>storage.TileBits)<<storage.TileBits)
 	for _, rr := range idx.tileReaders[key] {
 		if coordInRect(x, rr.rect) {
 			out = append(out, idx.coordByID[rr.id])
@@ -686,9 +686,9 @@ func (idx *depIndex) readersOf(x cell.Coord) []cell.Coord {
 // readersOfRect returns formula cells whose programs read any cell in rect.
 func (idx *depIndex) readersOfRect(rect formula.RangeRect) []cell.Coord {
 	var out []cell.Coord
-	for tr := rect.R1 >> 6; tr <= rect.R2>>6; tr++ {
-		for tc := rect.C1 >> 6; tc <= rect.C2>>6; tc++ {
-			key := storage.MakeTileKey(rect.Sheet, tr<<6, tc<<6)
+	for tr := rect.R1 >> storage.TileBits; tr <= rect.R2>>storage.TileBits; tr++ {
+		for tc := rect.C1 >> storage.TileBits; tc <= rect.C2>>storage.TileBits; tc++ {
+			key := storage.MakeTileKey(rect.Sheet, tr<<storage.TileBits, tc<<storage.TileBits)
 			for _, rr := range idx.tileReaders[key] {
 				if rectsIntersect(rect, rr.rect) {
 					out = append(out, idx.coordByID[rr.id])
@@ -801,7 +801,7 @@ func (wb *Workbook) dirtyClosureLocked() dirtyClosure {
 				haveRefBucket = true
 			}
 			if b := lastRefBucket; b != nil {
-				local := uint16((x.Row()&63)<<6 | (x.Col() & 63))
+				local := uint16(storage.LocalIndex(x.Row(), x.Col()))
 				lo, hi := 0, len(b.spans)
 				for lo < hi {
 					mid := int(uint(lo+hi) >> 1)
@@ -820,7 +820,7 @@ func (wb *Workbook) dirtyClosureLocked() dirtyClosure {
 			}
 		}
 		if hasTileReaders || hasBigRects {
-			key := storage.MakeTileKey(x.Sheet(), (x.Row()>>6)<<6, (x.Col()>>6)<<6)
+			key := storage.MakeTileKey(x.Sheet(), (x.Row()>>storage.TileBits)<<storage.TileBits, (x.Col()>>storage.TileBits)<<storage.TileBits)
 			for _, rr := range idx.tileReaders[key] {
 				if coordInRect(x, rr.rect) {
 					mark(rr.id)

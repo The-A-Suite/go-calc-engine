@@ -65,17 +65,13 @@ func corpusTileDiff(from, to *engine.Snapshot) string {
 	for key, tile := range from.Tiles {
 		baseR := key.TileRow() * storage.TileSize
 		baseC := key.TileCol() * storage.TileSize
-		for w := 0; w < len(tile.PopulatedMask); w++ {
-			mask := tile.PopulatedMask[w]
+		for lr := uint32(0); lr < storage.TileSize; lr++ {
+			mask := tile.PopulatedMask[lr]
 			for mask != 0 {
-				bit := bits.TrailingZeros64(mask)
-				mask &^= 1 << uint(bit)
-				idx := w*64 + bit
-				coord := cell.MakeCoord(
-					key.Sheet(),
-					baseR+uint32(idx/storage.TileSize),
-					baseC+uint32(idx%storage.TileSize),
-				)
+				bit := uint32(bits.TrailingZeros64(mask))
+				mask &^= 1 << bit
+				coord := cell.MakeCoord(key.Sheet(), baseR+lr, baseC+bit)
+				idx := storage.LocalIndex(lr, bit)
 				if diff := corpusValueDiff(from, to, tile.Cells[idx], to.CellAt(coord)); diff != "" {
 					return fmt.Sprintf("coord %v: %s", coord, diff)
 				}

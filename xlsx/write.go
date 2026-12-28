@@ -72,7 +72,7 @@ func Marshal(wb *engine.Workbook) ([]byte, error) {
 		baseRow := key.TileRow() * storage.TileSize
 		baseCol := key.TileCol() * storage.TileSize
 		for idx := 0; idx < storage.CellsPerTile; idx++ {
-			if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !tile.IsPopulatedLocal(idx) {
 				continue
 			}
 			c := cell.MakeCoord(sh, baseRow+uint32(idx/storage.TileSize), baseCol+uint32(idx%storage.TileSize))

@@ -403,16 +403,17 @@ func MarshalCalcBin(wb *Workbook) ([]byte, error) {
 	}
 	sort.Slice(tileKeys, func(i, j int) bool { return tileKeys[i] < tileKeys[j] })
 	for _, rawKey := range tileKeys {
-		tile := wb.tiles[storage.TileKey(rawKey)]
-		baseRow := uint32(rawKey>>16&0x3FFF) * 64
-		baseCol := uint32(rawKey&0xFF) * 64
-		sh := uint16(rawKey >> 32)
+		key := storage.TileKey(rawKey)
+		tile := wb.tiles[key]
+		baseRow := key.TileRow() * storage.TileSize
+		baseCol := key.TileCol() * storage.TileSize
+		sh := key.Sheet()
 		for idx := 0; idx < len(tile.Cells); idx++ {
-			if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !tile.IsPopulatedLocal(idx) {
 				continue
 			}
-			row := baseRow + uint32(idx/64)
-			col := baseCol + uint32(idx%64)
+			row := baseRow + uint32(idx/storage.TileSize)
+			col := baseCol + uint32(idx%storage.TileSize)
 			val := tile.Cells[idx]
 			if val.Type == cell.TypeEmpty {
 				continue

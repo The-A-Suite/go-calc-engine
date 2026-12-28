@@ -54,7 +54,7 @@ func (wb *Workbook) collectRangeLocked(sheet uint16, r1, c1, r2, c2 uint32, incl
 		baseRow := key.TileRow() * storage.TileSize
 		baseCol := key.TileCol() * storage.TileSize
 		for idx := 0; idx < storage.CellsPerTile; idx++ {
-			if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !tile.IsPopulatedLocal(idx) {
 				continue
 			}
 			row := baseRow + uint32(idx/storage.TileSize)

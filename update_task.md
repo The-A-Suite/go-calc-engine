@@ -379,13 +379,23 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
 
 ## 8. Formula / tile storage compaction (1M-row comfort)
 
-- [ ] **Measure baseline first**: extend `/tmp/perf500k` to generate `formulas-1m.xlsx` (1M×6 `SUM(A:E)`); record open / recalc / peak RSS on the current engine (expect ~4 GB RSS at 1M).
-- [ ] **Profile**: identify top memory consumers at 1M rows (`wb.formulas map[Coord]uint32`, interning `in`, tiles/`shared` map, snapshot copies, `styleSpecs`, aggregates/columnar).
-- [ ] **Set targets** in docs (e.g. <= ~2.5–3 GB RSS for 1M×6 `SUM` open + recalc).
-- [ ] **Implement only what the profile justifies** (candidates: compact formula ID storage/interning, tile occupancy, snapshot map sharing, fewer per-cell allocations); keep the public API stable.
-- [ ] **Bench before/after**: 500K and 1M `numbers`/`formulas` open+calc, RSS, viewport read latency; record numbers.
-- [ ] **Tests**: full `go test ./...`; CalcBin round-trip regression for any storage format change.
-- [ ] **Release**: engine minor version + docs + A Sheet bump.
+Baseline (engine `v1.26.1`, `/tmp/perf500k`, 16-core/15 GB Linux):
+
+- numbers-500k: open 11.72 s, RSS 871 MB, heapLive 551 MB, snapshot viewport 60×6 avg 214 µs / 60×20 avg 241 µs.
+- formulas-500k (500K×6 `SUM(A:E)`): open 14.79 s, RSS 1397 MB, heapLive 854 MB; recalc 1.74 s, RSS 2056 MB, heapLive 1503 MB; snapshot RSS 2049 MB, heapLive 954 MB; viewport 60×6 avg 256 µs / 60×20 avg 271 µs.
+- formulas-1m (1M×6 `SUM(A:E)`): open 33.77 s, RSS 2870 MB, heapLive 1707 MB; recalc 3.95 s, RSS 3542 MB, heapLive 3005 MB; snapshot RSS 3543 MB, heapLive 1906 MB; viewport 60×6 avg 288 µs / 60×20 avg 326 µs. (Earlier run peaked at 4098 MB RSS before HWM reset — same ballpark.)
+- Profile (`/tmp/perf500k/base-1m.heap`, inuse 1.84 GB after publish):
+  - 1.04 GB (56.7%) `applyScalarStagedLocked` — 64×64 tiles: 15,625 row tiles × 64 KB = 1.02 GB for 6M cells (96 MB of cell payload; ~90% of each tile's columns unused).
+  - 0.39 GB (21.2%) `formula.CompileWithNames` — ~1M individually compiled shifted shared-formula `Program`s (each `Program` has 11 slice headers + flags ≈ 312 B plus backing arrays).
+  - 0.07 GB interner (`intern.TryIntern`), 0.07 GB `setFormulaLocked` map/entry, 0.10 GB `ensureFullGraphLocked` adjacency, 0.07 GB `ensureDepIndexLocked`, 0.04 GB `publishLocked` map copies, 0.03 GB `depIndex.addRangeReader`, 0.03 GB `ShiftFormula` builders.
+
+- [x] **Measure baseline first**: extend `/tmp/perf500k` to generate `formulas-1m.xlsx` (1M×6 `SUM(A:E)`); record open / recalc / peak RSS on the current engine (expect ~4 GB RSS at 1M). (Numbers above.)
+- [x] **Profile**: identify top memory consumers at 1M rows (`wb.formulas map[Coord]uint32`, interning `in`, tiles/`shared` map, snapshot copies, `styleSpecs`, aggregates/columnar). (Breakdown above; tiles are the dominant consumer.)
+- [x] **Set targets** in docs (e.g. <= ~2.5–3 GB RSS for 1M×6 `SUM` open + recalc). (Target: 1M×6 `SUM` open ≤ ~2 GB RSS, open + recalc peak ≤ ~2.5–3 GB RSS (at least ~1 GB below baseline), viewport 60×6 latency not regressed by more than ~20%.)
+- [x] **Implement only what the profile justifies** (candidates: compact formula ID storage/interning, tile occupancy, snapshot map sharing, fewer per-cell allocations); keep the public API stable. (Implemented 16×16 tiles: `storage.TileBits=4`, `TileSize=16`, `CellsPerTile=256`, per-row `PopulatedMask`/`SpillGhostMask` words, `Tile.IsPopulatedLocal`, and all tile coordinate math/loops/writers/tests/docs moved to `TileSize`/`TileBits`; CalcBin payload unchanged. Compiled `Program`s (~0.38 GB at 1M) remain the largest remaining consumer and are deferred — post-tile RSS already beats the target and compacting programs needs a relative-offset/template VM redesign.)
+- [x] **Bench before/after**: 500K and 1M `numbers`/`formulas` open+calc, RSS, viewport read latency; record numbers. (After: numbers-500k open 11.0 s, RSS 278 MB / heap 149 MB (was 871/551); formulas-500k open 15.1 s, RSS 831 MB / heap 452 MB (was 1397/854), recalc 1.66 s, RSS 973 MB / heap 699 MB (was 2056/1503), snapshot 973/554 (was 2049/954), viewport 60×6 260–294 µs (was 256), 60×20 295–303 µs (was 271); formulas-1m open 31.5 s, RSS 1597 MB / heap 903 MB (was 2870/1707), recalc 4.06 s, peak RSS 2082 MB / heap 1396 MB (was 3542/3005), snapshot RSS 2073 MB / heap 1106 MB (was 3543/1906), viewport 60×6 259 µs (was 288), 60×20 287 µs (was 326). Heap profile after (`/tmp/perf500k/after-1m.heap`): 1.08 GB inuse (was 1.84 GB), tiles 258 MB (was 1.04 GB), `CompileWithNames` 356 MB.)
+- [x] **Tests**: full `go test ./...`; CalcBin round-trip regression for any storage format change. (`go vet ./...`, `go test ./...` green incl. `TestCalcBinRoundTrip` and all CalcBin round-trip tests; `storage/tile_test.go` updated + `TestTileIsPopulatedLocal`; corpus/fuzz tile diff helpers updated.)
+- [x] **Release**: engine minor version + docs + A Sheet bump. (Released `1.27.0`: VERSION, CHANGELOG, VERSIONING, README, docs, this checklist; tag `v1.27.0`; A Sheet bump to `v1.27.0`.)
 
 ---
 
@@ -425,3 +435,18 @@ each completed block as its own engine version (VERSION, VERSIONING table, docs,
   (500K-column style heap +44 MB live, clear-style delta +9 MB; 3M-cell style
   heap +191 MB, clear-style delta +51 MB; undo/redo ~0.5 s). `gofmt`,
   `go vet ./...`, `go test ./...` green; A Sheet pin bumped to `v1.26.1`.
+- 2026-12-28 — **Section 8 (tile storage compaction) shipped in `1.27.0`.**
+  Measured the 1M×6 `SUM(A:E)` baseline (`/tmp/perf500k`: open 2.87 GB RSS,
+  peak 3.54 GB) and profiled it (tiles 1.04 GB / 56.7% via
+  `applyScalarStagedLocked`, 1M compiled shared-formula `Program`s 0.39 GB,
+  interner/graph/dep-index ≈ 0.3 GB). Shrank `storage.Tile` from 64×64 to 16×16
+  (`TileBits=4`, 256 `CellValue`s, per-row `PopulatedMask`/`SpillGhostMask`
+  words, `IsPopulatedLocal`) and moved all tile coordinate math, scans,
+  writers, CalcBin encoding, tests, and docs off hard-coded 64 geometry.
+  After: 1M open 1.60 GB RSS / 0.90 GB heap, open + recalc peak 2.08 GB RSS /
+  1.40 GB heap, published heap 1.11 GB (tiles 258 MB); 500K×6 open 0.83 GB /
+  peak 1.05 GB; viewport reads unchanged (~0.26 ms per 60×6). Remaining top
+  consumer is per-formula compiled programs (~0.38 GB), deferred for a
+  template/relative-offset VM design. `gofmt`, `go vet`, `go test ./...`, and
+  `go test -race ./storage/... ./engine/...` green; A Sheet bumped to
+  `v1.27.0`.

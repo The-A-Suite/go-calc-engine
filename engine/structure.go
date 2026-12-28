@@ -469,7 +469,7 @@ func (wb *Workbook) transformSheetDataLocked(sheet uint16, axis formula.Axis, at
 		baseRow := k.TileRow() * storage.TileSize
 		baseCol := k.TileCol() * storage.TileSize
 		for idx := 0; idx < storage.CellsPerTile; idx++ {
-			if t.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !t.IsPopulatedLocal(idx) {
 				continue
 			}
 			row := baseRow + uint32(idx/storage.TileSize)

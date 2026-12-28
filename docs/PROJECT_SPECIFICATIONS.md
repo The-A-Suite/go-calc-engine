@@ -202,7 +202,7 @@ v2 capability:
 | NFR-02 | **Determinism**: identical results for fixed seed across worker counts and scheduling | 1-worker vs 8-worker `RecalcPatch` equality tests; `FuzzFormulaEngine`; wave-frozen clocks; deterministic `ChaCha8` PRNG |
 | NFR-03 | **Thread safety / race freedom** | `go test -race ./...` clean; immutable COW snapshots; single-writer coordinator + read-only workers |
 | NFR-04 | **Performance targets** (§12.2): streaming and parallel calculation | On the 6-core/14 GB reference hardware at `GOMAXPROCS=6`: `LinearChain_100k` <25 ms, `FanOut_100k` <20 ms, `ColumnarSum_1M` <5 ms, `VLookupTable_50k` <25 ms, `DynamicArraySpill_10k` <15 ms. Historical 8-core/16 GB dev measurements (`GOMAXPROCS=8`): `LinearChain_100k` ~20 ms, `FanOut_100k` ~11–12 ms, `ColumnarSum_1M` ~1.25 ms, `VLookupTable_50k` ~1.7 µs/query, `DynamicArraySpill_10k` ~9.4 ms |
-| NFR-05 | **Memory and GC bounds** | 1M dense cells ~18.03 MB live heap (<45 MB), ~0.02 ms GC pause (<1 ms); pointer-free 16-byte `CellValue`; sparse tiles/segments |
+| NFR-05 | **Memory and GC bounds** | 1M dense cells ~18.03 MB live heap (<45 MB), ~0.02 ms GC pause (<1 ms); pointer-free 16-byte `CellValue`; sparse tiles/segments; large-workbook target: 1M-row × 6-column shared `SUM(A:E)` open + recalc ≤ ~2.5–3 GB peak RSS (measured 2.08 GB peak / 1.11 GB published live heap with 16×16 tiles) |
 | NFR-06 | **Resource caps** | `MaxRows` 1,048,576; `MaxCols` 16,384; `MaxSheets` 65,536; `MaxFormulaChars` 8,192; `MaxNestingDepth` 64; `MaxLambdaRecursion` 5,460; `MaxTailIterations` 1,048,576; `MaxArrayCells` 4,194,304; `MaxInternedBytes` 512 MB; join output rows default to `DefaultMaxJoinRows` 1,048,576 (`SetMaxJoinRows` configurable; over-limit errors wrap `ErrJoinRowLimit`) |
 | NFR-07 | **Robustness**: spreadsheet errors never panic; malformed input fails cleanly | Errors are stack values (`#DIV/0!`, `#VALUE!`, …); internal invariant panics reserved for engine bugs; 7 fuzz targets; bounded `FILTERXML`/complex/distribution inputs; 1-hour `FuzzFormulaEngine` campaign 31,087,949 executions with zero failures |
 | NFR-08 | **Portability and zero dependencies** | Go 1.27.5 pinned; standard library only; pure Go; no Excel/LibreOffice/Windows/network requirement for CI or normal library use |
@@ -311,7 +311,7 @@ lossless file round-trips.
 Workbook
  ├── Sheets (ID, name, visibility) ──1:N── SheetMeta (freeze, widths/heights,
  │                                         hidden rows/cols, merges, protection)
- ├── Tiles (64x64 sparse cells) ──1:N── Tile (CellValue[4096], populated mask)
+ ├── Tiles (16x16 sparse cells) ──1:N── Tile (CellValue[256], populated mask)
  ├── ColumnSegments (promoted numeric/empty column runs)
  ├── FormulaPrograms (compiled bytecode, shared by formula cells)
  ├── Side maps: Formulas, OpaqueFormulas, RichText, CellStyles,
@@ -352,8 +352,8 @@ than panics.
 
 ### In-memory storage
 
-- **Tiles:** sparse 64×64 tiles (`storage.Tile`) with populated masks and a
-  mutation version; coordinates pack to `TileKey(Sheet, Row>>6, Col>>6)`.
+- **Tiles:** sparse 16×16 tiles (`storage.Tile`) with populated row masks and
+  a mutation version; coordinates pack to `TileKey(Sheet, Row>>4, Col>>4)`.
 - **Column segments:** promoted contiguous vertical numeric/empty runs
   (`storage.ColumnSegment`) for fast range scans; split/demote on non-numeric
   writes, spill overlap, or structural edits; invalidated on spill footprints.

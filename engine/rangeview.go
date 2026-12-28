@@ -13,11 +13,11 @@ type RangeBlockKind uint8
 const (
 	// BlockColumnSegment is a contiguous float64 slice plus ValidMask.
 	BlockColumnSegment RangeBlockKind = iota
-	// BlockTileSpan is a tile-aligned sub-rectangle inside one 64x64 Tile.
+	// BlockTileSpan is a tile-aligned sub-rectangle inside one Tile.
 	BlockTileSpan
 )
 
-// RangeBlock describes either a promoted ColumnSegment overlap or a 64x64 Tile
+// RangeBlock describes either a promoted ColumnSegment overlap or a Tile
 // sub-rectangle. SegOffset satisfies the slice-bound invariant
 // Segment.Values[SegOffset : SegOffset+(R2-R1+1)] mapping 1:1 to rows R1..R2.
 type RangeBlock struct {
@@ -116,7 +116,7 @@ func sheetIDsInRange(snap *Snapshot, s0, s1 uint16) []uint16 {
 	return out
 }
 
-// ForEachBlock yields every non-empty ColumnSegment and 64x64 Tile sub-rectangle
+// ForEachBlock yields every non-empty ColumnSegment and Tile sub-rectangle
 // across all areas and 3D sheets in deterministic (AreaIdx, SheetTabOrder, Col,
 // Row) order. Returning false from fn stops iteration immediately and returns
 // false.
@@ -166,14 +166,14 @@ func forEachColumnBlock(snap *Snapshot, sheet uint16, col uint32, r1, r2 int32, 
 		if start > end {
 			return true
 		}
-		tileCol := col &^ uint32(63)
-		for tr := start >> 6; tr <= end>>6; tr++ {
-			tileRowStart := tr << 6
-			spanStart := int32(tileRowStart)
+		tileCol := col &^ uint32(storage.TileSize-1)
+		for tr := start >> storage.TileBits; tr <= end>>storage.TileBits; tr++ {
+			tileRowStart := int32(tr) << storage.TileBits
+			spanStart := tileRowStart
 			if spanStart < start {
 				spanStart = start
 			}
-			spanEnd := tileRowStart + 63
+			spanEnd := tileRowStart + storage.TileSize - 1
 			if spanEnd > end {
 				spanEnd = end
 			}

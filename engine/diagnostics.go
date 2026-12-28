@@ -99,7 +99,7 @@ func (wb *Workbook) addPrecedentRangeCellsLocked(rect formula.RangeRect, set map
 				continue
 			}
 			for idx := 0; idx < storage.CellsPerTile; idx++ {
-				if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+				if !tile.IsPopulatedLocal(idx) {
 					continue
 				}
 				row := baseRow + uint32(idx/storage.TileSize)

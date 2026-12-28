@@ -53,7 +53,7 @@ cell            coordinates, typed values, errors, coercion, date serials
   ^
   |-- pkg/format    Excel number/date/text formatting, locale & calendars
   |-- intern        concurrent string interner with byte ceiling
-  |-- storage       sparse 64x64 tiles, columnar segments, generational slab
+  |-- storage       sparse 16x16 tiles, columnar segments, generational slab
   |-- columnar      optional nullable typed column tables for analytics
   |-- formula       lexer, parser, bytecode, VM, LET/LAMBDA, built-ins
   |-- engine        workbook model, dependency graph, calculation, editing, undo
@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.26.1)
+├── VERSION                   # Current version (1.27.0)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5
@@ -138,7 +138,7 @@ formula package owns all parsing/evaluation semantics.
 | `csv` | `csv.go`, `encoding.go`, `parse.go`, `write.go` | CSV/TSV codec: `Open`/`Read`/`Save`/`Write`/`Marshal`/`Sniff`, delimiter/decimal/encoding detection (comma/semicolon/tab/pipe; UTF-8/BOM/UTF-16/Latin-1), quoted fields, locale number coercion, `TextOnly`, `QuoteAll`, line endings |
 | `ods` | `ods.go`, `read.go`, `write.go`, `formula.go`, `styles.go`, `features.go`, `features_write.go`, `structured.go`, `rawxml.go` | ODF 1.3 reader/writer: streaming `content.xml`, OpenFormula ↔ Excel translation (3-D spans, external refs, structured table resolution), single/multi-section number/date styles, merges, layout metadata, hidden sheets, comments, rich text, names, tables, validations, conditional formatting, protection metadata, and raw chart/pivot/drawing passthrough |
 | `xls` | `xls.go`, `cfb.go`, `biff.go`, `formula.go`, `style.go` | Read-only legacy Excel 97–2003 import: OLE2 CFB streams, BIFF8 globals/worksheets, SST/CONTINUE strings, shared/3-D formulas, styles, merges, layout |
-| `storage` | `tile.go`, `segment.go`, `slab.go` | 64×64 tiles + masks, promoted column segments, generational slabs and copy-promotion |
+| `storage` | `tile.go`, `segment.go`, `slab.go` | 16×16 tiles + row masks, promoted column segments, generational slabs and copy-promotion |
 | `intern` | `interner.go` | Concurrent string interning, reserved empty string, byte ceiling/epoch sweep |
 | `formula` | `lexer.go`, `parser.go`, `ast.go`, `compiler.go`, `bytecode.go`, `vm.go`, `lambda.go`, `arrays.go`, `slab.go`, `builtins*.go` (incl. `builtins_sheets.go`, `builtins_query.go`, `builtins_more.go`), `external.go`, `relational.go`, `rewrite.go`, `shift.go`, `r1c1.go`, `locale.go`, `future.go`, `structured.go`, `errors.go`, `random.go` | Formula pipeline, function registry/built-ins, closures/combinators, database/modern-aggregation/parity functions, Sheets compatibility/`QUERY`/external/relational hooks, rewriting, localization |
 | `engine` | `engine.go`, `calc.go`, `dirty.go`, `mtc.go`, `spills.go`, `segment.go`, `rangeview.go`, `scan.go`, `names.go`, `namedfuncs.go`, `tables.go`, `table_rows.go`, `sheetmeta.go`, `styles.go`, `cell_style.go`, `autofilter.go`, `comments.go`, `hyperlinks.go`, `richruns.go`, `charts.go`, `structure.go`, `edit.go`, `paste.go`, `fill.go`, `sort.go`, `findreplace.go`, `undo.go`, `whatif.go`, `validation.go`, `conditional.go`, `protectedrange.go`, `filter.go`, `pivot.go`, `pivotrefresh.go`, `relational.go`, `relationships.go`, `joins.go`, `reports.go`, `reports_export.go`, `external.go`, `display.go`, `serialize.go`, `columnar.go`, `stats.go`, `diagnostics.go`, `calcbin.go`, `extras.go` | Workbook state, dependency graph/recalc, dynamic arrays, editing/structure, undo, what-if, Sheets models, table schema/row workflow/calculated columns/styles, AutoFilter, comments/hyperlinks/rich runs/charts, layout & print metadata, relational catalog/relationships/joins/reports/pivot refresh/extension hooks, reporting materialization/exports, authored styles, display, JSON/viewport projections, columnar bridge, persistence, telemetry |
@@ -203,9 +203,9 @@ type CellValue struct {
 
 ### 4.3 Sparse tiles, column segments, and slabs
 
-- **Tiles:** `storage.Tile` stores 4,096 `CellValue`s (`64×64`) plus populated
-  mask(s) and mutation version. A tile key packs `(SheetID << 32) | (Row>>6 <<
-  16) | (Col>>6)`. Range iteration scans masks with `bits.TrailingZeros64`.
+- **Tiles:** `storage.Tile` stores 256 `CellValue`s (`16×16`) plus populated
+  row masks and mutation version. A tile key packs `(SheetID << 32) | (Row>>4
+  << 16) | (Col>>4)`. Range iteration scans masks with `bits.TrailingZeros64`.
 - **Column segments:** contiguous vertical runs of ≥64 numeric/empty cells are
   promoted to `storage.ColumnSegment` (values + valid mask). Promotion is
   blocked across spill anchors/ghosts; non-numeric writes split/demote;

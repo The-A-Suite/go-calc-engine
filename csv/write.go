@@ -81,7 +81,7 @@ func sheetBounds(snap *engine.Snapshot, sheet uint16) (maxRow, maxCol uint32, ha
 		baseRow := key.TileRow() * storage.TileSize
 		baseCol := key.TileCol() * storage.TileSize
 		for idx := 0; idx < storage.CellsPerTile; idx++ {
-			if tile.PopulatedMask[idx>>6]&(uint64(1)<<(uint(idx)&63)) == 0 {
+			if !tile.IsPopulatedLocal(idx) {
 				continue
 			}
 			if tile.Cells[idx].Type == cell.TypeEmpty {
