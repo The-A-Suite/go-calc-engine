@@ -98,3 +98,24 @@ func TestLookupMismatchedVectorLengths(t *testing.T) {
 	// Error elements in the lookup vector are skipped.
 	wantNum(t, run(t, in, src, `=LOOKUP(1,{1,#DIV/0!,2},{10,20,30})`), 10)
 }
+
+// LOOKUP accepts a computed array (not just a reference) as its lookup vector,
+// skipping the #DIV/0! elements produced by a filtered division.
+func TestLookupComputedArrayVector(t *testing.T) {
+	in := intern.New()
+	src := mapSource{
+		cell.MakeCoord(0, 0, 0): cell.NewNumber(1),  // A1
+		cell.MakeCoord(0, 0, 1): cell.NewNumber(10), // B1
+		cell.MakeCoord(0, 1, 0): cell.NewNumber(2),  // A2
+		cell.MakeCoord(0, 1, 1): cell.NewNumber(20), // B2
+		cell.MakeCoord(0, 2, 0): cell.NewNumber(1),  // A3
+		cell.MakeCoord(0, 2, 1): cell.NewNumber(30), // B3
+		cell.MakeCoord(0, 3, 0): cell.NewNumber(3),  // A4
+		cell.MakeCoord(0, 3, 1): cell.NewNumber(40), // B4
+	}
+	wantNum(t, run(t, in, src, `=LOOKUP(9^9,B1:B4/(A1:A4=1))`), 30)
+	wantNum(t, run(t, in, src, `=LOOKUP(9^9,B1:B4/(A1:A4=2))`), 20)
+	wantErr(t, run(t, in, src, `=LOOKUP(9^9,B1:B4/(A1:A4=9))`), cell.ErrNA)
+	// 2-D computed array: search first column, return last column.
+	wantNum(t, run(t, in, src, `=LOOKUP(2,{1,10;2,20;3,30})`), 20)
+}

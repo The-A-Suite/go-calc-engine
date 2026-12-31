@@ -755,3 +755,22 @@ func TestAggregateArrayK(t *testing.T) {
 	wantNum(t, run(t, in, src, `=SUM(AGGREGATE(15,6,{1,2,3},{1,2})*{10,1})`), 12)
 	wantNum(t, run(t, in, src, `=INDEX(AGGREGATE(14,6,{1,2,3},{1,2}),2)`), 2)
 }
+
+// An OFFSET area grid as SUMIF's sum range lifts into one SUMIF per area.
+func TestSumIfOffsetAreaGrid(t *testing.T) {
+	in := intern.New()
+	str := func(s string) cell.CellValue { return cell.NewString(in.Intern(s)) }
+	src := mapSource{
+		cell.MakeCoord(0, 0, 0): str("x"),           // A1
+		cell.MakeCoord(0, 1, 0): str("y"),           // A2
+		cell.MakeCoord(0, 2, 0): str("x"),           // A3
+		cell.MakeCoord(0, 0, 1): cell.NewNumber(1),  // B1
+		cell.MakeCoord(0, 1, 1): cell.NewNumber(2),  // B2
+		cell.MakeCoord(0, 2, 1): cell.NewNumber(3),  // B3
+		cell.MakeCoord(0, 0, 2): cell.NewNumber(10), // C1
+		cell.MakeCoord(0, 1, 2): cell.NewNumber(20), // C2
+		cell.MakeCoord(0, 2, 2): cell.NewNumber(30), // C3
+	}
+	wantNum(t, run(t, in, src, `=SUMIF(A1:A3,"x",OFFSET(A1:A3,,1))`), 4)
+	wantNum(t, run(t, in, src, `=SUM(SUMIF(A1:A3,"x",OFFSET(A1:A3,,{1,2})))`), 44)
+}

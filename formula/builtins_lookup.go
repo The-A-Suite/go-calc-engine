@@ -529,6 +529,62 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 		}
 		return vm.src.CellAt(resultCoord(best))
 	}
+	if vm.isArrayValue(args[1].Val) {
+		rows, cols, vals := vm.rectCells(args[1])
+		if rows == 1 || cols == 1 {
+			best := -1
+			for i, v := range vals {
+				if v.Type == cell.TypeEmpty || v.Type == cell.TypeError {
+					continue
+				}
+				cmp, _, hasErr := cell.Compare(v, key, vm.resolve)
+				if hasErr {
+					continue
+				}
+				if cmp <= 0 {
+					best = i
+				}
+			}
+			if best < 0 {
+				return cell.NewError(cell.ErrNA)
+			}
+			return vals[best]
+		}
+		// Array form over a computed array: taller arrays search the first
+		// column and return the last column; wider arrays search the first
+		// row and return the last row.
+		n := rows
+		useCol := rows >= cols
+		if !useCol {
+			n = cols
+		}
+		best := -1
+		for i := 0; i < n; i++ {
+			var v cell.CellValue
+			if useCol {
+				v = vals[i*cols]
+			} else {
+				v = vals[i]
+			}
+			if v.Type == cell.TypeEmpty || v.Type == cell.TypeError {
+				continue
+			}
+			cmp, _, hasErr := cell.Compare(v, key, vm.resolve)
+			if hasErr {
+				continue
+			}
+			if cmp <= 0 {
+				best = i
+			}
+		}
+		if best < 0 {
+			return cell.NewError(cell.ErrNA)
+		}
+		if useCol {
+			return vals[best*cols+cols-1]
+		}
+		return vals[(rows-1)*cols+best]
+	}
 	return cell.NewError(cell.ErrValue)
 }
 

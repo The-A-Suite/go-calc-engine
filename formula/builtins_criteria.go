@@ -504,6 +504,22 @@ func builtinSumIf(vm *VM, args []Value) cell.CellValue {
 	if hasSum {
 		sumArg = args[2]
 	}
+	// An OFFSET area grid as the sum range lifts into an array of SUMIFs, one
+	// per area (SUM(SUMIF(range,crit,OFFSET(range,,{1,2,3})))).
+	if hasSum && sumArg.AreaRows > 0 && sumArg.AreaCols > 0 {
+		rows, cols := sumArg.AreaRows, sumArg.AreaCols
+		if rows*cols != len(sumArg.Areas) {
+			return cell.NewError(cell.ErrValue)
+		}
+		data := make([]cell.CellValue, len(sumArg.Areas))
+		for k, area := range sumArg.Areas {
+			sub := append([]Value(nil), args...)
+			a := area
+			sub[2] = Value{Ref: &a}
+			data[k] = builtinSumIf(vm, sub)
+		}
+		return vm.newArray(rows, cols, data)
+	}
 	if res, lifted := vm.liftCriteriaArgs(args, []int{1}, func(crits []cell.CellValue) cell.CellValue {
 		return vm.sumIfSingle(args[0], sumArg, hasSum, crits[0])
 	}); lifted {
