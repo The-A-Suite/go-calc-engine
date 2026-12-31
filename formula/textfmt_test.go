@@ -31,6 +31,11 @@ func TestTextFunction(t *testing.T) {
 	wantString(t, in, run(t, in, src, `=TEXT("abc","0.00")`), "abc")
 	wantString(t, in, run(t, in, src, `=TEXT(TRUE,"@")`), "TRUE")
 	wantString(t, in, run(t, in, src, `=TEXT("abc","General")`), "abc")
+	// Numeric and date text is coerced to a number before numeric formatting.
+	wantString(t, in, run(t, in, src, `=TEXT("6  ","0;;;\0")`), "6")
+	wantString(t, in, run(t, in, src, `=TEXT(" 4","0;;;\0")`), "4")
+	wantString(t, in, run(t, in, src, `=TEXT("6  ","0")`), "6")
+	wantString(t, in, run(t, in, src, `=TEXT("1 January 2023","General")`), "44927")
 
 	wantErr(t, run(t, in, src, `=TEXT(1,"unterminated[")`), cell.ErrValue)
 	wantErr(t, run(t, in, src, `=TEXT(1/0,"0")`), cell.ErrDiv0)

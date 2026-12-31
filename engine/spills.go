@@ -159,6 +159,11 @@ func (wb *Workbook) commitScalarLocked(anchor cell.Coord, v cell.CellValue) {
 	switch v.Type {
 	case cell.TypeArray, cell.TypeReference, cell.TypeLambda, cell.TypeEntity:
 		v = cell.NewError(cell.ErrValue)
+	case cell.TypeEmpty:
+		// A scalar formula whose result is a reference to a blank cell
+		// (=A1, =IF(TRUE,A1,"") with blank A1, =INDEX(x,1) over a blank)
+		// evaluates to numeric 0 in Excel rather than a blank cell.
+		v = cell.NewNumber(0)
 	}
 	wb.setCellValueLocked(anchor, normalizeStored(v))
 }

@@ -269,12 +269,10 @@ func (c *compiler) compile(n Node) error {
 		}
 		if v.Op == TokMinus {
 			c.emit(OpNegate, 0, 0)
-		} else {
-			// Unary plus coerces its operand to a number (blank -> 0, date
-			// text -> serial, non-numeric text -> #VALUE!), as X + 0 does.
-			c.emitConst(Const{Type: cell.TypeNumber, Num: 0})
-			c.emit(OpAdd, 0, 0)
 		}
+		// Unary plus is an identity operator in Excel: =+"123" keeps the text
+		// and =+A1 returns A1's value unchanged (a blank reference displays as
+		// 0 only because scalar formula results coerce blank to 0).
 	case *PercentNode:
 		if err := c.compileNoTail(v.X); err != nil {
 			return err
@@ -382,7 +380,7 @@ func (c *compiler) compileCall(v *CallNode) error {
 				continue
 			}
 		}
-		if (i == 0 && fn.RefArg0) || (i == 1 && fn.RefArg1) {
+		if fn.RefArgs || (i == 0 && fn.RefArg0) || (i == 1 && fn.RefArg1) {
 			if err := c.compileRefArg(arg); err != nil {
 				c.tail = tail
 				return err

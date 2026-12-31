@@ -112,16 +112,23 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}
-	if len(lookupVals) != len(returnVals) {
-		return cell.NewError(cell.ErrValue)
+	sizeMismatch := len(lookupVals) != len(returnVals)
+	resultAt := func(i int) cell.CellValue {
+		if sizeMismatch || i < 0 || i >= len(returnVals) {
+			return cell.NewError(cell.ErrValue)
+		}
+		return returnVals[i]
 	}
 
+	isOmitted := func(v Value) bool {
+		return v.Ref == nil && v.Val.Type == cell.TypeOmitted
+	}
 	notFound := cell.NewError(cell.ErrNA)
-	if len(args) >= 4 {
+	if len(args) >= 4 && !isOmitted(args[3]) {
 		notFound = vm.scalar(args[3])
 	}
 	matchMode := 0
-	if len(args) >= 5 {
+	if len(args) >= 5 && !isOmitted(args[4]) {
 		m, errv := vm.intArg(args[4])
 		if errv != nil {
 			return *errv
@@ -129,7 +136,7 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 		matchMode = m
 	}
 	searchMode := 1
-	if len(args) >= 6 {
+	if len(args) >= 6 && !isOmitted(args[5]) {
 		s, errv := vm.intArg(args[5])
 		if errv != nil {
 			return *errv
@@ -154,7 +161,7 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 		if idx := vm.lookupIndexFor(*args[1].Ref); idx != nil {
 			if off, found, ok := vm.lookupIndexFind(idx, lookup, searchMode == -1); ok {
 				if found {
-					return returnVals[off]
+					return resultAt(off)
 				}
 				if matchMode == 0 || matchMode == 2 {
 					return notFound
@@ -166,13 +173,13 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 	if searchMode == -1 {
 		for i := len(lookupVals) - 1; i >= 0; i-- {
 			if equal(i) {
-				return returnVals[i]
+				return resultAt(i)
 			}
 		}
 	} else {
 		for i := range lookupVals {
 			if equal(i) {
-				return returnVals[i]
+				return resultAt(i)
 			}
 		}
 	}
@@ -203,7 +210,7 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 			}
 		}
 		if best >= 0 {
-			return returnVals[best]
+			return resultAt(best)
 		}
 	}
 	return notFound

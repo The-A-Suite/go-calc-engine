@@ -5,6 +5,32 @@ import (
 	"testing"
 )
 
+func TestNumberIntPlaceholderGroups(t *testing.T) {
+	cases := []struct {
+		in      float64
+		pattern string
+		want    string
+	}{
+		{610, `0\/00`, "6/10"},
+		{61, `0\/00`, "0/61"},
+		{6.1, `0\/00`, "0/06"},
+		{610, `00\/00`, "06/10"},
+		{610, `0\-00`, "6-10"},
+		{610, `0\.00`, "6.10"},
+		{610, "0", "610"},
+	}
+	for _, c := range cases {
+		got, err := Number(c.in, c.pattern)
+		if err != nil {
+			t.Errorf("Number(%v, %q) error: %v", c.in, c.pattern, err)
+			continue
+		}
+		if got != c.want {
+			t.Errorf("Number(%v, %q) = %q, want %q", c.in, c.pattern, got, c.want)
+		}
+	}
+}
+
 func TestNumber(t *testing.T) {
 	cases := []struct {
 		in      float64

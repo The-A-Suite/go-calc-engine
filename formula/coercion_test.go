@@ -17,10 +17,28 @@ func TestArithmeticDateTextCoercion(t *testing.T) {
 	wantNum(t, run(t, in, src, `="1 January 2023"+0`), 44927)
 	wantNum(t, run(t, in, src, `=--_xlfn.TEXTAFTER("Sunday, 1 January 2023", ", ")`), 44927)
 	wantNum(t, run(t, in, src, `=--"10:30"`), 0.4375)
-	wantNum(t, run(t, in, src, `=+A1`), 0)
-	wantNum(t, run(t, in, src, `=+"1 January 2023"`), 44927)
+	// Unary plus is an identity operator: text stays text.
+	wantString(t, in, run(t, in, src, `=+"1 January 2023"`), "1 January 2023")
+	wantString(t, in, run(t, in, src, `=+"123"`), "123")
+	if v := run(t, in, src, `=+A1`); v.Type != cell.TypeEmpty {
+		t.Fatalf("=+A1 = %+v, want empty", v)
+	}
 	wantErr(t, run(t, in, src, `=--"not a date"`), cell.ErrValue)
 	wantErr(t, run(t, in, src, `=--""`), cell.ErrValue)
+}
+
+func TestAggregateReferenceVsLiteralSemantics(t *testing.T) {
+	in := intern.New()
+	src := mapSource{
+		cell.MakeCoord(0, 0, 0): cell.NewString(in.Intern("5")), // A1 numeric text
+		cell.MakeCoord(0, 1, 0): cell.NewString(in.Intern("x")), // A2 text
+	}
+	// Text inside a cell reference is ignored; a direct literal is coerced.
+	wantNum(t, run(t, in, src, `=SUM(A1)`), 0)
+	wantNum(t, run(t, in, src, `=SUM("5")`), 5)
+	wantNum(t, run(t, in, src, `=MIN(A1,A2,3)`), 3)
+	wantNum(t, run(t, in, src, `=COUNT(A1,A2)`), 0)
+	wantNum(t, run(t, in, src, `=COUNT("5")`), 1)
 }
 
 // Compact month+year tokens ("1-JAN2026" from DATEVALUE("1-JAN"&year)) are

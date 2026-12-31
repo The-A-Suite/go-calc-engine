@@ -26,6 +26,10 @@ type Builtin struct {
 	// ArrayAware functions consume array/reference arguments natively instead
 	// of being scalar-lifted element-wise by the VM.
 	ArrayAware bool
+	// RefArgs keeps bare cell references in every argument as references so
+	// aggregates can apply Excel's reference rules (text and logicals inside
+	// references are ignored, while direct literal arguments are coerced).
+	RefArgs bool
 	// AcceptOmitted keeps TypeOmitted arguments intact (ISOMITTED, REDUCE,
 	// SCAN) instead of normalizing them to Empty.
 	AcceptOmitted bool
@@ -685,6 +689,27 @@ func init() {
 		"FVSCHEDULE", "STOCKHISTORY",
 		"ANCHORARRAY", "TRIMRANGE",
 	)
+	markRefArgs(
+		"AVERAGE", "COUNT", "MAX", "MIN", "SUM", "PRODUCT", "MEDIAN",
+		"AVEDEV", "DEVSQ", "MODE.SNGL", "MODE.MULT", "STDEV.S", "STDEV.P",
+		"VAR.S", "VAR.P", "HYPOT", "SUMSQ", "SUMX2MY2", "SUMX2PY2", "SUMXMY2",
+		"GEOMEAN", "HARMEAN", "TRIMMEAN", "SKEW", "SKEW.P", "KURT",
+		"STDEV", "STDEVP", "VAR", "VARP", "MODE",
+		"STDEVA", "STDEVPA", "VARA", "VARPA",
+	)
+	// XLOOKUP distinguishes an omitted if_not_found/match_mode/search_mode
+	// argument (,,) from a reference to a blank cell.
+	if id, ok := funcIndex["XLOOKUP"]; ok {
+		funcTable[id].AcceptOmitted = true
+	}
+}
+
+func markRefArgs(names ...string) {
+	for _, name := range names {
+		if id, ok := funcIndex[name]; ok {
+			funcTable[id].RefArgs = true
+		}
+	}
 }
 
 func markArrayAware(names ...string) {

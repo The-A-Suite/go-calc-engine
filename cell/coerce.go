@@ -49,7 +49,7 @@ func ToString(v CellValue, res StringResolver) (string, ErrorCode) {
 	case TypeEmpty:
 		return "", ErrNone
 	case TypeNumber:
-		return FormatGeneral(v.Num), ErrNone
+		return format.NumberToText(v.Num), ErrNone
 	case TypeBool:
 		if v.Bool {
 			return "TRUE", ErrNone

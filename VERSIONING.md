@@ -82,6 +82,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | Blank-cell lookup semantics + blank COUNTIF/SUMIF criteria coercion (corpus fixes) | `1.27.5` |
 | Table calculated-column row shifting, table style fallback, numeric external-link caching, ROW/COLUMN arrays, MATCH/LOOKUP error skipping, INDEX omitted args, unary plus, date-part/date text parsing (corpus fixes) | `1.27.6` |
 | Geometry-only reference ranges for ROW/COLUMN/ROWS/COLUMNS (no false circular references from `COLUMNS($G6:G6)`) (corpus fixes) | `1.27.7` |
+| Blank formula results as 0, MATCH 2-D arrays and approximate mixed types, aggregate reference semantics, partial array broadcasting, implicit number-to-text, TEXT numeric-text coercion, multi-group integer formats, unary plus identity, XLOOKUP omitted if_not_found (corpus fixes) | `1.27.8` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.

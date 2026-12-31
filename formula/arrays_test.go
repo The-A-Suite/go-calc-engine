@@ -20,6 +20,10 @@ func TestArrayConstantsAndLifting(t *testing.T) {
 	wantNum(t, run(t, in, src, "=SUM({1,2}+1)"), 5)
 	wantNum(t, run(t, in, src, "=SUM(ABS({-1,2}))"), 3)
 	wantNum(t, run(t, in, src, "=SUM({1,2}*{10;20})"), 90)
+	// Differently sized arrays pair by position; uncovered positions are #N/A.
+	wantNum(t, run(t, in, src, "=AGGREGATE(15,6,{1;2;3;4}*{1;2},1)"), 1)
+	wantNum(t, run(t, in, src, "=AGGREGATE(15,6,{1;2;3;4}*{1;2},2)"), 4)
+	wantErr(t, run(t, in, src, "=SUM({1;2;3}*{1;2;3;4})"), cell.ErrNA)
 	wantNum(t, run(t, in, src, "=SUM(ABS(A1:A3))"), 6)
 	wantString(t, in, run(t, in, src, `=INDEX({"a","b"}&{1,2},1,2)`), "b2")
 	wantErr(t, run(t, in, src, "=INDEX({1,2}+{10,20,30},1,3)"), cell.ErrNA)

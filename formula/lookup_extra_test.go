@@ -42,6 +42,10 @@ func TestXLookup(t *testing.T) {
 	wantString(t, in, run(t, in, src, `=XLOOKUP("ap*",G1:G3,F1:F3,"no",2)`), "one")
 	wantString(t, in, run(t, in, src, `=XLOOKUP(2,E1:E3,F1:F3,"no",0,-1)`), "two")
 	wantErr(t, run(t, in, src, `=XLOOKUP(9,E1:E3,F1:F3)`), cell.ErrNA)
+	// An omitted if_not_found is the default #N/A (not a blank).
+	wantErr(t, run(t, in, src, `=XLOOKUP(9,E1:E3,F1:F3,,2)`), cell.ErrNA)
+	// A not-found lookup reports #N/A before a return-array size mismatch.
+	wantErr(t, run(t, in, src, `=XLOOKUP(9,E1:E3,F1:F1)`), cell.ErrNA)
 	wantErr(t, run(t, in, src, `=XLOOKUP(2,E1:E3,F1:F1)`), cell.ErrValue)
 	wantErr(t, run(t, in, src, `=XLOOKUP(2,E1:F3,F1:F3)`), cell.ErrValue)
 }

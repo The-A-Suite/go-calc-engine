@@ -88,22 +88,13 @@ func (vm *VM) rectValues(v Value) ([]cell.CellValue, bool) {
 	return vals, true
 }
 
-// builtinMatch implements MATCH(lookup, array, [match_type]) for exact and
-// approximate ascending/descending searches.
-func builtinMatch(vm *VM, args []Value) cell.CellValue {
-	lookup := normalizeLookupKey(vm.scalar(args[0]))
-	if lookup.Type == cell.TypeError {
-		return lookup
-	}
-	if len(args[1].Areas) > 1 {
-		return cell.NewError(cell.ErrValue)
-	}
-
+// matchTypeArg resolves MATCH's optional match_type argument.
+func matchTypeArg(vm *VM, args []Value) (int, *cell.CellValue) {
 	matchType := 1
 	if len(args) >= 3 {
 		f, errv := vm.numOf(args[2])
 		if errv != nil {
-			return *errv
+			return 0, errv
 		}
 		switch {
 		case f > 0:
@@ -114,23 +105,66 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 			matchType = 0
 		}
 	}
+	return matchType, nil
+}
 
-	vals, ok := vm.rectValues(args[1])
-	if !ok {
-		return cell.NewError(cell.ErrNA)
+// matchLookupVector materializes MATCH's lookup_array as a 1-D vector.
+// References must be a single row or column. Array values may also be 2-D as
+// long as every row is identical (searched across the row) or every column is
+// identical (searched down the column), which is how Excel treats the arrays
+// produced by ROW(range)/COLUMN(range). Other 2-D arrays yield #N/A.
+func (vm *VM) matchLookupVector(v Value) ([]cell.CellValue, bool) {
+	if v.Ref != nil {
+		return vm.rectValues(v)
 	}
-
-	if matchType == 0 {
-		if args[1].Ref != nil && !lookupWildcardPattern(lookup, vm.resolve) {
-			if idx := vm.lookupIndexFor(*args[1].Ref); idx != nil && !idx.hasError {
-				if off, found, usable := vm.lookupIndexFind(idx, lookup, false); usable {
-					if found {
-						return cell.NewNumber(float64(off + 1))
-					}
-					return cell.NewError(cell.ErrNA)
-				}
+	if !vm.isArrayValue(v.Val) {
+		return []cell.CellValue{v.Val}, true
+	}
+	arr := vm.arrayOf(v.Val)
+	if arr == nil || arr.Rows <= 0 || arr.Cols <= 0 {
+		return nil, false
+	}
+	if arr.Rows == 1 || arr.Cols == 1 {
+		return append([]cell.CellValue(nil), arr.Data...), true
+	}
+	rowUniform := true
+	for r := 1; r < arr.Rows && rowUniform; r++ {
+		for c := 0; c < arr.Cols; c++ {
+			if arr.Data[r*arr.Cols+c] != arr.Data[c] {
+				rowUniform = false
+				break
 			}
 		}
+	}
+	if rowUniform {
+		return append([]cell.CellValue(nil), arr.Data[:arr.Cols]...), true
+	}
+	colUniform := true
+	for c := 1; c < arr.Cols && colUniform; c++ {
+		for r := 0; r < arr.Rows; r++ {
+			if arr.Data[r*arr.Cols+c] != arr.Data[r*arr.Cols] {
+				colUniform = false
+				break
+			}
+		}
+	}
+	if !colUniform {
+		return nil, false
+	}
+	vals := make([]cell.CellValue, arr.Rows)
+	for r := 0; r < arr.Rows; r++ {
+		vals[r] = arr.Data[r*arr.Cols]
+	}
+	return vals, true
+}
+
+// matchInVector runs one MATCH lookup against a resolved lookup vector.
+func matchInVector(vm *VM, raw cell.CellValue, vals []cell.CellValue, matchType int) cell.CellValue {
+	lookup := normalizeLookupKey(raw)
+	if lookup.Type == cell.TypeError {
+		return lookup
+	}
+	if matchType == 0 {
 		for i, v := range vals {
 			if v.Type == cell.TypeError {
 				continue
@@ -142,13 +176,17 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 		}
 		return cell.NewError(cell.ErrNA)
 	}
-
 	best := -1
 	for i, v := range vals {
 		if v.Type == cell.TypeError {
 			continue
 		}
 		if v.Type == cell.TypeEmpty {
+			continue
+		}
+		// Approximate MATCH skips entries of a different type instead of
+		// treating them as larger (Excel finds 3 in {FALSE,FALSE,44936,...}).
+		if v.Type != lookup.Type {
 			continue
 		}
 		cmp, _, hasErr := cell.Compare(v, lookup, vm.resolve)
@@ -165,6 +203,80 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 		return cell.NewError(cell.ErrNA)
 	}
 	return cell.NewNumber(float64(best + 1))
+}
+
+// builtinMatch implements MATCH(lookup, array, [match_type]) for exact and
+// approximate ascending/descending searches.
+func builtinMatch(vm *VM, args []Value) cell.CellValue {
+	matchType, errv := matchTypeArg(vm, args)
+	if errv != nil {
+		return *errv
+	}
+	if len(args[1].Areas) > 1 {
+		return cell.NewError(cell.ErrValue)
+	}
+
+	// Array lookup values are matched element-wise against the lookup vector,
+	// returning an array of the same shape. This applies to both computed
+	// arrays (ROW/COLUMN, array expressions) and multi-cell references.
+	if args[0].Ref == nil && vm.isArrayValue(args[0].Val) {
+		if arr := vm.arrayOf(args[0].Val); arr != nil && (arr.Rows > 1 || arr.Cols > 1) {
+			vals, ok := vm.matchLookupVector(args[1])
+			if !ok {
+				return cell.NewError(cell.ErrNA)
+			}
+			data := make([]cell.CellValue, len(arr.Data))
+			for i, el := range arr.Data {
+				data[i] = matchInVector(vm, el, vals, matchType)
+			}
+			return vm.newArray(arr.Rows, arr.Cols, data)
+		}
+	}
+	if args[0].Ref != nil && !args[0].Span3D && len(args[0].Areas) == 0 {
+		rect := *args[0].Ref
+		rows := int(rect.R2-rect.R1) + 1
+		cols := int(rect.C2-rect.C1) + 1
+		if rows > 1 || cols > 1 {
+			if rows > MaxArrayCells/cols {
+				return cell.NewError(cell.ErrNum)
+			}
+			vals, ok := vm.matchLookupVector(args[1])
+			if !ok {
+				return cell.NewError(cell.ErrNA)
+			}
+			data := make([]cell.CellValue, 0, rows*cols)
+			for r := rect.R1; r <= rect.R2; r++ {
+				for c := rect.C1; c <= rect.C2; c++ {
+					el := vm.src.CellAt(cell.MakeCoord(rect.Sheet, r, c))
+					data = append(data, matchInVector(vm, el, vals, matchType))
+				}
+			}
+			return vm.newArray(rows, cols, data)
+		}
+	}
+
+	lookup := normalizeLookupKey(vm.scalar(args[0]))
+	if lookup.Type == cell.TypeError {
+		return lookup
+	}
+	vals, ok := vm.matchLookupVector(args[1])
+	if !ok {
+		return cell.NewError(cell.ErrNA)
+	}
+
+	if matchType == 0 {
+		if args[1].Ref != nil && !lookupWildcardPattern(lookup, vm.resolve) {
+			if idx := vm.lookupIndexFor(*args[1].Ref); idx != nil && !idx.hasError {
+				if off, found, usable := vm.lookupIndexFind(idx, lookup, false); usable {
+					if found {
+						return cell.NewNumber(float64(off + 1))
+					}
+					return cell.NewError(cell.ErrNA)
+				}
+			}
+		}
+	}
+	return matchInVector(vm, lookup, vals, matchType)
 }
 
 // builtinVLookup implements VLOOKUP(lookup, table, col_index, [range_lookup]).

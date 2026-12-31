@@ -140,12 +140,15 @@ func (a liftArg) at(r, c, rows, cols int) (cell.CellValue, bool) {
 	rr, cc := r, c
 	if a.arr.Rows == 1 {
 		rr = 0
-	} else if a.arr.Rows != rows {
+	} else if r >= a.arr.Rows {
+		// Arrays shorter than the broadcast rectangle pair by position for
+		// the rows they cover; the excess positions become #N/A, matching
+		// Excel ({1;2;3;4}*{1;2}).
 		return cell.CellValue{}, false
 	}
 	if a.arr.Cols == 1 {
 		cc = 0
-	} else if a.arr.Cols != cols {
+	} else if c >= a.arr.Cols {
 		return cell.CellValue{}, false
 	}
 	return a.arr.Data[rr*a.arr.Cols+cc], true

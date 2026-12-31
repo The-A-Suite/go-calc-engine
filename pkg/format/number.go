@@ -11,14 +11,16 @@ import (
 
 // numSection is one parsed section of an Excel number format.
 type numSection struct {
-	prefix   string
-	intPat   string
-	fracPat  string
-	suffix   string
-	grouping bool
-	scale    int // trailing commas: divide by 1000 each
-	percent  int
-	seenDot  bool
+	prefix    string
+	intPat    string
+	intGroups []string // integer placeholder runs split by embedded literals ("0-00")
+	intSeps   []string // literals between consecutive intGroups
+	fracPat   string
+	suffix    string
+	grouping  bool
+	scale     int // trailing commas: divide by 1000 each
+	percent   int
+	seenDot   bool
 
 	sci           bool
 	sciAlwaysSign bool
@@ -241,18 +243,47 @@ func (ns *numSection) parseMantissa(s string) error {
 	const (
 		phasePrefix = iota
 		phaseInt
+		phaseIntLit
 		phaseFrac
 		phaseSuffix
 	)
 	phase := phasePrefix
 	r := []rune(s)
+	var pendingLit string
 
-	literal := func(t string) {
-		if phase == phasePrefix {
+	addLiteral := func(t string) {
+		switch phase {
+		case phasePrefix:
 			ns.prefix += t
-		} else {
+		case phaseInt:
+			pendingLit += t
+			phase = phaseIntLit
+		case phaseIntLit:
+			pendingLit += t
+		default:
 			ns.suffix += t
 		}
+	}
+	flushPending := func() {
+		if pendingLit != "" {
+			ns.suffix += pendingLit
+			pendingLit = ""
+		}
+	}
+	addIntPlaceholder := func(c rune) {
+		switch phase {
+		case phasePrefix:
+			phase = phaseInt
+			ns.intGroups = append(ns.intGroups, string(c))
+		case phaseInt:
+			ns.intGroups[len(ns.intGroups)-1] += string(c)
+		case phaseIntLit:
+			ns.intSeps = append(ns.intSeps, pendingLit)
+			pendingLit = ""
+			phase = phaseInt
+			ns.intGroups = append(ns.intGroups, string(c))
+		}
+		ns.intPat += string(c)
 	}
 
 	for i := 0; i < len(r); i++ {
@@ -267,18 +298,18 @@ func (ns *numSection) parseMantissa(s string) error {
 			if i >= len(r) {
 				return fmt.Errorf("format: unterminated quoted literal")
 			}
-			literal(b.String())
+			addLiteral(b.String())
 		case '\\':
 			if i+1 >= len(r) {
 				return fmt.Errorf("format: dangling escape")
 			}
 			i++
-			literal(string(r[i]))
+			addLiteral(string(r[i]))
 		case '_':
 			if i+1 < len(r) {
 				i++
 			}
-			literal(" ")
+			addLiteral(" ")
 		case '*':
 			if i+1 < len(r) {
 				if ns.fillChar == 0 {
@@ -287,8 +318,13 @@ func (ns *numSection) parseMantissa(s string) error {
 				}
 				i++
 			}
-			literal(" ")
-			if phase == phaseInt || phase == phaseFrac {
+			if phase == phasePrefix {
+				ns.prefix += " "
+			} else {
+				flushPending()
+				ns.suffix += " "
+			}
+			if phase == phaseInt || phase == phaseIntLit || phase == phaseFrac {
 				phase = phaseSuffix
 			}
 		case '[':
@@ -309,7 +345,7 @@ func (ns *numSection) parseMantissa(s string) error {
 				if k := strings.IndexByte(sym, '-'); k >= 0 {
 					sym = sym[:k]
 				}
-				literal(sym)
+				addLiteral(sym)
 			default:
 				if _, ok, _ := parseCondition(content); !ok {
 					return fmt.Errorf("format: unsupported bracket token %q", content)
@@ -317,22 +353,26 @@ func (ns *numSection) parseMantissa(s string) error {
 			}
 		case '0', '#', '?':
 			switch phase {
-			case phasePrefix:
-				phase = phaseInt
-				ns.intPat += string(c)
-			case phaseInt:
-				ns.intPat += string(c)
+			case phasePrefix, phaseInt, phaseIntLit:
+				// Literals between integer placeholder runs become layout
+				// separators distributed with the digits ("0\/00" -> "6/10").
+				addIntPlaceholder(c)
 			case phaseFrac:
 				ns.fracPat += string(c)
 			default:
-				literal(string(c))
+				ns.suffix += string(c)
 			}
 		case '.':
-			if phase == phasePrefix || phase == phaseInt {
+			switch phase {
+			case phasePrefix, phaseInt:
 				phase = phaseFrac
 				ns.seenDot = true
-			} else {
-				literal(".")
+			case phaseIntLit:
+				flushPending()
+				ns.suffix += "."
+				phase = phaseSuffix
+			default:
+				ns.suffix += "."
 				phase = phaseSuffix
 			}
 		case ',':
@@ -343,21 +383,25 @@ func (ns *numSection) parseMantissa(s string) error {
 					ns.scale++
 				}
 			} else {
-				literal(",")
+				addLiteral(",")
 			}
 		case '%':
 			ns.percent++
-			literal("%")
-			if phase == phaseInt || phase == phaseFrac {
+			switch phase {
+			case phasePrefix:
+				ns.prefix += "%"
+			case phaseInt, phaseIntLit, phaseFrac:
+				flushPending()
+				ns.suffix += "%"
 				phase = phaseSuffix
+			default:
+				ns.suffix += "%"
 			}
 		default:
-			literal(string(c))
-			if phase == phaseInt || phase == phaseFrac {
-				phase = phaseSuffix
-			}
+			addLiteral(string(c))
 		}
 	}
+	flushPending()
 	return nil
 }
 
@@ -400,15 +444,19 @@ func (s numSection) renderBodySep(v float64, decimals int, decimalSep, groupSep 
 		intDigits, fracDigits = formatted[:dot], formatted[dot+1:]
 	}
 
-	// '#' alone means an all-optional integer part: zero renders as nothing.
-	if intDigits == "0" && !strings.ContainsRune(s.intPat, '0') {
-		intDigits = ""
-	}
-	if required := strings.Count(s.intPat, "0"); len(intDigits) < required {
-		intDigits = strings.Repeat("0", required-len(intDigits)) + intDigits
-	}
-	if s.grouping {
-		intDigits = groupThousandsSep(intDigits, groupSep)
+	if len(s.intGroups) > 1 {
+		intDigits = s.renderIntGroups(intDigits)
+	} else {
+		// '#' alone means an all-optional integer part: zero renders as nothing.
+		if intDigits == "0" && !strings.ContainsRune(s.intPat, '0') {
+			intDigits = ""
+		}
+		if required := strings.Count(s.intPat, "0"); len(intDigits) < required {
+			intDigits = strings.Repeat("0", required-len(intDigits)) + intDigits
+		}
+		if s.grouping {
+			intDigits = groupThousandsSep(intDigits, groupSep)
+		}
 	}
 
 	var b strings.Builder
@@ -417,6 +465,44 @@ func (s numSection) renderBodySep(v float64, decimals int, decimalSep, groupSep 
 		b.WriteString(decimalSep)
 	}
 	b.WriteString(renderFractionDigits(s.fracPat, fracDigits))
+	return b.String()
+}
+
+// renderIntGroups distributes integer digits right-to-left across placeholder
+// runs separated by literals, as Excel does for formats like "000-000" or
+// "0\/00". Left padding fills the total placeholder width; overflow digits
+// join the leftmost group.
+func (s numSection) renderIntGroups(digits string) string {
+	total := 0
+	for _, g := range s.intGroups {
+		total += len(g)
+	}
+	if len(digits) < total {
+		digits = strings.Repeat("0", total-len(digits)) + digits
+	}
+	groups := make([]string, len(s.intGroups))
+	rest := digits
+	for i := len(s.intGroups) - 1; i >= 1; i-- {
+		w := len(s.intGroups[i])
+		if len(rest) >= w {
+			groups[i] = rest[len(rest)-w:]
+			rest = rest[:len(rest)-w]
+		} else {
+			groups[i] = strings.Repeat("0", w-len(rest)) + rest
+			rest = ""
+		}
+	}
+	if rest == "" && strings.ContainsRune(s.intGroups[0], '0') {
+		rest = "0"
+	}
+	groups[0] = rest
+	var b strings.Builder
+	for i, g := range groups {
+		if i > 0 && i-1 < len(s.intSeps) {
+			b.WriteString(s.intSeps[i-1])
+		}
+		b.WriteString(g)
+	}
 	return b.String()
 }
 
