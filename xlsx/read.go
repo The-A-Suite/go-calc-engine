@@ -603,6 +603,7 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 	var sheetElements map[uint16][]string
 	var sheetRootAttrs map[uint16][]string
 	var pendingTableRelationships []engine.Relationship
+	deferredProtection := make(map[uint16]engine.SheetMeta)
 	for i, sheetPath := range sheetPaths {
 		if _, isChart := chartSheetRelIDs[uint16(i)]; isChart {
 			// Chart sheets are preserved verbatim as auxiliary parts.
@@ -612,6 +613,16 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 		tableParts, rootAttrs, children, err := loadSheet(wb, uint16(i), openSheet, shared, sharedRich, dynamicMeta, styleCount)
 		if err != nil {
 			return nil, fmt.Errorf("xlsx: sheet %q: %w", wbDoc.Sheets.Sheet[i].Name, err)
+		}
+		// Sheet protection is re-applied after the remaining sheet parts
+		// (hyperlinks, conditional formats, protected ranges, ...) are loaded:
+		// Excel lets a file's own protected sheet carry those parts, but the
+		// engine rejects editing them once the sheet is protected.
+		if m := wb.SheetMeta(uint16(i)); m.Protected {
+			deferredProtection[uint16(i)] = m
+			if err := wb.SetSheetProtected(uint16(i), false); err != nil {
+				return nil, fmt.Errorf("xlsx: sheet %q: %w", wbDoc.Sheets.Sheet[i].Name, err)
+			}
 		}
 		if len(rootAttrs) > 0 {
 			if sheetRootAttrs == nil {
@@ -744,6 +755,11 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 	wb.SetPackageExtras(extras)
 	wb.LoadColumnFormulasFromExtras()
 	loadExternalLinkCaches(wb, extras)
+	for sheet, m := range deferredProtection {
+		if err := wb.SetSheetMeta(sheet, m); err != nil {
+			return nil, fmt.Errorf("xlsx: sheet protection: %w", err)
+		}
+	}
 
 	if hash := passwordHashFromXML(
 		wbDoc.WorkbookProtection.Password,
@@ -1329,9 +1345,18 @@ func parseScenarioXMLValue(wb *engine.Workbook, raw string) cell.CellValue {
 type workbookSheetResolver struct{ sheets []engine.Sheet }
 
 func (r workbookSheetResolver) SheetID(name string) (uint16, bool) {
-	want := strings.ToLower(strings.TrimSpace(name))
+	want := strings.ToLower(name)
 	for _, s := range r.sheets {
 		if strings.ToLower(s.Name) == want {
+			return s.ID, true
+		}
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(name))
+	if trimmed == want {
+		return 0, false
+	}
+	for _, s := range r.sheets {
+		if strings.ToLower(s.Name) == trimmed {
 			return s.ID, true
 		}
 	}
@@ -1594,16 +1619,16 @@ func loadSheetTables(wb *engine.Workbook, sheet uint16, sheetPath string, tableP
 			CalculatedColumns: calcCols,
 			Style:             parseTableStyleInfo(xt.TableStyleInfo),
 		}
-		if err := wb.SetTable(table); err != nil {
+		if err := wb.SetTableImported(table); err != nil {
 			// Malformed embedded metadata (schema constraints, or style flags
 			// without a style name) must not drop the table itself; retry
 			// without constraints and then without style flags.
 			table.PrimaryKey = ""
 			table.RequiredColumns = nil
 			table.ColumnTypes = nil
-			if err := wb.SetTable(table); err != nil {
+			if err := wb.SetTableImported(table); err != nil {
 				table.Style = engine.TableStyle{}
-				if wb.SetTable(table) != nil {
+				if wb.SetTableImported(table) != nil {
 					continue
 				}
 			}

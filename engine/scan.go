@@ -12,6 +12,7 @@ type formulaRangeStats = formula.RangeStats
 
 // ScanRange implements formula.RangeScanner for the live workbook source.
 func (s liveSource) ScanRange(sheet uint16, r1, c1, r2, c2 uint32, visit func(cell.CellValue)) {
+	s.wb.noteCalcWatchRect(sheet, r1, c1, r2, c2)
 	scanTiles(s.wb.tiles, s.wb.segments, sheet, r1, c1, r2, c2, visit)
 }
 
@@ -22,12 +23,81 @@ func (s *Snapshot) ScanRange(sheet uint16, r1, c1, r2, c2 uint32, visit func(cel
 
 // RangeStats implements formula.RangeStatsSource for the live source.
 func (s liveSource) RangeStats(sheet uint16, r1, c1, r2, c2 uint32) formulaRangeStats {
+	s.wb.noteCalcWatchRect(sheet, r1, c1, r2, c2)
 	return scanRangeStats(s.wb.tiles, s.wb.segments, sheet, r1, c1, r2, c2)
+}
+
+// noteCalcWatchRect records watched cells whose coordinates fall inside a
+// range read. It is a no-op unless lazy-cycle probing is active.
+func (wb *Workbook) noteCalcWatchRect(sheet uint16, r1, c1, r2, c2 uint32) {
+	if len(wb.calcWatch) == 0 {
+		return
+	}
+	if r1 > r2 {
+		r1, r2 = r2, r1
+	}
+	if c1 > c2 {
+		c1, c2 = c2, c1
+	}
+	for c := range wb.calcWatch {
+		if c.Sheet() != sheet {
+			continue
+		}
+		if c.Row() >= r1 && c.Row() <= r2 && c.Col() >= c1 && c.Col() <= c2 {
+			wb.calcWatchHits[c] = struct{}{}
+		}
+	}
 }
 
 // RangeStats implements formula.RangeStatsSource for snapshots.
 func (s *Snapshot) RangeStats(sheet uint16, r1, c1, r2, c2 uint32) formulaRangeStats {
 	return scanRangeStats(s.Tiles, s.ColumnSegments, sheet, r1, c1, r2, c2)
+}
+
+// UsedRange implements formula.UsedRangeSource for the live source.
+func (s liveSource) UsedRange(sheet uint16) (maxRow, maxCol uint32, ok bool) {
+	return tilesUsedRange(s.wb.tiles, sheet)
+}
+
+// UsedRange implements formula.UsedRangeSource for snapshots.
+func (s *Snapshot) UsedRange(sheet uint16) (maxRow, maxCol uint32, ok bool) {
+	return tilesUsedRange(s.Tiles, sheet)
+}
+
+// tilesUsedRange reports the bounding box of tiles stored for a sheet. It is a
+// conservative upper bound on the last populated cell (tile granularity) and
+// is used only to skip always-empty tails of whole-column/whole-row ranges.
+func tilesUsedRange(tiles map[storage.TileKey]*storage.Tile, sheet uint16) (maxRow, maxCol uint32, ok bool) {
+	for k := range tiles {
+		if k.Sheet() != sheet {
+			continue
+		}
+		tr := k.TileRow() << storage.TileBits
+		tc := k.TileCol() << storage.TileBits
+		if !ok {
+			ok = true
+			maxRow, maxCol = tr, tc
+			continue
+		}
+		if tr > maxRow {
+			maxRow = tr
+		}
+		if tc > maxCol {
+			maxCol = tc
+		}
+	}
+	if !ok {
+		return 0, 0, false
+	}
+	maxRow += storage.TileSize - 1
+	maxCol += storage.TileSize - 1
+	if maxRow >= cell.MaxRows {
+		maxRow = cell.MaxRows - 1
+	}
+	if maxCol >= cell.MaxCols {
+		maxCol = cell.MaxCols - 1
+	}
+	return maxRow, maxCol, true
 }
 
 // scanRangeStats aggregates numeric cells and records the first error in

@@ -242,7 +242,9 @@ func builtinFrequency(vm *VM, args []Value) cell.CellValue {
 	if errp != nil {
 		return *errp
 	}
-	bins, _, errp := flattenNumericCells(vm, args[1])
+	// Excel ignores error values in the bins array (they are dropped from the
+	// computed distribution), while errors in the data array propagate.
+	bins, _, errp := flattenNumericBins(vm, args[1])
 	if errp != nil {
 		return *errp
 	}
@@ -284,6 +286,19 @@ func flattenNumericCells(vm *VM, v Value) ([]float64, int, *cell.CellValue) {
 			e := cv
 			return nil, 0, &e
 		}
+		if cv.Type == cell.TypeNumber {
+			out = append(out, cv.Num)
+		}
+	}
+	return out, rows * cols, nil
+}
+
+// flattenNumericBins is flattenNumericCells that drops error values instead of
+// propagating them (Excel's FREQUENCY ignores error bins).
+func flattenNumericBins(vm *VM, v Value) ([]float64, int, *cell.CellValue) {
+	rows, cols, vals := vm.rectCells(v)
+	out := make([]float64, 0, len(vals))
+	for _, cv := range vals {
 		if cv.Type == cell.TypeNumber {
 			out = append(out, cv.Num)
 		}

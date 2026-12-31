@@ -232,6 +232,26 @@ func builtinSubtotal(vm *VM, args []Value) cell.CellValue {
 	if fn < 1 || fn > 11 {
 		return cell.NewError(cell.ErrValue)
 	}
+	// An OFFSET call with array arguments yields a grid of references; Excel
+	// lifts SUBTOTAL over that grid (one subtotal per area).
+	for i := 1; i < len(args); i++ {
+		if args[i].AreaRows <= 0 && args[i].AreaCols <= 0 {
+			continue
+		}
+		grid := args[i]
+		rows, cols := grid.AreaRows, grid.AreaCols
+		if rows <= 0 || cols <= 0 || rows*cols != len(grid.Areas) {
+			return cell.NewError(cell.ErrValue)
+		}
+		data := make([]cell.CellValue, len(grid.Areas))
+		for k, area := range grid.Areas {
+			subArgs := append([]Value(nil), args...)
+			a := area
+			subArgs[i] = Value{Ref: &a}
+			data[k] = builtinSubtotal(vm, subArgs)
+		}
+		return vm.newArray(rows, cols, data)
+	}
 	items, errp := vm.aggregateItems(args[1:], aggFilter{
 		ignoreNested: true,
 		subtotalOnly: true,

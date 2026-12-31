@@ -173,6 +173,10 @@ type sheetMap struct {
 }
 
 func (m sheetMap) SheetID(name string) (uint16, bool) {
+	lower := strings.ToLower(name)
+	if id, ok := m.ids[lower]; ok {
+		return id, true
+	}
 	id, ok := m.ids[strings.ToLower(strings.TrimSpace(name))]
 	return id, ok
 }

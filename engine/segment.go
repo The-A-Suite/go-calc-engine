@@ -402,24 +402,38 @@ func (wb *Workbook) promoteColumnExtentLocked(sheet uint16, col uint32) {
 
 // promoteReferencedColumnsLocked promotes columns read by large vertical ranges
 // in the dependency index (e.g. SUM over a whole data column) before
-// evaluation so the wave can use vectorized segment paths.
+// evaluation so the wave can use vectorized segment paths. Each referenced
+// column is promoted at most once per call and only over its tile extent, so
+// thousands of COUNTIF(B:B, ...) readers do not rescan a million empty rows.
 func (wb *Workbook) promoteReferencedColumnsLocked() {
 	idx := wb.ensureDepIndexLocked()
-	for _, rr := range idx.bigRects {
-		if rr.rect.C1 == rr.rect.C2 && int64(rr.rect.R2-rr.rect.R1)+1 >= minSegmentRows {
-			if len(wb.segments[storage.ColumnKey{Sheet: rr.rect.Sheet, Col: rr.rect.C1}]) == 0 {
-				wb.promoteColumnRangeLocked(rr.rect.Sheet, rr.rect.C1, rr.rect.R1, rr.rect.R2)
-			}
+	seen := make(map[storage.ColumnKey]bool)
+	promote := func(rect formula.RangeRect) {
+		if rect.C1 != rect.C2 || int64(rect.R2-rect.R1)+1 < minSegmentRows {
+			return
 		}
+		key := storage.ColumnKey{Sheet: rect.Sheet, Col: rect.C1}
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		if len(wb.segments[key]) != 0 {
+			return
+		}
+		if rect.R2 == cell.MaxRows-1 {
+			// Whole-column reference: promote only the tile extent so the
+			// segment does not span a million empty rows.
+			wb.promoteColumnExtentLocked(rect.Sheet, rect.C1)
+			return
+		}
+		wb.promoteColumnRangeLocked(rect.Sheet, rect.C1, rect.R1, rect.R2)
+	}
+	for _, rr := range idx.bigRects {
+		promote(rr.rect)
 	}
 	for _, list := range idx.tileReaders {
 		for _, rr := range list {
-			if rr.rect.C1 == rr.rect.C2 && int64(rr.rect.R2-rr.rect.R1)+1 >= minSegmentRows {
-				col := rr.rect.C1
-				if len(wb.segments[storage.ColumnKey{Sheet: rr.rect.Sheet, Col: col}]) == 0 {
-					wb.promoteColumnRangeLocked(rr.rect.Sheet, col, rr.rect.R1, rr.rect.R2)
-				}
-			}
+			promote(rr.rect)
 		}
 	}
 }

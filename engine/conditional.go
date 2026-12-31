@@ -1331,9 +1331,18 @@ func conditionalTextMatches(ctx condEvalContext, cf ConditionalFormat, value cel
 type snapshotSheetResolver struct{ s *Snapshot }
 
 func (r snapshotSheetResolver) SheetID(name string) (uint16, bool) {
-	want := strings.ToLower(strings.TrimSpace(name))
+	want := strings.ToLower(name)
 	for _, sh := range r.s.Sheets {
 		if strings.ToLower(sh.Name) == want {
+			return sh.ID, true
+		}
+	}
+	trimmed := strings.ToLower(strings.TrimSpace(name))
+	if trimmed == want {
+		return 0, false
+	}
+	for _, sh := range r.s.Sheets {
+		if strings.ToLower(sh.Name) == trimmed {
 			return sh.ID, true
 		}
 	}

@@ -257,6 +257,39 @@ func medianOf(nums []float64) cell.CellValue {
 	return cell.NewNumber((nums[n/2-1] + nums[n/2]) / 2)
 }
 
+// aggregateOrderStat evaluates AGGREGATE functions 14..19 (LARGE, SMALL,
+// PERCENTILE, QUARTILE) for one k value over the already filtered numbers.
+func aggregateOrderStat(fn int, nums []float64, k float64) cell.CellValue {
+	switch fn {
+	case 14, 15:
+		ki := int(math.Trunc(k))
+		if ki < 1 || ki > len(nums) {
+			return cell.NewError(cell.ErrNum)
+		}
+		sort.Float64s(nums)
+		if fn == 14 {
+			return cell.NewNumber(nums[len(nums)-ki])
+		}
+		return cell.NewNumber(nums[ki-1])
+	case 16:
+		return percentileInc(nums, k)
+	case 17:
+		q := int(math.Trunc(k))
+		if q < 0 || q > 4 {
+			return cell.NewError(cell.ErrNum)
+		}
+		return percentileInc(nums, float64(q)/4)
+	case 18:
+		return percentileExc(nums, k)
+	default:
+		q := int(math.Trunc(k))
+		if q < 1 || q > 3 {
+			return cell.NewError(cell.ErrNum)
+		}
+		return percentileExc(nums, float64(q)/4)
+	}
+}
+
 // builtinAggregate implements AGGREGATE(function_num, options, ref1, ...).
 func builtinAggregate(vm *VM, args []Value) cell.CellValue {
 	fn, errv := vm.intArg(args[0])
@@ -287,38 +320,35 @@ func builtinAggregate(vm *VM, args []Value) cell.CellValue {
 		if errp != nil {
 			return *errp
 		}
+		// k may be an array (e.g. {1,2}); Excel returns an array of results in
+		// the same shape, which spills or feeds element-wise operations.
+		if args[3].Ref != nil || vm.isArrayValue(args[3].Val) {
+			rows, cols, kvals := vm.rectCells(args[3])
+			if rows*cols != 1 {
+				out := make([]cell.CellValue, 0, len(kvals))
+				for _, kv := range kvals {
+					k, errv := vm.numOf(Value{Val: kv})
+					if errv != nil {
+						out = append(out, *errv)
+						continue
+					}
+					out = append(out, aggregateOrderStat(fn, nums, k))
+				}
+				return vm.newArray(rows, cols, out)
+			}
+			if len(kvals) == 1 {
+				k, errv := vm.numOf(Value{Val: kvals[0]})
+				if errv != nil {
+					return *errv
+				}
+				return aggregateOrderStat(fn, nums, k)
+			}
+		}
 		k, errv := vm.numOf(args[3])
 		if errv != nil {
 			return *errv
 		}
-		switch fn {
-		case 14, 15:
-			ki := int(math.Trunc(k))
-			if ki < 1 || ki > len(nums) {
-				return cell.NewError(cell.ErrNum)
-			}
-			sort.Float64s(nums)
-			if fn == 14 {
-				return cell.NewNumber(nums[len(nums)-ki])
-			}
-			return cell.NewNumber(nums[ki-1])
-		case 16:
-			return percentileInc(nums, k)
-		case 17:
-			q := int(math.Trunc(k))
-			if q < 0 || q > 4 {
-				return cell.NewError(cell.ErrNum)
-			}
-			return percentileInc(nums, float64(q)/4)
-		case 18:
-			return percentileExc(nums, k)
-		default:
-			q := int(math.Trunc(k))
-			if q < 1 || q > 3 {
-				return cell.NewError(cell.ErrNum)
-			}
-			return percentileExc(nums, float64(q)/4)
-		}
+		return aggregateOrderStat(fn, nums, k)
 	}
 
 	items, errp := vm.aggregateItems(args[2:], filter)

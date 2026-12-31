@@ -807,6 +807,25 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		addSeg(worksheetChildOrder["cols"], cb.String())
 	}
 
+	// Cells covered by a legacy CSE array formula footprint (other than the
+	// anchor) are written by Excel as array members carrying an empty
+	// `<f ca="1"/>` marker; emitting the marker keeps the members recognised
+	// as formula cells on round-trip.
+	arrayMembers := make(map[cell.Coord]bool)
+	for anchor, rect := range snap.ArrayRefs {
+		if rect.Sheet != sheetID {
+			continue
+		}
+		for r := rect.R1; r <= rect.R2; r++ {
+			for c := rect.C1; c <= rect.C2; c++ {
+				coord := cell.MakeCoord(rect.Sheet, r, c)
+				if coord != anchor {
+					arrayMembers[coord] = true
+				}
+			}
+		}
+	}
+
 	rowStyles := snap.RowStyles[sheetID]
 	var sd strings.Builder
 	sd.WriteString(`<sheetData>`)
@@ -857,7 +876,7 @@ func worksheetXML(snap *engine.Snapshot, sheetID uint16, cells []outCell, shared
 		sd.WriteString(`>`)
 		for cellIdx < len(cells) && cells[cellIdx].coord.Row() == r {
 			sc, hasShared := shared[cells[cellIdx].coord]
-			sd.WriteString(cellXML(snap, cells[cellIdx], cmIndex[cells[cellIdx].coord], dynErrAnchors[cells[cellIdx].coord], sc, hasShared))
+			sd.WriteString(cellXML(snap, cells[cellIdx], cmIndex[cells[cellIdx].coord], dynErrAnchors[cells[cellIdx].coord], sc, hasShared, arrayMembers[cells[cellIdx].coord]))
 			cellIdx++
 		}
 		sd.WriteString(`</row>`)
@@ -1297,12 +1316,20 @@ func mergeRef(m engine.MergeRange) string {
 	return first + ":" + last
 }
 
-func cellXML(snap *engine.Snapshot, oc outCell, cm int, dynErr bool, shared sharedFormulaCell, hasShared bool) string {
+func cellXML(snap *engine.Snapshot, oc outCell, cm int, dynErr bool, shared sharedFormulaCell, hasShared, arrayMember bool) string {
 	ref := cell.ColumnName(oc.coord.Col()) + strconv.FormatUint(uint64(oc.coord.Row())+1, 10)
 	val := oc.val
 	var attr, inner string
 
 	if oc.formula == "" && oc.dataTable == nil && val.Type == cell.TypeEmpty {
+		if arrayMember {
+			s := snap.CellStyles[oc.coord]
+			styleAttr := ""
+			if s != 0 {
+				styleAttr = ` s="` + strconv.FormatUint(uint64(s), 10) + `"`
+			}
+			return `<c r="` + ref + `"` + styleAttr + `><f ca="1"/></c>`
+		}
 		if s := snap.CellStyles[oc.coord]; s != 0 {
 			return `<c r="` + ref + `" s="` + strconv.FormatUint(uint64(s), 10) + `"/>`
 		}
@@ -1367,22 +1394,25 @@ func cellXML(snap *engine.Snapshot, oc outCell, cm int, dynErr bool, shared shar
 			inner += "<v>" + esc(lit) + "</v>"
 		}
 	} else {
+		if arrayMember {
+			inner = `<f ca="1"/>`
+		}
 		switch val.Type {
 		case cell.TypeNumber:
-			inner = "<v>" + formatNumber(val.Num) + "</v>"
+			inner += "<v>" + formatNumber(val.Num) + "</v>"
 		case cell.TypeBool:
 			attr = ` t="b"`
-			inner = "<v>" + boolNumber(val.Bool) + "</v>"
+			inner += "<v>" + boolNumber(val.Bool) + "</v>"
 		case cell.TypeString:
 			attr = ` t="inlineStr"`
 			if raw := snap.RichText[oc.coord]; len(raw) > 0 {
-				inner = `<is>` + string(raw) + `</is>`
+				inner += `<is>` + string(raw) + `</is>`
 			} else {
-				inner = `<is><t xml:space="preserve">` + esc(encodeOOXMLText(snap.In.Get(val.Handle))) + `</t></is>`
+				inner += `<is><t xml:space="preserve">` + esc(encodeOOXMLText(snap.In.Get(val.Handle))) + `</t></is>`
 			}
 		case cell.TypeError:
 			attr = ` t="e"`
-			inner = "<v>" + esc(val.Err.Literal()) + "</v>"
+			inner += "<v>" + esc(val.Err.Literal()) + "</v>"
 		default:
 			return ""
 		}

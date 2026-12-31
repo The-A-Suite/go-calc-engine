@@ -94,6 +94,13 @@ func parseCriteriaText(s string) criteria {
 		c.kind, c.b = critBoolKind, false
 		return c
 	}
+	// A criterion naming an error literal ("#N/A", "<>#N/A") matches error
+	// cells by their error code; cells with another error match "<>#N/A" and
+	// propagate when they contribute to SUMIF/SUMIFS.
+	if code, ok := cell.ErrFromLiteral(strings.ToUpper(strings.TrimSpace(rest))); ok {
+		c.kind, c.err = critErrorKind, code
+		return c
+	}
 	c.kind, c.text = critTextKind, strings.ToLower(rest)
 	c.wild = containsWildcard(rest) || strings.IndexByte(rest, '~') >= 0
 	return c
@@ -103,6 +110,48 @@ func parseCriteriaText(s string) criteria {
 // as "not equal": text criteria never match numbers and vice versa. Blank cells
 // satisfy "<>" criteria for a non-blank operand (Excel's documented quirk) but
 // are otherwise skipped.
+// matchesEmpty reports whether the criterion accepts blank cells.
+func (c criteria) matchesEmpty() bool {
+	return c.matches(cell.NewEmpty(), nil)
+}
+
+// clampWholeRange trims a reference that reaches the end of the sheet to the
+// sheet's used extent. Callers use it only when the criterion rejects blank
+// cells, so cells past the used extent can never match.
+func (vm *VM) clampWholeRange(v Value) Value {
+	if v.Ref == nil {
+		return v
+	}
+	rect := *v.Ref
+	needRows := rect.R2 == cell.MaxRows-1
+	needCols := rect.C2 == cell.MaxCols-1
+	if !needRows && !needCols {
+		return v
+	}
+	used, ok := vm.src.(UsedRangeSource)
+	if !ok {
+		return v
+	}
+	maxRow, maxCol, ok := used.UsedRange(rect.Sheet)
+	if !ok {
+		return v
+	}
+	if needRows {
+		if maxRow < rect.R1 {
+			maxRow = rect.R1
+		}
+		rect.R2 = maxRow
+	}
+	if needCols {
+		if maxCol < rect.C1 {
+			maxCol = rect.C1
+		}
+		rect.C2 = maxCol
+	}
+	v.Ref = &rect
+	return v
+}
+
 func (c criteria) matches(v cell.CellValue, res cell.StringResolver) bool {
 	switch v.Type {
 	case cell.TypeEmpty:
@@ -152,6 +201,14 @@ func (c criteria) matches(v cell.CellValue, res cell.StringResolver) bool {
 				return (c.op == critEq) == eq
 			}
 			return c.compareOrder(strings.Compare(strings.ToLower(s), c.text))
+		case critNumberKind:
+			// Numeric criteria also match numeric text cells (Excel treats
+			// "0009", "9", and the number 9 as equal in COUNTIF).
+			if n, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil &&
+				!math.IsNaN(n) && !math.IsInf(n, 0) {
+				return c.compareNum(n)
+			}
+			return c.op == critNe
 		case critEmptyKind:
 			if c.op == critEq {
 				return s == ""
@@ -321,33 +378,32 @@ func (vm *VM) liftCriteriaArgs(args []Value, critIdx []int, eval func([]cell.Cel
 	return vm.newArray(rows, cols, data), true
 }
 
-// unusableRangeArg reports whether a range argument cannot be used by a
-// criteria function (SUMIF, COUNTIF, ...). That is the case for a reference
-// into a closed external workbook (served from its link cache) and for a bare
-// error value such as an external reference that has no cached book; Excel
-// returns #VALUE! for both. A reference to a cell holding an error stays a
-// reference and is handled by the criteria machinery instead.
-func unusableRangeArg(v Value) bool {
-	if v.ExternalCache {
-		return true
-	}
-	return v.Ref == nil && len(v.Areas) == 0 && v.Val.Type == cell.TypeError
-}
-
-func anyUnusableRangeArg(args ...Value) bool {
+// criteriaRangeCheck reports an error result for criteria-function range
+// arguments that cannot be used. A reference into a closed external workbook
+// (served from its link cache) yields #VALUE!, matching Excel's documented
+// limit; a bare error value (a literal #REF! range, for example) propagates
+// its own error. A reference to a cell holding an error stays a reference and
+// is handled by the criteria machinery instead.
+func criteriaRangeCheck(args ...Value) (cell.CellValue, bool) {
 	for _, a := range args {
-		if unusableRangeArg(a) {
-			return true
+		if a.ExternalCache {
+			return cell.NewError(cell.ErrValue), true
+		}
+		if a.Ref == nil && len(a.Areas) == 0 && a.Val.Type == cell.TypeError {
+			return a.Val, true
 		}
 	}
-	return false
+	return cell.CellValue{}, false
 }
 
 func (vm *VM) countIfSingle(rangeArg Value, critVal cell.CellValue) cell.CellValue {
-	if unusableRangeArg(rangeArg) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(rangeArg); bad {
+		return errv
 	}
 	crit := parseCriteria(critVal, vm.resolve)
+	if !crit.matchesEmpty() {
+		rangeArg = vm.clampWholeRange(rangeArg)
+	}
 	n := 0
 	vm.eachCell(rangeArg, func(c cell.CellValue) {
 		if crit.matches(c, vm.resolve) {
@@ -371,6 +427,9 @@ func builtinCountIf(vm *VM, args []Value) cell.CellValue {
 // top-left and expanded to the criteria range's shape, as Excel does; when
 // hasSum is false the criteria range itself supplies the values.
 func (vm *VM) aggregateIf(rng, sumArg Value, crit criteria, hasSum bool) (sum float64, count int, errVal cell.CellValue) {
+	if !crit.matchesEmpty() {
+		rng = vm.clampWholeRange(rng)
+	}
 	rows, cols, vals := vm.rectCells(rng)
 	var sumRef *RangeRect
 	var sumRows, sumCols int
@@ -424,11 +483,12 @@ func (vm *VM) aggregateIf(rng, sumArg Value, crit criteria, hasSum bool) (sum fl
 }
 
 func (vm *VM) sumIfSingle(rangeArg, sumArg Value, hasSum bool, critVal cell.CellValue) cell.CellValue {
-	if hasSum && anyUnusableRangeArg(rangeArg, sumArg) {
-		return cell.NewError(cell.ErrValue)
+	rangeArgs := []Value{rangeArg}
+	if hasSum {
+		rangeArgs = append(rangeArgs, sumArg)
 	}
-	if !hasSum && unusableRangeArg(rangeArg) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(rangeArgs...); bad {
+		return errv
 	}
 	crit := parseCriteria(critVal, vm.resolve)
 	sum, _, errVal := vm.aggregateIf(rangeArg, sumArg, crit, hasSum)
@@ -453,11 +513,12 @@ func builtinSumIf(vm *VM, args []Value) cell.CellValue {
 }
 
 func (vm *VM) averageIfSingle(rangeArg, avgArg Value, hasAvg bool, critVal cell.CellValue) cell.CellValue {
-	if hasAvg && anyUnusableRangeArg(rangeArg, avgArg) {
-		return cell.NewError(cell.ErrValue)
+	rangeArgs := []Value{rangeArg}
+	if hasAvg {
+		rangeArgs = append(rangeArgs, avgArg)
 	}
-	if !hasAvg && unusableRangeArg(rangeArg) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(rangeArgs...); bad {
+		return errv
 	}
 	crit := parseCriteria(critVal, vm.resolve)
 	sum, count, errVal := vm.aggregateIf(rangeArg, avgArg, crit, hasAvg)
@@ -552,8 +613,8 @@ func (vm *VM) aggregateIfs(values valueMatrix, plan []ifsCriteria, height, width
 }
 
 func (vm *VM) countIfsSingle(ranges []Value, crits []cell.CellValue) cell.CellValue {
-	if anyUnusableRangeArg(ranges...) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(ranges...); bad {
+		return errv
 	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
@@ -571,8 +632,8 @@ func (vm *VM) countIfsSingle(ranges []Value, crits []cell.CellValue) cell.CellVa
 }
 
 func (vm *VM) sumIfsSingle(values Value, ranges []Value, crits []cell.CellValue) cell.CellValue {
-	if unusableRangeArg(values) || anyUnusableRangeArg(ranges...) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(append([]Value{values}, ranges...)...); bad {
+		return errv
 	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
@@ -590,8 +651,8 @@ func (vm *VM) sumIfsSingle(values Value, ranges []Value, crits []cell.CellValue)
 }
 
 func (vm *VM) averageIfsSingle(values Value, ranges []Value, crits []cell.CellValue) cell.CellValue {
-	if unusableRangeArg(values) || anyUnusableRangeArg(ranges...) {
-		return cell.NewError(cell.ErrValue)
+	if errv, bad := criteriaRangeCheck(append([]Value{values}, ranges...)...); bad {
+		return errv
 	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {

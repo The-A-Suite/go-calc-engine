@@ -14,8 +14,7 @@ import (
 // formula and defined name to the new name. Unqualified references follow the
 // sheet automatically and are left untouched.
 func (wb *Workbook) RenameSheet(sheet uint16, newName string) error {
-	newName = strings.TrimSpace(newName)
-	if newName == "" {
+	if strings.TrimSpace(newName) == "" {
 		return fmt.Errorf("engine: sheet name must not be empty")
 	}
 	wb.mu.Lock()
@@ -72,8 +71,7 @@ func (wb *Workbook) RenameSheet(sheet uint16, newName string) error {
 // verbatim, so unqualified references point at the copy while qualified
 // references keep pointing at their original sheets.
 func (wb *Workbook) DuplicateSheet(sheet uint16, newName string) (uint16, error) {
-	newName = strings.TrimSpace(newName)
-	if newName == "" {
+	if strings.TrimSpace(newName) == "" {
 		return 0, fmt.Errorf("engine: sheet name must not be empty")
 	}
 	wb.mu.Lock()

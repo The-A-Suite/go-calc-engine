@@ -820,10 +820,162 @@ func (wb *Workbook) evalLayerLocked(ctx context.Context, layer []cell.Coord, pro
 	return nil
 }
 
+// resolveLazyCycleLocked evaluates a statically cyclic component in
+// coordinate order while watching which of its own cells each formula really
+// reads. If the observed dependency graph is acyclic and the values settle,
+// the settled values stand (Excel ignores circular references hidden in
+// unselected IF branches); otherwise it reports false so the caller applies
+// the non-iterative circular result (0).
+func (wb *Workbook) resolveLazyCycleLocked(ctx context.Context, comp []cell.Coord, vm *formula.VM, nextDynamic map[cell.Coord][]cell.Coord, nextRanges map[cell.Coord][]formula.RangeRect, acct *calcAccounting) bool {
+	if len(comp) == 0 {
+		return false
+	}
+	coords := append([]cell.Coord(nil), comp...)
+	sort.Slice(coords, func(i, j int) bool { return coords[i] < coords[j] })
+	watch := make(map[cell.Coord]struct{}, len(coords))
+	for _, c := range coords {
+		watch[c] = struct{}{}
+	}
+	prevWatch, prevHits := wb.calcWatch, wb.calcWatchHits
+	wb.calcWatch = watch
+	wb.calcWatchHits = make(map[cell.Coord]struct{})
+	defer func() {
+		wb.calcWatch = prevWatch
+		wb.calcWatchHits = prevHits
+	}()
+
+	maxIter := len(coords) + 2
+	if maxIter > defaultIterateCount {
+		maxIter = defaultIterateCount
+	}
+	tol := wb.iterateDelta
+	if tol < 0 {
+		tol = defaultIterateDelta
+	}
+	observed := make(map[cell.Coord][]cell.Coord, len(coords))
+	finalHits := make(map[cell.Coord]uint64, len(coords))
+	var lastRanges map[cell.Coord][]formula.RangeRect
+	for iter := 0; iter < maxIter; iter++ {
+		if err := ctx.Err(); err != nil {
+			return false
+		}
+		for c := range observed {
+			delete(observed, c)
+		}
+		for c := range finalHits {
+			delete(finalHits, c)
+		}
+		lastRanges = make(map[cell.Coord][]formula.RangeRect)
+		convergedThis := true
+		for _, c := range coords {
+			old := wb.cellLocked(c)
+			for k := range wb.calcWatchHits {
+				delete(wb.calcWatchHits, k)
+			}
+			vm.ResetLocalStrings()
+			vm.SetCurrentCell(c)
+			prog := wb.programs[progKey{id: wb.formulas[c], sheet: c.Sheet()}]
+			raw, err := vm.RunRaw(prog)
+			if err != nil {
+				return false
+			}
+			wb.setCalcRenderHintsLocked(c, vm.TakeRenderHints())
+			finalHits[c] = vm.LookupCacheHits()
+			vm.ResetLookupCacheHits()
+			val := formula.CanonicalizeString(vm.Resolve(raw), vm.LocalStrings(), wb.in.TryIntern)
+			vm.ResetLocalStrings()
+			deps := vm.DynamicDeps()
+			if nextRanges != nil && (len(deps) > 0 || prog.Dynamic || wb.hasDynamicDepsLocked(c)) {
+				if len(deps) > 0 {
+					lastRanges[c] = normalizeRangeRects(deps)
+				} else {
+					lastRanges[c] = nil
+				}
+			}
+			if len(wb.calcWatchHits) > 0 {
+				list := make([]cell.Coord, 0, len(wb.calcWatchHits))
+				for d := range wb.calcWatchHits {
+					list = append(list, d)
+				}
+				if len(list) > 0 {
+					sort.Slice(list, func(i, j int) bool { return list[i] < list[j] })
+					observed[c] = list
+				}
+			}
+			wb.commitScalarLocked(c, val)
+			cur := wb.cellLocked(c)
+			if cur == old {
+				continue
+			}
+			if cur.Type == cell.TypeNumber && (old.Type == cell.TypeNumber || old.Type == cell.TypeEmpty) {
+				oldNum := 0.0
+				if old.Type == cell.TypeNumber {
+					oldNum = old.Num
+				}
+				if math.Abs(cur.Num-oldNum) > tol {
+					convergedThis = false
+				}
+				continue
+			}
+			convergedThis = false
+		}
+		if !convergedThis {
+			continue
+		}
+		// Values settled; accept them only when the reads observed in this
+		// final pass form a DAG (no cell reads itself or a cycle).
+		if !hasCoordCycle(coords, observed) {
+			for _, c := range coords {
+				if acct != nil {
+					acct.noteEval(c, finalHits[c])
+				}
+				for _, d := range observed[c] {
+					addDynamicDep(nextDynamic, c, d)
+				}
+			}
+			if nextRanges != nil {
+				for _, c := range coords {
+					if rs, ok := lastRanges[c]; ok {
+						nextRanges[c] = rs
+					}
+				}
+			}
+			return true
+		}
+		return false
+	}
+	return false
+}
+
+// hasCoordCycle reports whether the observed adjacency contains a cycle.
+func hasCoordCycle(nodes []cell.Coord, adj map[cell.Coord][]cell.Coord) bool {
+	for _, n := range nodes {
+		for _, d := range adj[n] {
+			if d == n {
+				return true
+			}
+		}
+	}
+	for _, comp := range stronglyConnected(nodes, adj) {
+		if len(comp) > 1 {
+			return true
+		}
+	}
+	return false
+}
+
 // solveCyclicCompLocked handles one cyclic SCC: zeroed in non-iterative mode,
 // or iterated in deterministic sorted coordinate order until convergence.
 func (wb *Workbook) solveCyclicCompLocked(ctx context.Context, comp []cell.Coord, vm *formula.VM, dynamicAdj map[cell.Coord][]cell.Coord, nextDynamic map[cell.Coord][]cell.Coord, nextRanges map[cell.Coord][]formula.RangeRect, acct *calcAccounting) error {
 	if !wb.iterate {
+		// A static cycle often comes from a reference in an unselected IF
+		// branch (e.g. =IF(x=1,1,INDEX(B:B,match)) in column B). Excel only
+		// treats a dependency as circular when the formula actually reads it,
+		// so probe convergence while observing real reads and keep the values
+		// when the observed dependency graph is acyclic.
+		if wb.resolveLazyCycleLocked(ctx, comp, vm, nextDynamic, nextRanges, acct) {
+			return nil
+		}
 		for _, c := range comp {
 			wb.commitScalarLocked(c, cell.NewNumber(0))
 			if deps := dynamicAdj[c]; len(deps) > 0 {

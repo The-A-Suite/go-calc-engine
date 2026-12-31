@@ -51,20 +51,26 @@ func builtinSingle(vm *VM, args []Value) cell.CellValue {
 }
 
 // builtinHyperlink returns the friendly name when supplied, otherwise the
-// link location, propagating errors from either argument.
+// link location, propagating errors from either argument. Excel renders the
+// result as text (a blank link cell yields "", not 0).
 func builtinHyperlink(vm *VM, args []Value) cell.CellValue {
 	link := vm.scalar(args[0])
 	if link.Type == cell.TypeError {
 		return link
 	}
+	chosen := link
 	if len(args) >= 2 {
 		friendly := vm.scalar(args[1])
 		if friendly.Type == cell.TypeError {
 			return friendly
 		}
-		return friendly
+		chosen = friendly
 	}
-	return link
+	s, ec := cell.ToString(chosen, vm.resolve)
+	if ec != cell.ErrNone {
+		return cell.NewError(ec)
+	}
+	return vm.strResult(s)
 }
 
 // builtinInfo implements INFO(type_text) with stable workbook metadata.

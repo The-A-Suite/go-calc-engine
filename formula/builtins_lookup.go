@@ -215,6 +215,11 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 	if len(args[1].Areas) > 1 {
 		return cell.NewError(cell.ErrValue)
 	}
+	// A bare error value as the lookup array (MATCH(x,#REF!,0)) propagates
+	// its error instead of being searched as a one-element array.
+	if args[1].Ref == nil && args[1].Val.Type == cell.TypeError {
+		return args[1].Val
+	}
 
 	// Array lookup values are matched element-wise against the lookup vector,
 	// returning an array of the same shape. This applies to both computed
@@ -279,6 +284,34 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 	return matchInVector(vm, lookup, vals, matchType)
 }
 
+// lookupTable resolves a lookup table argument to its dimensions and a cell
+// accessor. Excel accepts both references and inline array constants
+// (VLOOKUP(x,{1,1;8,2},2)). A bare error value is propagated as an error.
+func (vm *VM) lookupTable(v Value) (rows, cols int, cellAt func(r, c int) cell.CellValue, errv *cell.CellValue) {
+	if v.Ref != nil {
+		rect := *v.Ref
+		rows = int(rect.R2-rect.R1) + 1
+		cols = int(rect.C2-rect.C1) + 1
+		cellAt = func(r, c int) cell.CellValue {
+			return vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1+uint32(r), rect.C1+uint32(c)))
+		}
+		return rows, cols, cellAt, nil
+	}
+	if len(v.Areas) == 0 && v.Val.Type == cell.TypeError {
+		e := v.Val
+		return 0, 0, nil, &e
+	}
+	if vm.isArrayValue(v.Val) {
+		if arr := vm.arrayOf(v.Val); arr != nil && arr.Rows > 0 && arr.Cols > 0 {
+			cols = arr.Cols
+			cellAt = func(r, c int) cell.CellValue { return arr.Data[r*cols+c] }
+			return arr.Rows, arr.Cols, cellAt, nil
+		}
+	}
+	na := cell.NewError(cell.ErrNA)
+	return 0, 0, nil, &na
+}
+
 // builtinVLookup implements VLOOKUP(lookup, table, col_index, [range_lookup]).
 // Approximate mode assumes the first column is sorted ascending, as Excel does.
 func builtinVLookup(vm *VM, args []Value) cell.CellValue {
@@ -297,11 +330,10 @@ func builtinVLookup(vm *VM, args []Value) cell.CellValue {
 	if col < 1 {
 		return cell.NewError(cell.ErrValue)
 	}
-	if args[1].Ref == nil {
-		return cell.NewError(cell.ErrNA)
+	height, width, tableAt, tableErr := vm.lookupTable(args[1])
+	if tableErr != nil {
+		return *tableErr
 	}
-	rect := *args[1].Ref
-	width := int(rect.C2-rect.C1) + 1
 	if col > width {
 		return cell.NewError(cell.ErrRef)
 	}
@@ -315,13 +347,13 @@ func builtinVLookup(vm *VM, args []Value) cell.CellValue {
 		approx = b
 	}
 
-	height := int(rect.R2-rect.R1) + 1
 	resultAt := func(i int) cell.CellValue {
-		return vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1+uint32(i), rect.C1+uint32(col-1)))
+		return tableAt(i, col-1)
 	}
 
 	if !approx {
-		if !lookupWildcardPattern(lookup, vm.resolve) {
+		if args[1].Ref != nil && !lookupWildcardPattern(lookup, vm.resolve) {
+			rect := *args[1].Ref
 			keyRect := RangeRect{Sheet: rect.Sheet, R1: rect.R1, C1: rect.C1, R2: rect.R2, C2: rect.C1}
 			if idx := vm.lookupIndexFor(keyRect); idx != nil {
 				if off, found, usable := vm.lookupIndexFind(idx, lookup, false); usable {
@@ -333,7 +365,7 @@ func builtinVLookup(vm *VM, args []Value) cell.CellValue {
 			}
 		}
 		for i := 0; i < height; i++ {
-			key := vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1+uint32(i), rect.C1))
+			key := tableAt(i, 0)
 			eq, _, hasErr := lookupEqual(lookup, key, vm.resolve)
 			if hasErr {
 				continue
@@ -347,7 +379,7 @@ func builtinVLookup(vm *VM, args []Value) cell.CellValue {
 
 	best := -1
 	for i := 0; i < height; i++ {
-		key := vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1+uint32(i), rect.C1))
+		key := tableAt(i, 0)
 		if key.Type == cell.TypeError {
 			return key
 		}
@@ -411,7 +443,7 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 			return cell.NewError(cell.ErrNA)
 		}
 		result, ok := vm.rectValues(args[2])
-		if !ok || len(result) != len(lookup) {
+		if !ok {
 			return cell.NewError(cell.ErrValue)
 		}
 		best := -1
@@ -427,7 +459,9 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 				best = i
 			}
 		}
-		if best < 0 {
+		// Excel pairs lookup and result vectors positionally even when the
+		// result vector is shorter or longer; an index past its end is #N/A.
+		if best < 0 || best >= len(result) {
 			return cell.NewError(cell.ErrNA)
 		}
 		return result[best]
@@ -514,6 +548,56 @@ func (vm *VM) indexOrdinal(v Value) (int, *cell.CellValue) {
 // column/row (recorded as a dynamic dependency); on an array value it returns
 // the corresponding sub-array.
 func builtinIndex(vm *VM, args []Value) Value {
+	if len(args) >= 2 {
+		// Excel lifts INDEX element-wise when row_num/column_num are arrays
+		// (for example INDEX(ucode, SMALL(...)) pulling a list of rows).
+		rl, ec := vm.liftArg(args[1])
+		if ec != cell.ErrNone {
+			return Value{Val: cell.NewError(ec)}
+		}
+		if rl.arr != nil && rl.arr.Rows*rl.arr.Cols == 1 {
+			rl = liftArg{scalar: rl.arr.Data[0]}
+		}
+		var cl liftArg
+		hasCol := len(args) >= 3
+		if hasCol {
+			cl, ec = vm.liftArg(args[2])
+			if ec != cell.ErrNone {
+				return Value{Val: cell.NewError(ec)}
+			}
+			if cl.arr != nil && cl.arr.Rows*cl.arr.Cols == 1 {
+				cl = liftArg{scalar: cl.arr.Data[0]}
+			}
+		}
+		if rl.arr != nil || (hasCol && cl.arr != nil) {
+			lifts := []liftArg{rl}
+			if hasCol {
+				lifts = append(lifts, cl)
+			}
+			rows, cols, _ := broadcastDims(lifts)
+			if rows <= 0 {
+				rows = 1
+			}
+			if cols <= 0 {
+				cols = 1
+			}
+			out := make([]cell.CellValue, rows*cols)
+			callArgs := make([]Value, len(args))
+			copy(callArgs, args)
+			for r := 0; r < rows; r++ {
+				for c := 0; c < cols; c++ {
+					rv, _ := rl.at(r, c, rows, cols)
+					callArgs[1] = Value{Val: rv}
+					if hasCol {
+						cv, _ := cl.at(r, c, rows, cols)
+						callArgs[2] = Value{Val: cv}
+					}
+					out[r*cols+c] = vm.scalar(builtinIndex(vm, callArgs))
+				}
+			}
+			return Value{Val: vm.newArray(rows, cols, out)}
+		}
+	}
 	if args[0].Ref == nil && vm.isArrayValue(args[0].Val) {
 		arr := vm.arrayOf(args[0].Val)
 		if arr == nil {
@@ -552,7 +636,8 @@ func builtinIndex(vm *VM, args []Value) Value {
 			case arr.Cols == 1:
 				col = 1
 			default:
-				return Value{Val: cell.NewError(cell.ErrValue)}
+				// A single index into a 2-D array selects the whole row.
+				col = 0
 			}
 		}
 		if row > arr.Rows || col > arr.Cols {
@@ -639,7 +724,8 @@ func builtinIndex(vm *VM, args []Value) Value {
 		case width == 1:
 			col = 1
 		default:
-			return Value{Val: cell.NewError(cell.ErrValue)}
+			// A single index into a 2-D range selects the whole row.
+			col = 0
 		}
 	}
 	if row > height || col > width {

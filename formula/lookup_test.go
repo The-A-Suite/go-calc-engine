@@ -49,7 +49,9 @@ func TestIndex(t *testing.T) {
 	wantString(t, in, run(t, in, src, `=INDEX(E1:F1,2)`), "one") // single row
 	wantErr(t, run(t, in, src, `=INDEX(E1:F3,4,1)`), cell.ErrRef)
 	wantErr(t, run(t, in, src, `=INDEX(E1:F3,-1,1)`), cell.ErrValue)
-	wantErr(t, run(t, in, src, `=INDEX(E1:F3,2)`), cell.ErrValue) // whole-row result unsupported
+	// A single index into a 2-D range selects the whole row.
+	wantNum(t, run(t, in, src, `=SUM(INDEX(E1:F3,2))`), 2)
+	wantNum(t, run(t, in, src, `=SUM(INDEX({1,2;3,4},2))`), 7)
 }
 
 func TestMatch(t *testing.T) {
@@ -80,4 +82,19 @@ func TestFind(t *testing.T) {
 	wantErr(t, run(t, in, src, `=FIND("B","abcd")`), cell.ErrValue)   // case-sensitive
 	wantErr(t, run(t, in, src, `=FIND("a","abcd",2)`), cell.ErrValue) // not found
 	wantErr(t, run(t, in, src, `=FIND("a","abc",0)`), cell.ErrValue)
+}
+
+// LOOKUP pairs the lookup vector and result vector positionally even when the
+// result vector is shorter or longer; an index past its end is #N/A.
+func TestLookupMismatchedVectorLengths(t *testing.T) {
+	in := intern.New()
+	src := mapSource{}
+	wantNum(t, run(t, in, src, `=LOOKUP(1,{1,2,3},{10,20})`), 10)
+	wantNum(t, run(t, in, src, `=LOOKUP(1,{1,2},{10,20,30})`), 10)
+	wantNum(t, run(t, in, src, `=LOOKUP(2.5,{1,2,3},{10,20})`), 20)
+	wantErr(t, run(t, in, src, `=LOOKUP(3,{1,2,3},{10,20})`), cell.ErrNA)
+	wantErr(t, run(t, in, src, `=LOOKUP(3,{1,2,3},{10})`), cell.ErrNA)
+	wantString(t, in, run(t, in, src, `=LOOKUP(1,{1,2,3},"abc")`), "abc")
+	// Error elements in the lookup vector are skipped.
+	wantNum(t, run(t, in, src, `=LOOKUP(1,{1,#DIV/0!,2},{10,20,30})`), 10)
 }

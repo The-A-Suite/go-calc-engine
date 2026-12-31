@@ -59,6 +59,11 @@ type liveSource struct {
 }
 
 func (s liveSource) CellAt(c cell.Coord) cell.CellValue {
+	if len(s.wb.calcWatch) != 0 {
+		if _, watched := s.wb.calcWatch[c]; watched {
+			s.wb.calcWatchHits[c] = struct{}{}
+		}
+	}
 	if s.cache != nil && len(s.wb.segments) > 0 {
 		ck := storage.ColumnKey{Sheet: c.Sheet(), Col: c.Col()}
 		if !s.cache.segOK || s.cache.segKey != ck || s.cache.segGen != s.wb.segGen {

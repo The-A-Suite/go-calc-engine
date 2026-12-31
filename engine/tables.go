@@ -115,6 +115,17 @@ func normalizeTableColumnType(ct TableColumnType) (TableColumnType, error) {
 // SetTable defines or replaces a table. The table range includes header and
 // totals rows, and Columns must match the range width in left-to-right order.
 func (wb *Workbook) SetTable(t Table) error {
+	return wb.setTable(t, true)
+}
+
+// SetTableImported defines or replaces a table loaded from a file without
+// materializing calculated-column formulas into blank data cells: Excel keeps
+// such cells blank when a workbook is opened.
+func (wb *Workbook) SetTableImported(t Table) error {
+	return wb.setTable(t, false)
+}
+
+func (wb *Workbook) setTable(t Table, fillCalculated bool) error {
 	name, key, err := normalizeTableName(t.Name)
 	if err != nil {
 		return err
@@ -263,33 +274,35 @@ func (wb *Workbook) SetTable(t Table) error {
 	// values or formulas (for example imported formulas) are left untouched.
 	// The stored formula is the first data row's template, so relative A1
 	// references are shifted for each subsequent row.
-	resolver := wb.sheetResolverLocked()
-	if start, end, ok := tableDataBounds(stored); ok {
-		for i, col := range stored.Columns {
-			formulaText, _, hasCalc := tableCalculatedFormula(stored, col)
-			if !hasCalc {
-				continue
-			}
-			for r := start; r <= end; r++ {
-				coord := cell.MakeCoord(stored.Sheet, r, stored.C1+uint32(i))
-				if !tableCellBlank(wb.cellLocked(coord), wb.in.Get) {
+	if fillCalculated {
+		resolver := wb.sheetResolverLocked()
+		if start, end, ok := tableDataBounds(stored); ok {
+			for i, col := range stored.Columns {
+				formulaText, _, hasCalc := tableCalculatedFormula(stored, col)
+				if !hasCalc {
 					continue
 				}
-				if _, hasF := wb.formulas[coord]; hasF {
-					continue
-				}
-				if _, hasO := wb.opaqueFormulas[coord]; hasO {
-					continue
-				}
-				rowFormula := formulaText
-				if shifted, serr := formula.ShiftFormula(formulaText, stored.Sheet, resolver, int(r)-int(start), 0); serr == nil {
-					rowFormula = shifted
-				}
-				if err := wb.setFormulaLocked(coord, rowFormula); err != nil {
-					if pre != nil {
-						wb.restoreStateLocked(pre)
+				for r := start; r <= end; r++ {
+					coord := cell.MakeCoord(stored.Sheet, r, stored.C1+uint32(i))
+					if !tableCellBlank(wb.cellLocked(coord), wb.in.Get) {
+						continue
 					}
-					return fmt.Errorf("engine: table %q calculated column %q: %w", name, col, err)
+					if _, hasF := wb.formulas[coord]; hasF {
+						continue
+					}
+					if _, hasO := wb.opaqueFormulas[coord]; hasO {
+						continue
+					}
+					rowFormula := formulaText
+					if shifted, serr := formula.ShiftFormula(formulaText, stored.Sheet, resolver, int(r)-int(start), 0); serr == nil {
+						rowFormula = shifted
+					}
+					if err := wb.setFormulaLocked(coord, rowFormula); err != nil {
+						if pre != nil {
+							wb.restoreStateLocked(pre)
+						}
+						return fmt.Errorf("engine: table %q calculated column %q: %w", name, col, err)
+					}
 				}
 			}
 		}

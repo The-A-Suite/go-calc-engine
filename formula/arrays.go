@@ -215,6 +215,31 @@ func (vm *VM) liftCall(fn *Builtin, args []Value) (Value, bool) {
 	return Value{Val: res}, true
 }
 
+// liftSelected runs fn element-wise over the arguments listed in idx while
+// passing the remaining arguments unchanged (for functions whose other
+// arguments are collections, such as WORKDAY's holidays range). It reports
+// whether any selected argument was an array.
+func (vm *VM) liftSelected(args []Value, idx []int, fn func([]Value) cell.CellValue) (cell.CellValue, bool) {
+	largs := make([]liftArg, len(idx))
+	for i, ai := range idx {
+		la, ec := vm.liftArg(args[ai])
+		if ec != cell.ErrNone {
+			return cell.NewError(ec), true
+		}
+		largs[i] = la
+	}
+	if _, _, lifted := broadcastDims(largs); !lifted {
+		return cell.CellValue{}, false
+	}
+	return vm.evalLift(largs, func(scalars []cell.CellValue) cell.CellValue {
+		sargs := append([]Value(nil), args...)
+		for i, ai := range idx {
+			sargs[ai] = Value{Val: scalars[i]}
+		}
+		return fn(sargs)
+	}), true
+}
+
 func (vm *VM) liftBinary(a, b Value, fn func(cell.CellValue, cell.CellValue) cell.CellValue) (cell.CellValue, bool) {
 	la, ec := vm.liftArg(a)
 	if ec != cell.ErrNone {

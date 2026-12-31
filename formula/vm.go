@@ -29,6 +29,14 @@ type RangeScanner interface {
 	ScanRange(sheet uint16, r1, c1, r2, c2 uint32, visit func(cell.CellValue))
 }
 
+// UsedRangeSource optionally reports the last used row and column of a sheet.
+// Criteria functions clamp whole-column/whole-row ranges to this extent when
+// the criterion cannot match empty cells, avoiding a scan of a million cells
+// for COUNTIF(B:B, x) style formulas.
+type UsedRangeSource interface {
+	UsedRange(sheet uint16) (maxRow, maxCol uint32, ok bool)
+}
+
 // RangeStats summarizes numeric cells over a rectangle.
 type RangeStats struct {
 	Sum    float64
@@ -70,13 +78,17 @@ type NameResolver interface {
 }
 
 // Value is a runtime operand: either a scalar or a reference to a rectangle.
-// Areas holds multiple disjoint rectangles for a union reference; Ref points at
-// the first area so existing scalar/reference helpers keep working.
+// Areas holds multiple disjoint rectangles for a union reference or, when
+// AreaRows/AreaCols are set, a row-major grid of rectangles produced by an
+// OFFSET call with array arguments (an array of references); Ref points at the
+// first area so existing scalar/reference helpers keep working.
 type Value struct {
-	Val    cell.CellValue
-	Ref    *RangeRect
-	Areas  []RangeRect
-	Span3D bool
+	Val      cell.CellValue
+	Ref      *RangeRect
+	Areas    []RangeRect
+	AreaRows int
+	AreaCols int
+	Span3D   bool
 	// ExternalCache marks a value resolved from a closed workbook's
 	// external-link cache (see ExternalResult.FromCache).
 	ExternalCache bool

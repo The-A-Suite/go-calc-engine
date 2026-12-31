@@ -245,9 +245,12 @@ func TestReferenceAndInfoHelpers(t *testing.T) {
 
 	wantString(t, in, run(t, in, src, `=HYPERLINK("http://example.com")`), "http://example.com")
 	wantString(t, in, run(t, in, src, `=HYPERLINK("http://example.com","Click")`), "Click")
-	wantNum(t, run(t, in, src, `=HYPERLINK("http://example.com",A1)`), 10)
+	wantString(t, in, run(t, in, src, `=HYPERLINK("http://example.com",A1)`), "10")
 	wantErr(t, run(t, in, src, `=HYPERLINK(1/0,"x")`), cell.ErrDiv0)
 	wantErr(t, run(t, in, src, `=HYPERLINK("x",1/0)`), cell.ErrDiv0)
+	// A blank link cell and numeric arguments render as text.
+	wantString(t, in, run(t, in, src, `=HYPERLINK(Z9)`), "")
+	wantString(t, in, run(t, in, src, `=HYPERLINK(123)`), "123")
 
 	wantString(t, in, run(t, in, src, `=INFO("recalc")`), "Automatic")
 	wantString(t, in, run(t, in, src, `=INFO("system")`), "pcdos")

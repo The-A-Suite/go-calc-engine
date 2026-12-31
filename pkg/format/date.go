@@ -501,8 +501,10 @@ func tokenizeDatePatternCtx(p string, ctx dateContext) ([]dtToken, error) {
 		case matchFold(r, i, "A/P"):
 			toks = append(toks, dtToken{kind: dtAMPM, count: 3, text: string(r[i : i+3])})
 			i += 3
-		case isDateLetter(c) || (ctx.cjk && (c == 'a' || c == 'A')) ||
-			(ctx.era && (c == 'g' || c == 'G' || c == 'e' || c == 'E')):
+		case c == 'n' || c == 'N':
+			return nil, fmt.Errorf("format: invalid token in %q", p)
+		case isDateLetter(c) || c == 'e' || c == 'E' || (ctx.cjk && (c == 'a' || c == 'A')) ||
+			(ctx.era && (c == 'g' || c == 'G')):
 			start := i
 			lower := unicode.ToLower(c)
 			for i < len(r) && unicode.ToLower(r[i]) == lower {
@@ -533,7 +535,12 @@ func tokenizeDatePatternCtx(p string, ctx dateContext) ([]dtToken, error) {
 			case 'g':
 				toks = append(toks, dtToken{kind: dtEraName, count: n})
 			case 'e':
-				toks = append(toks, dtToken{kind: dtEraYear, count: n})
+				if ctx.era {
+					toks = append(toks, dtToken{kind: dtEraYear, count: n})
+				} else {
+					// Excel's "e" year token always renders the full year.
+					toks = append(toks, dtToken{kind: dtYear, count: 4})
+				}
 			}
 		default:
 			addLiteral(string(c))

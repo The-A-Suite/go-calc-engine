@@ -196,6 +196,20 @@ func typeRank(t ValueType) int {
 	return 4
 }
 
+// compareNum rounds x to the 15 significant decimal digits Excel keeps for
+// numeric comparisons, so values that differ only in floating-point dust
+// (for example 0.1+0.2 versus 0.3) compare equal as they do in Excel.
+func compareNum(x float64) float64 {
+	if x == 0 || math.IsNaN(x) || math.IsInf(x, 0) {
+		return x
+	}
+	f, err := strconv.ParseFloat(strconv.FormatFloat(x, 'e', 14, 64), 64)
+	if err != nil {
+		return x
+	}
+	return f
+}
+
 // Compare orders a and b per the Excel type sort order
 // Number < Text < Boolean < Error (§5.2). It returns (cmp, errVal, hasErr);
 // any TypeError operand propagates.
@@ -214,7 +228,7 @@ func Compare(a, b CellValue, res StringResolver) (int, CellValue, bool) {
 
 	switch ra {
 	case 0: // number (empty sorts as 0)
-		xa, xb := a.Num, b.Num
+		xa, xb := compareNum(a.Num), compareNum(b.Num)
 		switch {
 		case xa < xb:
 			return -1, CellValue{}, false
@@ -273,7 +287,7 @@ func Equal(a, b CellValue, res StringResolver) (bool, CellValue, bool) {
 
 	switch a.Type {
 	case TypeNumber:
-		return a.Num == b.Num, CellValue{}, false
+		return compareNum(a.Num) == compareNum(b.Num), CellValue{}, false
 	case TypeBool:
 		return a.Bool == b.Bool, CellValue{}, false
 	case TypeString:

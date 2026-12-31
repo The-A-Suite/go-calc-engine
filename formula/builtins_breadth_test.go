@@ -726,3 +726,32 @@ func TestFormulaBreadthResourceCaps(t *testing.T) {
 	}
 	wantErr(t, run(t, in, src, `=HYPGEOM.DIST(1500000,3000000,3000000,6000000,TRUE)`), cell.ErrNum)
 }
+
+// Excel's FREQUENCY ignores error values in the bins array (they are dropped)
+// while errors in the data array propagate.
+func TestFrequencyErrorBinsAndData(t *testing.T) {
+	in := intern.New()
+	src := mapSource{
+		cell.MakeCoord(0, 0, 0): cell.NewNumber(0.5),
+		cell.MakeCoord(0, 1, 0): cell.NewNumber(1.5),
+		cell.MakeCoord(0, 2, 0): cell.NewError(cell.ErrDiv0),
+		cell.MakeCoord(0, 0, 1): cell.NewNumber(1),
+		cell.MakeCoord(0, 1, 1): cell.NewError(cell.ErrDiv0),
+		cell.MakeCoord(0, 2, 1): cell.NewNumber(3),
+	}
+	freq := evalArray(t, in, src, `=FREQUENCY(A1:A2,B1:B3)`)
+	if len(freq.Data) != 3 || freq.Data[0].Num != 1 || freq.Data[1].Num != 1 || freq.Data[2].Num != 0 {
+		t.Fatalf("FREQUENCY with error bin = %+v", freq.Data)
+	}
+	wantNum(t, run(t, in, src, `=INDEX(FREQUENCY(A1:A2,B1:B3),2)`), 1)
+	wantErr(t, run(t, in, src, `=INDEX(FREQUENCY(A1:A3,B1:B1),1)`), cell.ErrDiv0)
+}
+
+// AGGREGATE functions 14..19 accept an array k and return an array result.
+func TestAggregateArrayK(t *testing.T) {
+	in := intern.New()
+	src := mapSource{}
+	wantNum(t, run(t, in, src, `=SUM(AGGREGATE(14,6,{1,2,3},{1,2})*{10,1})`), 32)
+	wantNum(t, run(t, in, src, `=SUM(AGGREGATE(15,6,{1,2,3},{1,2})*{10,1})`), 12)
+	wantNum(t, run(t, in, src, `=INDEX(AGGREGATE(14,6,{1,2,3},{1,2}),2)`), 2)
+}

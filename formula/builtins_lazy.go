@@ -15,6 +15,16 @@ func (vm *VM) lazyScalar(t ArgThunk) (cell.CellValue, error) {
 	return vm.scalar(v), nil
 }
 
+// ifBranchValue materializes a selected IF branch. An omitted branch argument
+// (for example IF(cond,"x",)) yields a blank value in Excel: it displays as 0
+// but concatenates as "".
+func (vm *VM) ifBranchValue(l liftArg) cell.CellValue {
+	if l.arr == nil && l.scalar.Type == cell.TypeOmitted {
+		return cell.NewEmpty()
+	}
+	return vm.materializeLift(l)
+}
+
 func builtinIF(vm *VM, th []ArgThunk) (cell.CellValue, error) {
 	condArg, err := vm.evalLiftThunk(th[0])
 	if err != nil {
@@ -34,14 +44,14 @@ func builtinIF(vm *VM, th []ArgThunk) (cell.CellValue, error) {
 			if err != nil {
 				return cell.CellValue{}, err
 			}
-			return vm.materializeLift(v), nil
+			return vm.ifBranchValue(v), nil
 		}
 		if len(th) >= 3 {
 			v, err := vm.evalLiftThunk(th[2])
 			if err != nil {
 				return cell.CellValue{}, err
 			}
-			return vm.materializeLift(v), nil
+			return vm.ifBranchValue(v), nil
 		}
 		return cell.NewBool(false), nil
 	}

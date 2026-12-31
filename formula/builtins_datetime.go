@@ -174,6 +174,15 @@ func (vm *VM) holidaySet(args []Value) (map[int64]bool, *cell.CellValue) {
 }
 
 func builtinNetworkDays(vm *VM, args []Value) cell.CellValue {
+	if res, lifted := vm.liftSelected(args, []int{0, 1}, func(sargs []Value) cell.CellValue {
+		return builtinNetworkDaysOne(vm, sargs)
+	}); lifted {
+		return res
+	}
+	return builtinNetworkDaysOne(vm, args)
+}
+
+func builtinNetworkDaysOne(vm *VM, args []Value) cell.CellValue {
 	start, errv := vm.numOf(args[0])
 	if errv != nil {
 		return *errv
@@ -218,6 +227,15 @@ func builtinNetworkDays(vm *VM, args []Value) cell.CellValue {
 }
 
 func builtinWorkday(vm *VM, args []Value) cell.CellValue {
+	if res, lifted := vm.liftSelected(args, []int{0, 1}, func(sargs []Value) cell.CellValue {
+		return builtinWorkdayOne(vm, sargs)
+	}); lifted {
+		return res
+	}
+	return builtinWorkdayOne(vm, args)
+}
+
+func builtinWorkdayOne(vm *VM, args []Value) cell.CellValue {
 	start, errv := vm.numOf(args[0])
 	if errv != nil {
 		return *errv

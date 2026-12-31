@@ -20,6 +20,7 @@ func IsDatePattern(pattern string) bool {
 		return true
 	}
 	r := []rune(pattern)
+	hasPlaceholder := hasNumericPlaceholder(pattern)
 	inQuote := false
 	for i := 0; i < len(r); i++ {
 		c := r[i]
@@ -55,15 +56,56 @@ func IsDatePattern(pattern string) bool {
 			switch unicode.ToLower(c) {
 			case 'y', 'm', 'd', 'h', 's':
 				return true
+			case 'n':
+				// Excel rejects an unquoted "n" run in a format (TEXT gives
+				// #VALUE!); route it to the date renderer so the tokenizer
+				// reports the error.
+				return true
 			case 'a':
 				if ctx.cjk {
 					return true
 				}
-			case 'g', 'e':
+			case 'g':
 				if ctx.era {
 					return true
 				}
+			case 'e':
+				// "e"/"eeee" is Excel's alternate year token; scientific
+				// formats such as 0.00E+00 carry numeric placeholders and stay
+				// on the numeric renderer.
+				if ctx.era || !hasPlaceholder {
+					return true
+				}
 			}
+		}
+	}
+	return false
+}
+
+// hasNumericPlaceholder reports whether pattern contains a numeric
+// placeholder (0, #, ?) outside quoted literals and bracket tokens.
+func hasNumericPlaceholder(pattern string) bool {
+	r := []rune(pattern)
+	inQuote := false
+	for i := 0; i < len(r); i++ {
+		c := r[i]
+		if inQuote {
+			if c == '"' {
+				inQuote = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			inQuote = true
+		case '\\', '_', '*':
+			i++
+		case '[':
+			for i < len(r) && r[i] != ']' {
+				i++
+			}
+		case '0', '#', '?':
+			return true
 		}
 	}
 	return false

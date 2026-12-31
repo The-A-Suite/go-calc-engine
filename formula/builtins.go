@@ -659,6 +659,7 @@ func init() {
 		"ISREF", "AREAS", "SINGLE",
 		"ROWS", "COLUMNS", "ROW", "COLUMN",
 		"NPV", "IRR", "MIRR", "XNPV", "XIRR",
+		"WORKDAY", "NETWORKDAYS", "WORKDAY.INTL", "NETWORKDAYS.INTL",
 		"SEQUENCE", "RANDARRAY",
 		"FILTER", "SORT", "SORTBY", "UNIQUE", "HSTACK", "VSTACK",
 		"TOCOL", "TOROW", "WRAPCOLS", "WRAPROWS", "TAKE", "DROP", "EXPAND",
@@ -983,13 +984,9 @@ func builtinCountA(vm *VM, args []Value) cell.CellValue {
 }
 
 func builtinAbs(vm *VM, args []Value) cell.CellValue {
-	v := vm.scalar(args[0])
-	if v.Type == cell.TypeError {
-		return v
+	x, errv := vm.numOf(args[0])
+	if errv != nil {
+		return *errv
 	}
-	f, ec := cell.ToNumber(v, vm.resolve)
-	if ec != cell.ErrNone {
-		return cell.NewError(ec)
-	}
-	return cell.NewNumber(math.Abs(f))
+	return cell.NewNumber(math.Abs(x))
 }

@@ -1,6 +1,7 @@
 package formula
 
 import (
+	"math"
 	"strconv"
 	"strings"
 
@@ -57,21 +58,19 @@ func builtinRow(vm *VM, args []Value) cell.CellValue {
 	}
 	rect := *args[0].Ref
 	height := int(rect.R2-rect.R1) + 1
-	width := int(rect.C2-rect.C1) + 1
-	if height == 1 && width == 1 {
+	if height == 1 {
 		return cell.NewNumber(float64(rect.R1) + 1)
 	}
-	if height > MaxArrayCells/width {
+	if height > MaxArrayCells {
 		return cell.NewError(cell.ErrNum)
 	}
-	data := make([]cell.CellValue, 0, height*width)
+	// ROW(reference) returns one row number per row (a vertical array), not
+	// the row number replicated across the reference's columns.
+	data := make([]cell.CellValue, height)
 	for r := 0; r < height; r++ {
-		v := cell.NewNumber(float64(rect.R1) + float64(r) + 1)
-		for c := 0; c < width; c++ {
-			data = append(data, v)
-		}
+		data[r] = cell.NewNumber(float64(rect.R1) + float64(r) + 1)
 	}
-	return vm.newArray(height, width, data)
+	return vm.newArray(height, 1, data)
 }
 
 // builtinColumn implements COLUMN([reference]). With no argument it reports
@@ -91,25 +90,27 @@ func builtinColumn(vm *VM, args []Value) cell.CellValue {
 		return cell.NewError(cell.ErrValue)
 	}
 	rect := *args[0].Ref
-	height := int(rect.R2-rect.R1) + 1
 	width := int(rect.C2-rect.C1) + 1
-	if height == 1 && width == 1 {
+	if width == 1 {
 		return cell.NewNumber(float64(rect.C1) + 1)
 	}
-	if height > MaxArrayCells/width {
+	if width > MaxArrayCells {
 		return cell.NewError(cell.ErrNum)
 	}
-	data := make([]cell.CellValue, height*width)
-	for r := 0; r < height; r++ {
-		for c := 0; c < width; c++ {
-			data[r*width+c] = cell.NewNumber(float64(rect.C1) + float64(c) + 1)
-		}
+	// COLUMN(reference) returns one column number per column (a horizontal
+	// array), not the column number replicated across the reference's rows.
+	data := make([]cell.CellValue, width)
+	for c := 0; c < width; c++ {
+		data[c] = cell.NewNumber(float64(rect.C1) + float64(c) + 1)
 	}
-	return vm.newArray(height, width, data)
+	return vm.newArray(1, width, data)
 }
 
 // builtinOffset implements OFFSET(reference, rows, cols, [height], [width]).
-// Negative height/width grow the range up/left, as Excel does.
+// Negative height/width grow the range up/left, as Excel does. Omitted
+// arguments keep their Excel defaults: rows/cols 0, height/width from the
+// reference's own size. Array arguments lift element-wise into a grid of
+// references (an area grid consumed by SUBTOTAL and friends).
 func builtinOffset(vm *VM, args []Value) Value {
 	if len(args[0].Areas) > 1 {
 		return Value{Val: cell.NewError(cell.ErrValue)}
@@ -118,34 +119,81 @@ func builtinOffset(vm *VM, args []Value) Value {
 		return Value{Val: cell.NewError(cell.ErrValue)}
 	}
 	rect := *args[0].Ref
-	rows, errv := vm.intArg(args[1])
-	if errv != nil {
-		return Value{Val: *errv}
+	omitted := func(v Value) bool { return v.Ref == nil && v.Val.Type == cell.TypeOmitted }
+	defaults := [4]float64{
+		0, 0,
+		float64(int(rect.R2-rect.R1) + 1),
+		float64(int(rect.C2-rect.C1) + 1),
 	}
-	cols, errv := vm.intArg(args[2])
-	if errv != nil {
-		return Value{Val: *errv}
-	}
-	height := int(rect.R2-rect.R1) + 1
-	if len(args) >= 4 {
-		h, errv := vm.intArg(args[3])
-		if errv != nil {
-			return Value{Val: *errv}
+	var largs [4]liftArg
+	for i := 0; i < 4; i++ {
+		idx := i + 1
+		if idx >= len(args) || omitted(args[idx]) {
+			largs[i] = liftArg{scalar: cell.NewNumber(defaults[i])}
+			continue
 		}
-		height = h
-	}
-	width := int(rect.C2-rect.C1) + 1
-	if len(args) >= 5 {
-		w, errv := vm.intArg(args[4])
-		if errv != nil {
-			return Value{Val: *errv}
+		la, ec := vm.liftArg(args[idx])
+		if ec != cell.ErrNone {
+			return Value{Val: cell.NewError(ec)}
 		}
-		width = w
+		largs[i] = la
 	}
-	if height == 0 || width == 0 {
-		return Value{Val: cell.NewError(cell.ErrRef)}
+	if gridRows, gridCols, lifted := broadcastDims(largs[:]); lifted {
+		if gridRows > int(cell.MaxRows) || gridCols > int(cell.MaxCols) ||
+			gridRows > MaxArrayCells/gridCols {
+			return Value{Val: cell.NewError(cell.ErrNum)}
+		}
+		areas := make([]RangeRect, 0, gridRows*gridCols)
+		nums := [4]float64{}
+		for r := 0; r < gridRows; r++ {
+			for c := 0; c < gridCols; c++ {
+				for i := range largs {
+					v, in := largs[i].at(r, c, gridRows, gridCols)
+					if in && v.Type == cell.TypeError {
+						return Value{Val: v}
+					}
+					var f float64
+					if in {
+						var ec cell.ErrorCode
+						f, ec = cell.ToNumber(v, vm.resolve)
+						if ec != cell.ErrNone {
+							return Value{Val: cell.NewError(ec)}
+						}
+					} else {
+						return Value{Val: cell.NewError(cell.ErrNA)}
+					}
+					nums[i] = f
+				}
+				grown, ec := offsetRect(rect, int(math.Trunc(nums[0])), int(math.Trunc(nums[1])),
+					int(math.Trunc(nums[2])), int(math.Trunc(nums[3])))
+				if ec != cell.ErrNone {
+					return Value{Val: cell.NewError(ec)}
+				}
+				areas = append(areas, grown)
+			}
+		}
+		return Value{Areas: areas, AreaRows: gridRows, AreaCols: gridCols}
 	}
+	var nums [4]int
+	for i := range largs {
+		f, ec := cell.ToNumber(largs[i].scalar, vm.resolve)
+		if ec != cell.ErrNone {
+			return Value{Val: cell.NewError(ec)}
+		}
+		nums[i] = int(math.Trunc(f))
+	}
+	grown, ec := offsetRect(rect, nums[0], nums[1], nums[2], nums[3])
+	if ec != cell.ErrNone {
+		return Value{Val: cell.NewError(ec)}
+	}
+	return Value{Ref: &grown}
+}
 
+// offsetRect computes the shifted rectangle for scalar offset arguments.
+func offsetRect(rect RangeRect, rows, cols, height, width int) (RangeRect, cell.ErrorCode) {
+	if height == 0 || width == 0 {
+		return RangeRect{}, cell.ErrRef
+	}
 	r1 := int(rect.R1) + rows
 	c1 := int(rect.C1) + cols
 	r2 := r1
@@ -161,13 +209,13 @@ func builtinOffset(vm *VM, args []Value) Value {
 		c1 += width + 1
 	}
 	if r1 < 0 || c1 < 0 || r2 < r1 || c2 < c1 || r2 >= cell.MaxRows || c2 >= cell.MaxCols {
-		return Value{Val: cell.NewError(cell.ErrRef)}
+		return RangeRect{}, cell.ErrRef
 	}
-	return Value{Ref: &RangeRect{
+	return RangeRect{
 		Sheet: rect.Sheet,
 		R1:    uint32(r1), C1: uint32(c1),
 		R2: uint32(r2), C2: uint32(c2),
-	}}
+	}, cell.ErrNone
 }
 
 // builtinIndirect implements INDIRECT(ref_text, [a1]). It parses A1 or R1C1

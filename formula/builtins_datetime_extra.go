@@ -375,6 +375,15 @@ func (vm *VM) weekendArg(args []Value, idx int) (weekendSpec, *cell.CellValue) {
 }
 
 func builtinNetworkDaysIntl(vm *VM, args []Value) cell.CellValue {
+	if res, lifted := vm.liftSelected(args, []int{0, 1}, func(sargs []Value) cell.CellValue {
+		return builtinNetworkDaysIntlOne(vm, sargs)
+	}); lifted {
+		return res
+	}
+	return builtinNetworkDaysIntlOne(vm, args)
+}
+
+func builtinNetworkDaysIntlOne(vm *VM, args []Value) cell.CellValue {
 	start, errv := vm.numOf(args[0])
 	if errv != nil {
 		return *errv
@@ -419,6 +428,15 @@ func builtinNetworkDaysIntl(vm *VM, args []Value) cell.CellValue {
 }
 
 func builtinWorkdayIntl(vm *VM, args []Value) cell.CellValue {
+	if res, lifted := vm.liftSelected(args, []int{0, 1}, func(sargs []Value) cell.CellValue {
+		return builtinWorkdayIntlOne(vm, sargs)
+	}); lifted {
+		return res
+	}
+	return builtinWorkdayIntlOne(vm, args)
+}
+
+func builtinWorkdayIntlOne(vm *VM, args []Value) cell.CellValue {
 	start, errv := vm.numOf(args[0])
 	if errv != nil {
 		return *errv

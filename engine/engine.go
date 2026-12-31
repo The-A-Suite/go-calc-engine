@@ -335,6 +335,8 @@ type Workbook struct {
 	depIndex              *depIndex
 	closureQueueBuf       []uint32
 	calcMode              CalcMode
+	calcWatch             map[cell.Coord]struct{} // cells watched during lazy-cycle probing
+	calcWatchHits         map[cell.Coord]struct{} // watched cells actually read
 	referenceStyle        ReferenceStyle
 	batchDepth            int
 	precisionAsDisplayed  bool
@@ -660,10 +662,11 @@ func (wb *Workbook) String(id uint32) string {
 	return wb.in.Get(id)
 }
 
-// AddSheet appends a sheet with a case-insensitively unique name.
+// AddSheet appends a sheet with a case-insensitively unique name. The name is
+// stored verbatim: Excel preserves leading and trailing spaces in sheet names
+// loaded from files (for example "HR ").
 func (wb *Workbook) AddSheet(name string) (uint16, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
+	if strings.TrimSpace(name) == "" {
 		return 0, fmt.Errorf("engine: sheet name must not be empty")
 	}
 	wb.mu.Lock()

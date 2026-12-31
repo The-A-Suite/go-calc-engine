@@ -18,11 +18,10 @@ func builtinHLookup(vm *VM, args []Value) cell.CellValue {
 	if row < 1 {
 		return cell.NewError(cell.ErrValue)
 	}
-	if args[1].Ref == nil {
-		return cell.NewError(cell.ErrNA)
+	height, width, tableAt, tableErr := vm.lookupTable(args[1])
+	if tableErr != nil {
+		return *tableErr
 	}
-	rect := *args[1].Ref
-	height := int(rect.R2-rect.R1) + 1
 	if row > height {
 		return cell.NewError(cell.ErrRef)
 	}
@@ -36,13 +35,13 @@ func builtinHLookup(vm *VM, args []Value) cell.CellValue {
 		approx = b
 	}
 
-	width := int(rect.C2-rect.C1) + 1
 	resultAt := func(i int) cell.CellValue {
-		return vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1+uint32(row-1), rect.C1+uint32(i)))
+		return tableAt(row-1, i)
 	}
 
 	if !approx {
-		if !lookupWildcardPattern(lookup, vm.resolve) {
+		if args[1].Ref != nil && !lookupWildcardPattern(lookup, vm.resolve) {
+			rect := *args[1].Ref
 			keyRect := RangeRect{Sheet: rect.Sheet, R1: rect.R1, C1: rect.C1, R2: rect.R1, C2: rect.C2}
 			if idx := vm.lookupIndexFor(keyRect); idx != nil {
 				if off, found, usable := vm.lookupIndexFind(idx, lookup, false); usable {
@@ -54,7 +53,7 @@ func builtinHLookup(vm *VM, args []Value) cell.CellValue {
 			}
 		}
 		for i := 0; i < width; i++ {
-			key := vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1, rect.C1+uint32(i)))
+			key := tableAt(0, i)
 			eq, _, hasErr := lookupEqual(lookup, key, vm.resolve)
 			if hasErr {
 				continue
@@ -68,7 +67,7 @@ func builtinHLookup(vm *VM, args []Value) cell.CellValue {
 
 	best := -1
 	for i := 0; i < width; i++ {
-		key := vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1, rect.C1+uint32(i)))
+		key := tableAt(0, i)
 		if key.Type == cell.TypeError {
 			return key
 		}

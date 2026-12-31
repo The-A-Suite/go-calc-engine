@@ -44,6 +44,9 @@ func (vm *VM) textOf(v Value) (string, *cell.CellValue) {
 	return s, nil
 }
 
+// numOf coerces a scalar argument to a number. Like Excel's arithmetic
+// coercion, text that parses as a date or time is converted to its serial
+// value before failing (for example INT("01/09/2020") = 43839).
 func (vm *VM) numOf(v Value) (float64, *cell.CellValue) {
 	sv := vm.scalar(v)
 	if sv.Type == cell.TypeError {
@@ -51,6 +54,11 @@ func (vm *VM) numOf(v Value) (float64, *cell.CellValue) {
 	}
 	f, ec := cell.ToNumber(sv, vm.resolve)
 	if ec != cell.ErrNone {
+		if sv.Type == cell.TypeString {
+			if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem); ok {
+				return df, nil
+			}
+		}
 		e := cell.NewError(ec)
 		return 0, &e
 	}
@@ -520,7 +528,15 @@ func builtinMod(vm *VM, args []Value) cell.CellValue {
 }
 
 func builtinPower(vm *VM, args []Value) cell.CellValue {
-	return cell.Pow(vm.scalar(args[0]), vm.scalar(args[1]), vm.resolve)
+	x, errv := vm.numOf(args[0])
+	if errv != nil {
+		return *errv
+	}
+	y, errv := vm.numOf(args[1])
+	if errv != nil {
+		return *errv
+	}
+	return cell.Pow(cell.NewNumber(x), cell.NewNumber(y), vm.resolve)
 }
 
 func builtinSqrt(vm *VM, args []Value) cell.CellValue {

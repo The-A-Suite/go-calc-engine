@@ -84,6 +84,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | Geometry-only reference ranges for ROW/COLUMN/ROWS/COLUMNS (no false circular references from `COLUMNS($G6:G6)`) (corpus fixes) | `1.27.7` |
 | Blank formula results as 0, MATCH 2-D arrays and approximate mixed types, aggregate reference semantics, partial array broadcasting, implicit number-to-text, TEXT numeric-text coercion, multi-group integer formats, unary plus identity, XLOOKUP omitted if_not_found (corpus fixes) | `1.27.8` |
 | Criteria functions over closed-workbook external ranges return #VALUE!, external structured references return #REF!, lenient external-cache row merging (corpus fixes) | `1.27.9` |
+| 1,000-workbook corpus fixes: 15-digit numeric comparisons, date-text coercion, OFFSET omitted/array arguments and SUBTOTAL area grids, TEXT `e` year and invalid `n` tokens, HYPERLINK text results, ROW/COLUMN 1-D shapes, whole-column criteria perf, array-member save markers, lazy cycles, imported tables | `1.27.10` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.

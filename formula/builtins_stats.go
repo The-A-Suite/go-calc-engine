@@ -141,6 +141,33 @@ func kthValue(vm *VM, args []Value, largest bool) cell.CellValue {
 	if errp != nil {
 		return *errp
 	}
+	// An array k (e.g. SMALL(values, ROW(...))) returns an array of results.
+	if args[1].Ref != nil || vm.isArrayValue(args[1].Val) {
+		rows, cols, kvals := vm.rectCells(args[1])
+		if rows*cols > 1 {
+			sorted := append([]float64(nil), nums...)
+			sort.Float64s(sorted)
+			out := make([]cell.CellValue, 0, len(kvals))
+			for _, kv := range kvals {
+				fk, errv := vm.numOf(Value{Val: kv})
+				if errv != nil {
+					out = append(out, *errv)
+					continue
+				}
+				k := int(math.Trunc(fk))
+				if k < 1 || k > len(sorted) {
+					out = append(out, cell.NewError(cell.ErrNum))
+					continue
+				}
+				if largest {
+					out = append(out, cell.NewNumber(sorted[len(sorted)-k]))
+				} else {
+					out = append(out, cell.NewNumber(sorted[k-1]))
+				}
+			}
+			return vm.newArray(rows, cols, out)
+		}
+	}
 	f, errv := vm.numOf(args[1])
 	if errv != nil {
 		return *errv

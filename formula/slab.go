@@ -19,7 +19,7 @@ func promoteCellValue(cv cell.CellValue, promote func(storage.Handle) storage.Ha
 }
 
 func promoteValue(v Value, promote func(storage.Handle) storage.Handle) Value {
-	out := Value{Val: promoteCellValue(v.Val, promote), Span3D: v.Span3D}
+	out := Value{Val: promoteCellValue(v.Val, promote), Span3D: v.Span3D, AreaRows: v.AreaRows, AreaCols: v.AreaCols}
 	if v.Ref != nil {
 		cp := *v.Ref
 		out.Ref = &cp
