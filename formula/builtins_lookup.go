@@ -132,10 +132,10 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 			}
 		}
 		for i, v := range vals {
-			eq, ev, hasErr := lookupEqual(lookup, v, vm.resolve)
-			if hasErr {
-				return ev
+			if v.Type == cell.TypeError {
+				continue
 			}
+			eq, _, _ := lookupEqual(lookup, v, vm.resolve)
 			if eq {
 				return cell.NewNumber(float64(i + 1))
 			}
@@ -146,14 +146,14 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 	best := -1
 	for i, v := range vals {
 		if v.Type == cell.TypeError {
-			return v
+			continue
 		}
 		if v.Type == cell.TypeEmpty {
 			continue
 		}
-		cmp, ev, hasErr := cell.Compare(v, lookup, vm.resolve)
+		cmp, _, hasErr := cell.Compare(v, lookup, vm.resolve)
 		if hasErr {
-			return ev
+			continue
 		}
 		if (matchType > 0 && cmp <= 0) || (matchType < 0 && cmp >= 0) {
 			best = i
@@ -294,22 +294,22 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 		return cell.NewError(cell.ErrValue)
 	}
 	if len(args) == 3 {
-		lookup, ok := lookupVector(vm, args[1])
+		lookup, ok := vm.rectValues(args[1])
 		if !ok {
 			return cell.NewError(cell.ErrNA)
 		}
-		result, ok := lookupVector(vm, args[2])
+		result, ok := vm.rectValues(args[2])
 		if !ok || len(result) != len(lookup) {
 			return cell.NewError(cell.ErrValue)
 		}
 		best := -1
 		for i, v := range lookup {
-			if v.Type == cell.TypeEmpty {
+			if v.Type == cell.TypeEmpty || v.Type == cell.TypeError {
 				continue
 			}
-			cmp, ev, hasErr := cell.Compare(v, key, vm.resolve)
+			cmp, _, hasErr := cell.Compare(v, key, vm.resolve)
 			if hasErr {
-				return ev
+				continue
 			}
 			if cmp <= 0 {
 				best = i
@@ -334,12 +334,12 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 			}
 			best := -1
 			for i, v := range lookup {
-				if v.Type == cell.TypeEmpty {
+				if v.Type == cell.TypeEmpty || v.Type == cell.TypeError {
 					continue
 				}
-				cmp, ev, hasErr := cell.Compare(v, key, vm.resolve)
+				cmp, _, hasErr := cell.Compare(v, key, vm.resolve)
 				if hasErr {
-					return ev
+					continue
 				}
 				if cmp <= 0 {
 					best = i
@@ -367,12 +367,12 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 		best := -1
 		for i := 0; i < n; i++ {
 			v := vm.src.CellAt(searchCoord(i))
-			if v.Type == cell.TypeEmpty {
+			if v.Type == cell.TypeEmpty || v.Type == cell.TypeError {
 				continue
 			}
-			cmp, ev, hasErr := cell.Compare(v, key, vm.resolve)
+			cmp, _, hasErr := cell.Compare(v, key, vm.resolve)
 			if hasErr {
-				return ev
+				continue
 			}
 			if cmp <= 0 {
 				best = i
@@ -384,6 +384,16 @@ func builtinLookup(vm *VM, args []Value) cell.CellValue {
 		return vm.src.CellAt(resultCoord(best))
 	}
 	return cell.NewError(cell.ErrValue)
+}
+
+// indexOrdinal evaluates an INDEX row_num/column_num argument. Omitted and
+// blank arguments act as 0 (whole column/row), as Excel does.
+func (vm *VM) indexOrdinal(v Value) (int, *cell.CellValue) {
+	sv := vm.scalar(v)
+	if sv.Type == cell.TypeEmpty || sv.Type == cell.TypeOmitted {
+		return 0, nil
+	}
+	return vm.intArg(v)
 }
 
 // builtinIndex implements INDEX(array, row_num, [column_num], [area_num]) for
@@ -406,7 +416,7 @@ func builtinIndex(vm *VM, args []Value) Value {
 				return Value{Val: cell.NewError(cell.ErrRef)}
 			}
 		}
-		row, errv := vm.intArg(args[1])
+		row, errv := vm.indexOrdinal(args[1])
 		if errv != nil {
 			return Value{Val: *errv}
 		}
@@ -415,7 +425,7 @@ func builtinIndex(vm *VM, args []Value) Value {
 		}
 		col := 0
 		if len(args) >= 3 {
-			c, errv := vm.intArg(args[2])
+			c, errv := vm.indexOrdinal(args[2])
 			if errv != nil {
 				return Value{Val: *errv}
 			}
@@ -455,13 +465,13 @@ func builtinIndex(vm *VM, args []Value) Value {
 		return Value{Val: arr.Data[(row-1)*arr.Cols+(col-1)]}
 	}
 	if args[0].Ref == nil {
-		row, errv := vm.intArg(args[1])
+		row, errv := vm.indexOrdinal(args[1])
 		if errv != nil {
 			return Value{Val: *errv}
 		}
 		col := 1
 		if len(args) >= 3 {
-			c, errv := vm.intArg(args[2])
+			c, errv := vm.indexOrdinal(args[2])
 			if errv != nil {
 				return Value{Val: *errv}
 			}
@@ -489,7 +499,7 @@ func builtinIndex(vm *VM, args []Value) Value {
 		return Value{Val: cell.NewError(cell.ErrRef)}
 	}
 	rect := areas[area-1]
-	row, errv := vm.intArg(args[1])
+	row, errv := vm.indexOrdinal(args[1])
 	if errv != nil {
 		return Value{Val: *errv}
 	}
@@ -502,7 +512,7 @@ func builtinIndex(vm *VM, args []Value) Value {
 
 	col := 0
 	if len(args) >= 3 {
-		c, errv := vm.intArg(args[2])
+		c, errv := vm.indexOrdinal(args[2])
 		if errv != nil {
 			return Value{Val: *errv}
 		}

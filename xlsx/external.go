@@ -3,6 +3,7 @@ package xlsx
 import (
 	"encoding/xml"
 	"fmt"
+	"net/url"
 	"path"
 	"sort"
 	"strconv"
@@ -404,16 +405,41 @@ func externalLinkPartBytes(parts map[string][]byte, name string) ([]byte, bool) 
 func externalBookBaseName(target string) string {
 	t := strings.TrimSpace(decodeOOXMLText(target))
 	t = strings.TrimPrefix(t, "file:///")
+	if decoded, err := url.PathUnescape(t); err == nil {
+		t = decoded
+	}
 	if i := strings.LastIndexAny(t, `/\`); i >= 0 {
 		t = t[i+1:]
 	}
 	return strings.TrimSpace(t)
 }
 
+// externalReferenceRIDs returns the relationship ids of <externalReference>
+// children in document order; the 1-based index is the [n] workbook prefix.
+func externalReferenceRIDs(raw string) []string {
+	const marker = `r:id="`
+	var ids []string
+	for {
+		i := strings.Index(raw, marker)
+		if i < 0 {
+			return ids
+		}
+		raw = raw[i+len(marker):]
+		j := strings.IndexByte(raw, '"')
+		if j < 0 {
+			return ids
+		}
+		ids = append(ids, raw[:j])
+		raw = raw[j+1:]
+	}
+}
+
 // loadExternalLinkCaches imports cached sheetDataSet values from preserved
 // xl/externalLinks parts so external references can resolve from cached data
 // when no host ExternalRefResolver is installed.
 func loadExternalLinkCaches(wb *engine.Workbook, extras engine.PackageExtras) {
+	var loaded []engine.ExternalBookCache
+	relBooks := make(map[string]string)
 	for _, rel := range extras.WorkbookRels {
 		if !strings.HasSuffix(rel.Type, "/externalLink") {
 			continue
@@ -447,6 +473,7 @@ func loadExternalLinkCaches(wb *engine.Workbook, extras engine.PackageExtras) {
 		if book == "" {
 			continue
 		}
+		relBooks[rel.ID] = book
 		names := make([]string, 0, len(link.ExternalBook.SheetNames.SheetName))
 		for _, sn := range link.ExternalBook.SheetNames.SheetName {
 			name := strings.TrimSpace(decodeOOXMLText(sn.Val))
@@ -502,8 +529,104 @@ func loadExternalLinkCaches(wb *engine.Workbook, extras engine.PackageExtras) {
 				sheets[i].Cells = append(sheets[i].Cells, cellMaps[i][coord])
 			}
 		}
-		_ = wb.SetExternalBookCache(engine.ExternalBookCache{Book: book, Sheets: sheets})
+		cache := engine.ExternalBookCache{Book: book, Sheets: sheets}
+		if wb.SetExternalBookCache(cache) == nil {
+			loaded = append(loaded, cache)
+		}
 	}
+	if len(loaded) == 0 {
+		return
+	}
+	// Formulas store external workbook references by their 1-based index in
+	// workbook.xml <externalReferences>; map those indices to the cached book
+	// names so [1]Sheet1!A1 resolves from the externalLink cache.
+	aliases := make(map[string]string)
+	for _, el := range extras.WorkbookElements {
+		if !strings.Contains(el, "<externalReferences") {
+			continue
+		}
+		for i, rid := range externalReferenceRIDs(el) {
+			if book := relBooks[rid]; book != "" {
+				aliases[strconv.Itoa(i+1)] = book
+			}
+		}
+		if len(aliases) > 0 {
+			break
+		}
+	}
+	wb.SetExternalRefResolver(newExternalCacheResolver(loaded, aliases))
+}
+
+// externalCacheResolver resolves external references from cached sheet data,
+// including numeric [1] book references mapped to cached workbook names.
+type externalCacheResolver struct {
+	books   map[string]map[string]map[cell.Coord]formula.ValueSpec
+	aliases map[string]string
+}
+
+func newExternalCacheResolver(caches []engine.ExternalBookCache, aliases map[string]string) *externalCacheResolver {
+	r := &externalCacheResolver{
+		books:   make(map[string]map[string]map[cell.Coord]formula.ValueSpec, len(caches)),
+		aliases: aliases,
+	}
+	for _, book := range caches {
+		bookKey := externalBookKey(book.Book)
+		sheets := make(map[string]map[cell.Coord]formula.ValueSpec, len(book.Sheets))
+		for _, sheet := range book.Sheets {
+			cells := make(map[cell.Coord]formula.ValueSpec, len(sheet.Cells))
+			for _, c := range sheet.Cells {
+				cells[cell.MakeCoord(0, c.Row, c.Col)] = c.Value
+			}
+			sheets[strings.ToLower(strings.TrimSpace(sheet.Name))] = cells
+		}
+		r.books[bookKey] = sheets
+	}
+	return r
+}
+
+func (r *externalCacheResolver) ResolveExternalRef(book, sheet string, r1, c1, r2, c2 uint32) (formula.ExternalResult, error) {
+	key := externalBookKey(book)
+	if alias, ok := r.aliases[key]; ok {
+		key = externalBookKey(alias)
+	}
+	sheets, ok := r.books[key]
+	if !ok {
+		return formula.ExternalResult{}, fmt.Errorf("engine: no cached external workbook %q", book)
+	}
+	cells, ok := sheets[strings.ToLower(strings.TrimSpace(sheet))]
+	if !ok {
+		return formula.ExternalResult{}, fmt.Errorf("engine: no cached external sheet %q in %q", sheet, book)
+	}
+	if r1 > r2 {
+		r1, r2 = r2, r1
+	}
+	if c1 > c2 {
+		c1, c2 = c2, c1
+	}
+	if r1 == r2 && c1 == c2 {
+		if spec, ok := cells[cell.MakeCoord(0, r1, c1)]; ok {
+			return formula.ExternalResult{Value: spec}, nil
+		}
+		return formula.ExternalResult{Value: formula.SpecEmpty()}, nil
+	}
+	rows := uint64(r2-r1) + 1
+	cols := uint64(c2-c1) + 1
+	if rows > uint64(formula.MaxArrayCells)/cols {
+		return formula.ExternalResult{}, fmt.Errorf("engine: cached external range exceeds array limits")
+	}
+	flat := make([]formula.ValueSpec, int(rows*cols))
+	out := make([][]formula.ValueSpec, rows)
+	for i := range out {
+		out[i] = flat[i*int(cols) : (i+1)*int(cols)]
+		for j := range out[i] {
+			if spec, ok := cells[cell.MakeCoord(0, r1+uint32(i), c1+uint32(j))]; ok {
+				out[i][j] = spec
+			} else {
+				out[i][j] = formula.SpecEmpty()
+			}
+		}
+	}
+	return formula.ExternalResult{Rows: out}, nil
 }
 
 func parseExternalCellSpec(t, raw, inline string) (formula.ValueSpec, bool) {

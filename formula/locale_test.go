@@ -248,7 +248,9 @@ func TestLocaleDateTimeParsing(t *testing.T) {
 	wantNum(t, date(format.InputDE, `=VALUE("6 PM")`), 0.75)
 	japanese := format.InputLocale{Locale: format.Japanese, CaseLocale: "ja-JP"}
 	wantNum(t, date(japanese, `=TIMEVALUE("午後6:00")`), 0.75)
-	wantErr(t, date(format.InputDE, `=DATEVALUE("1. Januar")`), cell.ErrValue)
+	// Month plus a single day number resolves in the current year.
+	wantNum(t, date(format.InputDE, `=MONTH(DATEVALUE("1. Januar"))`), 1)
+	wantNum(t, date(format.InputDE, `=DAY(DATEVALUE("1. Januar"))`), 1)
 	wantErr(t, date(format.InputDE, `=DATEVALUE("nope")`), cell.ErrValue)
 	wantErr(t, date(format.InputDE, `=TIMEVALUE("6:00 nonsense")`), cell.ErrValue)
 }

@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/The-A-Suite/go-calc-engine/cell"
@@ -74,12 +75,31 @@ func parseDateSerial(s string, loc format.InputLocale, sys cell.DateSystem) (int
 	}
 	loc = loc.WithDefaults()
 	if y, m, d, ok := parseNumericDate(s, loc); ok {
+		if !validDateYMD(y, m, d, sys) {
+			return 0, false
+		}
 		return dateSerialFromYMD(y, m, d, sys)
 	}
 	if y, m, d, ok := parseNamedMonthDate(s, loc); ok {
+		if !validDateYMD(y, m, d, sys) {
+			return 0, false
+		}
 		return dateSerialFromYMD(y, m, d, sys)
 	}
 	return 0, false
+}
+
+// validDateYMD rejects calendar-invalid text dates (e.g. month 15 from a
+// day-first string read under an MDY locale) instead of normalizing overflow
+// the way the DATE() function does.
+func validDateYMD(y, m, d int, sys cell.DateSystem) bool {
+	if m < 1 || m > 12 || d < 1 {
+		return false
+	}
+	if sys == cell.Date1900 && y == 1900 && m == 2 && d == 29 {
+		return true
+	}
+	return d <= daysInMonth(y, m)
 }
 
 func dateSerialFromYMD(y, m, d int, sys cell.DateSystem) (int, bool) {
@@ -180,7 +200,7 @@ func parseNumericDate(s string, loc format.InputLocale) (int, int, int, bool) {
 }
 
 func expandTwoDigitYear(y, digits int) int {
-	if digits != 2 {
+	if digits != 2 && !(digits == 1 && y < 10) {
 		return y
 	}
 	if y < 30 {
@@ -194,7 +214,7 @@ func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool)
 	tokens := strings.FieldsFunc(trimmed, func(r rune) bool {
 		return isDateDelimiter(r) || r == '\''
 	})
-	if len(tokens) < 3 {
+	if len(tokens) < 2 {
 		return 0, 0, 0, false
 	}
 	month := -1
@@ -216,8 +236,30 @@ func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool)
 		}
 		nums = append(nums, numTok)
 	}
-	if month < 0 || len(nums) != 2 {
+	if month < 0 || len(nums) == 0 || len(nums) > 2 {
 		return 0, 0, 0, false
+	}
+	if len(nums) == 1 {
+		// Month plus a single number: Excel reads 0 as year 2000 ("January0"),
+		// 1..31 as the day in the current year ("January26"), 2-digit values
+		// above 31 and 4-digit values as the year.
+		n := nums[0]
+		v, ok := atoiOK(n)
+		if !ok {
+			return 0, 0, 0, false
+		}
+		year, day := time.Now().Year(), 1
+		switch {
+		case len(n) >= 4:
+			year = v
+		case v == 0:
+			year = 2000
+		case v > 31:
+			year = expandTwoDigitYear(v, len(n))
+		default:
+			day = v
+		}
+		return year, month + 1, day, true
 	}
 	var dayStr, yearStr string
 	for _, n := range nums {
@@ -235,7 +277,7 @@ func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool)
 			return 0, 0, 0, false
 		}
 	}
-	if dayStr == "" || yearStr == "" || (len(yearStr) != 4 && len(yearStr) != 2) {
+	if dayStr == "" || yearStr == "" || len(yearStr) > 4 {
 		return 0, 0, 0, false
 	}
 	day, ok := atoiOK(dayStr)

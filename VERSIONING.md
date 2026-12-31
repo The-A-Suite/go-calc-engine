@@ -80,6 +80,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | First-class column formulas (`ColumnFormula` model, `xl/asheet-column-formulas.json`) + parser-level `CELL!`/`COL!` syntax | `1.27.3` |
 | Date/time text coercion in arithmetic + compact month+year `DATEVALUE` parsing (corpus fixes) | `1.27.4` |
 | Blank-cell lookup semantics + blank COUNTIF/SUMIF criteria coercion (corpus fixes) | `1.27.5` |
+| Table calculated-column row shifting, table style fallback, numeric external-link caching, ROW/COLUMN arrays, MATCH/LOOKUP error skipping, INDEX omitted args, unary plus, date-part/date text parsing (corpus fixes) | `1.27.6` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.

@@ -430,10 +430,18 @@ func (wb *Workbook) AppendTableRow(tableName string, row TableRow) (uint32, erro
 		wb.invalidateGraphLocked()
 		wb.markAllDirtyLocked()
 	}
+	dataStart := t.R1 + t.HeaderRows
+	resolver := wb.sheetResolverLocked()
 	for i, col := range t.Columns {
 		coord := cell.MakeCoord(t.Sheet, targetRow, t.C1+uint32(i))
 		if formulaText, _, ok := tableCalculatedFormula(t, col); ok {
-			if err := wb.setFormulaLocked(coord, formulaText); err != nil {
+			rowFormula := formulaText
+			if targetRow >= dataStart {
+				if shifted, serr := formula.ShiftFormula(formulaText, t.Sheet, resolver, int(targetRow)-int(dataStart), 0); serr == nil {
+					rowFormula = shifted
+				}
+			}
+			if err := wb.setFormulaLocked(coord, rowFormula); err != nil {
 				if pre != nil {
 					wb.restoreStateLocked(pre)
 				}

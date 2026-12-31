@@ -24,6 +24,14 @@ func builtinText(vm *VM, args []Value) cell.CellValue {
 
 	switch val.Type {
 	case cell.TypeString:
+		if format.IsDatePattern(pat) {
+			if f, ok := parseDateTimeText(vm.resolve(val.Handle), vm.inputLocale, vm.dateSystem); ok {
+				out, err := format.DateLocaleSystem(f, pat, format.English, formatSys(vm.dateSystem))
+				if err == nil {
+					return vm.strResult(out)
+				}
+			}
+		}
 		out, err := format.Text(vm.resolve(val.Handle), pat)
 		if err != nil {
 			return cell.NewError(cell.ErrValue)

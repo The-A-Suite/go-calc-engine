@@ -261,6 +261,9 @@ func (wb *Workbook) SetTable(t Table) error {
 	wb.tables[key] = stored
 	// Populate calculated-column formulas into blank data cells. Existing
 	// values or formulas (for example imported formulas) are left untouched.
+	// The stored formula is the first data row's template, so relative A1
+	// references are shifted for each subsequent row.
+	resolver := wb.sheetResolverLocked()
 	if start, end, ok := tableDataBounds(stored); ok {
 		for i, col := range stored.Columns {
 			formulaText, _, hasCalc := tableCalculatedFormula(stored, col)
@@ -278,7 +281,11 @@ func (wb *Workbook) SetTable(t Table) error {
 				if _, hasO := wb.opaqueFormulas[coord]; hasO {
 					continue
 				}
-				if err := wb.setFormulaLocked(coord, formulaText); err != nil {
+				rowFormula := formulaText
+				if shifted, serr := formula.ShiftFormula(formulaText, stored.Sheet, resolver, int(r)-int(start), 0); serr == nil {
+					rowFormula = shifted
+				}
+				if err := wb.setFormulaLocked(coord, rowFormula); err != nil {
 					if pre != nil {
 						wb.restoreStateLocked(pre)
 					}

@@ -98,8 +98,8 @@ func TestLookupCacheFallsBackForErrorsAndEmpty(t *testing.T) {
 	src := &versionedSource{cells: cells, version: 1}
 	vm := NewVM(in, src)
 
-	// MATCH propagates an error key encountered before the match.
-	wantErr(t, runProgram(t, vm, mustProgram(t, `=MATCH("z",A5:A6,0)`)), cell.ErrDiv0)
+	// MATCH skips error entries in the lookup array, as Excel does.
+	wantNum(t, runProgram(t, vm, mustProgram(t, `=MATCH("z",A5:A6,0)`)), 2)
 	// Blank cells never satisfy an exact match for 0 (Excel skips them).
 	wantErr(t, runProgram(t, vm, mustProgram(t, `=MATCH(0,H1:H2,0)`)), cell.ErrNA)
 	wantNum(t, runProgram(t, vm, mustProgram(t, `=MATCH(5,H1:H2,0)`)), 2)

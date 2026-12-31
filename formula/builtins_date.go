@@ -28,6 +28,11 @@ func builtinDay(vm *VM, args []Value) cell.CellValue   { return datePart(vm, arg
 
 func datePart(vm *VM, v Value, part int) cell.CellValue {
 	f, errv := vm.numOf(v)
+	if sv := vm.scalar(v); sv.Type == cell.TypeString {
+		if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem); ok {
+			f, errv = df, nil
+		}
+	}
 	if errv != nil {
 		return *errv
 	}

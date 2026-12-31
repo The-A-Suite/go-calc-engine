@@ -1595,16 +1595,17 @@ func loadSheetTables(wb *engine.Workbook, sheet uint16, sheetPath string, tableP
 			Style:             parseTableStyleInfo(xt.TableStyleInfo),
 		}
 		if err := wb.SetTable(table); err != nil {
-			if table.PrimaryKey == "" && len(table.RequiredColumns) == 0 && len(table.ColumnTypes) == 0 {
-				continue
-			}
-			// Malformed embedded schema metadata must not drop the table
-			// itself; fall back to registering it without constraints.
+			// Malformed embedded metadata (schema constraints, or style flags
+			// without a style name) must not drop the table itself; retry
+			// without constraints and then without style flags.
 			table.PrimaryKey = ""
 			table.RequiredColumns = nil
 			table.ColumnTypes = nil
-			if wb.SetTable(table) != nil {
-				continue
+			if err := wb.SetTable(table); err != nil {
+				table.Style = engine.TableStyle{}
+				if wb.SetTable(table) != nil {
+					continue
+				}
 			}
 		}
 		outRels = append(outRels, tableRels...)

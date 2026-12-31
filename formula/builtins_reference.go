@@ -55,7 +55,23 @@ func builtinRow(vm *VM, args []Value) cell.CellValue {
 	if args[0].Ref == nil {
 		return cell.NewError(cell.ErrValue)
 	}
-	return cell.NewNumber(float64(args[0].Ref.R1) + 1)
+	rect := *args[0].Ref
+	height := int(rect.R2-rect.R1) + 1
+	width := int(rect.C2-rect.C1) + 1
+	if height == 1 && width == 1 {
+		return cell.NewNumber(float64(rect.R1) + 1)
+	}
+	if height > MaxArrayCells/width {
+		return cell.NewError(cell.ErrNum)
+	}
+	data := make([]cell.CellValue, 0, height*width)
+	for r := 0; r < height; r++ {
+		v := cell.NewNumber(float64(rect.R1) + float64(r) + 1)
+		for c := 0; c < width; c++ {
+			data = append(data, v)
+		}
+	}
+	return vm.newArray(height, width, data)
 }
 
 // builtinColumn implements COLUMN([reference]). With no argument it reports
@@ -74,7 +90,22 @@ func builtinColumn(vm *VM, args []Value) cell.CellValue {
 	if args[0].Ref == nil {
 		return cell.NewError(cell.ErrValue)
 	}
-	return cell.NewNumber(float64(args[0].Ref.C1) + 1)
+	rect := *args[0].Ref
+	height := int(rect.R2-rect.R1) + 1
+	width := int(rect.C2-rect.C1) + 1
+	if height == 1 && width == 1 {
+		return cell.NewNumber(float64(rect.C1) + 1)
+	}
+	if height > MaxArrayCells/width {
+		return cell.NewError(cell.ErrNum)
+	}
+	data := make([]cell.CellValue, height*width)
+	for r := 0; r < height; r++ {
+		for c := 0; c < width; c++ {
+			data[r*width+c] = cell.NewNumber(float64(rect.C1) + float64(c) + 1)
+		}
+	}
+	return vm.newArray(height, width, data)
 }
 
 // builtinOffset implements OFFSET(reference, rows, cols, [height], [width]).

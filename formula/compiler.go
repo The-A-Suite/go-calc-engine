@@ -269,6 +269,11 @@ func (c *compiler) compile(n Node) error {
 		}
 		if v.Op == TokMinus {
 			c.emit(OpNegate, 0, 0)
+		} else {
+			// Unary plus coerces its operand to a number (blank -> 0, date
+			// text -> serial, non-numeric text -> #VALUE!), as X + 0 does.
+			c.emitConst(Const{Type: cell.TypeNumber, Num: 0})
+			c.emit(OpAdd, 0, 0)
 		}
 	case *PercentNode:
 		if err := c.compileNoTail(v.X); err != nil {
