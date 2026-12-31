@@ -67,6 +67,11 @@ func (vm *VM) cellFromSpec(s ValueSpec) cell.CellValue {
 type ExternalResult struct {
 	Value ValueSpec
 	Rows  [][]ValueSpec
+	// FromCache marks a result served from a workbook's saved external-link
+	// cache (a closed workbook) rather than live data. Excel cannot use such
+	// references as criteria ranges, so SUMIF/COUNTIF-family functions return
+	// #VALUE! for them; the VM carries this flag into those built-ins.
+	FromCache bool
 }
 
 // ExternalResolver performs host-provided lookups for Google Sheets-style

@@ -697,6 +697,13 @@ func init() {
 		"STDEV", "STDEVP", "VAR", "VARP", "MODE",
 		"STDEVA", "STDEVPA", "VARA", "VARPA",
 	)
+	// Criteria functions keep bare cell references as references so a broken
+	// external range (which compiles to a bare error value) is distinguishable
+	// from a reference to a cell holding an error.
+	markRefArgs(
+		"SUMIF", "SUMIFS", "COUNTIF", "COUNTIFS", "AVERAGEIF", "AVERAGEIFS",
+		"COUNTBLANK", "MINIFS", "MAXIFS",
+	)
 	// XLOOKUP distinguishes an omitted if_not_found/match_mode/search_mode
 	// argument (,,) from a reference to a blank cell.
 	if id, ok := funcIndex["XLOOKUP"]; ok {

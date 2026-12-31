@@ -231,9 +231,9 @@ func (r *externalCacheResolver) ResolveExternalRef(book, sheet string, r1, c1, r
 	}
 	if r1 == r2 && c1 == c2 {
 		if spec, ok := cells[cell.MakeCoord(0, r1, c1)]; ok {
-			return formula.ExternalResult{Value: spec}, nil
+			return formula.ExternalResult{Value: spec, FromCache: true}, nil
 		}
-		return formula.ExternalResult{Value: formula.SpecEmpty()}, nil
+		return formula.ExternalResult{Value: formula.SpecEmpty(), FromCache: true}, nil
 	}
 	rows := uint64(r2-r1) + 1
 	cols := uint64(c2-c1) + 1
@@ -252,5 +252,5 @@ func (r *externalCacheResolver) ResolveExternalRef(book, sheet string, r1, c1, r
 			}
 		}
 	}
-	return formula.ExternalResult{Rows: out}, nil
+	return formula.ExternalResult{Rows: out, FromCache: true}, nil
 }

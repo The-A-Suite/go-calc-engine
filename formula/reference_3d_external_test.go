@@ -279,6 +279,21 @@ func TestExternalWorkbookReferenceEvaluation(t *testing.T) {
 	bad := &extRefStub{err: errors.New("missing")}
 	wantErr(t, runExternal(t, in, bad, "=[Book1.xlsx]Sheet1!A1"), cell.ErrRef)
 
+	// Excel's criteria functions cannot use a range from a closed workbook:
+	// results served from the external-link cache (FromCache) make SUMIF and
+	// friends return #VALUE!, while live resolver results and plain
+	// references keep working.
+	live := &extRefStub{result: ExternalResult{Rows: [][]ValueSpec{
+		{SpecNumber(1)}, {SpecNumber(3)},
+	}}}
+	wantNum(t, runExternal(t, in, live, `=SUMIF([Book1.xlsx]Sheet1!A1:A2,">1")`), 3)
+	cached := &extRefStub{result: ExternalResult{Rows: [][]ValueSpec{
+		{SpecNumber(1)}, {SpecNumber(3)},
+	}, FromCache: true}}
+	wantErr(t, runExternal(t, in, cached, `=SUMIF([Book1.xlsx]Sheet1!A1:A2,">1")`), cell.ErrValue)
+	wantErr(t, runExternal(t, in, cached, `=COUNTIF([Book1.xlsx]Sheet1!A1:A2,">1")`), cell.ErrValue)
+	wantNum(t, runExternal(t, in, cached, `=SUM([Book1.xlsx]Sheet1!A1:A2)`), 4)
+
 	// A resolver installed through SetExternalResolver is used when it also
 	// implements ExternalRefResolver.
 	n, err := Parse("=[Book1.xlsx]Sheet1!A1", 0)

@@ -16,6 +16,9 @@ func builtinCountBlank(vm *VM, args []Value) cell.CellValue {
 		}
 	}
 	for _, arg := range args {
+		if unusableRangeArg(arg) {
+			return cell.NewError(cell.ErrValue)
+		}
 		if arg.Ref != nil || vm.isArrayValue(arg.Val) {
 			vm.eachCell(arg, blank)
 		} else {

@@ -8,6 +8,9 @@ import (
 )
 
 func (vm *VM) minMaxIfsSingle(values Value, ranges []Value, crits []cell.CellValue, minMode bool) cell.CellValue {
+	if unusableRangeArg(values) || anyUnusableRangeArg(ranges...) {
+		return cell.NewError(cell.ErrValue)
+	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
 		return cell.NewError(cell.ErrValue)

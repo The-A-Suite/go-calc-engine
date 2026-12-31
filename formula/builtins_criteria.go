@@ -321,7 +321,32 @@ func (vm *VM) liftCriteriaArgs(args []Value, critIdx []int, eval func([]cell.Cel
 	return vm.newArray(rows, cols, data), true
 }
 
+// unusableRangeArg reports whether a range argument cannot be used by a
+// criteria function (SUMIF, COUNTIF, ...). That is the case for a reference
+// into a closed external workbook (served from its link cache) and for a bare
+// error value such as an external reference that has no cached book; Excel
+// returns #VALUE! for both. A reference to a cell holding an error stays a
+// reference and is handled by the criteria machinery instead.
+func unusableRangeArg(v Value) bool {
+	if v.ExternalCache {
+		return true
+	}
+	return v.Ref == nil && len(v.Areas) == 0 && v.Val.Type == cell.TypeError
+}
+
+func anyUnusableRangeArg(args ...Value) bool {
+	for _, a := range args {
+		if unusableRangeArg(a) {
+			return true
+		}
+	}
+	return false
+}
+
 func (vm *VM) countIfSingle(rangeArg Value, critVal cell.CellValue) cell.CellValue {
+	if unusableRangeArg(rangeArg) {
+		return cell.NewError(cell.ErrValue)
+	}
 	crit := parseCriteria(critVal, vm.resolve)
 	n := 0
 	vm.eachCell(rangeArg, func(c cell.CellValue) {
@@ -399,6 +424,12 @@ func (vm *VM) aggregateIf(rng, sumArg Value, crit criteria, hasSum bool) (sum fl
 }
 
 func (vm *VM) sumIfSingle(rangeArg, sumArg Value, hasSum bool, critVal cell.CellValue) cell.CellValue {
+	if hasSum && anyUnusableRangeArg(rangeArg, sumArg) {
+		return cell.NewError(cell.ErrValue)
+	}
+	if !hasSum && unusableRangeArg(rangeArg) {
+		return cell.NewError(cell.ErrValue)
+	}
 	crit := parseCriteria(critVal, vm.resolve)
 	sum, _, errVal := vm.aggregateIf(rangeArg, sumArg, crit, hasSum)
 	if errVal.Type == cell.TypeError {
@@ -422,6 +453,12 @@ func builtinSumIf(vm *VM, args []Value) cell.CellValue {
 }
 
 func (vm *VM) averageIfSingle(rangeArg, avgArg Value, hasAvg bool, critVal cell.CellValue) cell.CellValue {
+	if hasAvg && anyUnusableRangeArg(rangeArg, avgArg) {
+		return cell.NewError(cell.ErrValue)
+	}
+	if !hasAvg && unusableRangeArg(rangeArg) {
+		return cell.NewError(cell.ErrValue)
+	}
 	crit := parseCriteria(critVal, vm.resolve)
 	sum, count, errVal := vm.aggregateIf(rangeArg, avgArg, crit, hasAvg)
 	if errVal.Type == cell.TypeError {
@@ -515,6 +552,9 @@ func (vm *VM) aggregateIfs(values valueMatrix, plan []ifsCriteria, height, width
 }
 
 func (vm *VM) countIfsSingle(ranges []Value, crits []cell.CellValue) cell.CellValue {
+	if anyUnusableRangeArg(ranges...) {
+		return cell.NewError(cell.ErrValue)
+	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
 		return cell.NewError(cell.ErrValue)
@@ -531,6 +571,9 @@ func (vm *VM) countIfsSingle(ranges []Value, crits []cell.CellValue) cell.CellVa
 }
 
 func (vm *VM) sumIfsSingle(values Value, ranges []Value, crits []cell.CellValue) cell.CellValue {
+	if unusableRangeArg(values) || anyUnusableRangeArg(ranges...) {
+		return cell.NewError(cell.ErrValue)
+	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
 		return cell.NewError(cell.ErrValue)
@@ -547,6 +590,9 @@ func (vm *VM) sumIfsSingle(values Value, ranges []Value, crits []cell.CellValue)
 }
 
 func (vm *VM) averageIfsSingle(values Value, ranges []Value, crits []cell.CellValue) cell.CellValue {
+	if unusableRangeArg(values) || anyUnusableRangeArg(ranges...) {
+		return cell.NewError(cell.ErrValue)
+	}
 	plan, height, width, ok := vm.criteriaPlanValues(ranges, crits)
 	if !ok {
 		return cell.NewError(cell.ErrValue)

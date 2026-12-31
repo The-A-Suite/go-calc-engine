@@ -77,6 +77,9 @@ type Value struct {
 	Ref    *RangeRect
 	Areas  []RangeRect
 	Span3D bool
+	// ExternalCache marks a value resolved from a closed workbook's
+	// external-link cache (see ExternalResult.FromCache).
+	ExternalCache bool
 }
 
 // VM executes compiled bytecode against a CellSource.
@@ -658,7 +661,7 @@ func (vm *VM) exec(start, end int) (Value, error) {
 					vm.push(Value{Val: cell.NewError(cell.ErrRef)})
 					break
 				}
-				vm.push(Value{Val: vm.externalResultValue(out)})
+				vm.push(Value{Val: vm.externalResultValue(out), ExternalCache: out.FromCache})
 
 			case OpAdd, OpSub, OpMul, OpDiv, OpPow:
 				top := len(vm.stack)

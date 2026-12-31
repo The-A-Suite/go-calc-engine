@@ -534,27 +534,57 @@ func loadExternalLinkCaches(wb *engine.Workbook, extras engine.PackageExtras) {
 			loaded = append(loaded, cache)
 		}
 	}
-	if len(loaded) == 0 {
-		return
-	}
 	// Formulas store external workbook references by their 1-based index in
 	// workbook.xml <externalReferences>; map those indices to the cached book
 	// names so [1]Sheet1!A1 resolves from the externalLink cache.
 	aliases := make(map[string]string)
+	var externalMarkers []string
 	for _, el := range extras.WorkbookElements {
 		if !strings.Contains(el, "<externalReferences") {
 			continue
 		}
 		for i, rid := range externalReferenceRIDs(el) {
-			if book := relBooks[rid]; book != "" {
-				aliases[strconv.Itoa(i+1)] = book
+			book := relBooks[rid]
+			if book == "" {
+				continue
 			}
+			aliases[strconv.Itoa(i+1)] = book
+			externalMarkers = append(externalMarkers, "["+strconv.Itoa(i+1)+"]", "["+strings.ToLower(book)+"]")
 		}
-		if len(aliases) > 0 {
+		if len(aliases) > 0 || len(externalMarkers) > 0 {
 			break
 		}
 	}
+	if len(externalMarkers) > 0 {
+		markOpaqueExternalTableRefs(wb, externalMarkers)
+	}
+	if len(loaded) == 0 {
+		return
+	}
 	wb.SetExternalRefResolver(newExternalCacheResolver(loaded, aliases))
+}
+
+// markOpaqueExternalTableRefs gives opaque formulas that use an external
+// structured (table) reference a cached #REF! value. The external-link cache
+// stores cells, not table definitions, so Excel cannot resolve
+// [1]!Table1[...] against a closed workbook and evaluates it to #REF!; the
+// engine leaves such formulas opaque because it cannot parse them, and would
+// otherwise keep whatever cached value the file happened to carry.
+func markOpaqueExternalTableRefs(wb *engine.Workbook, markers []string) {
+	snap := wb.PublishSnapshot()
+	for coord, id := range snap.OpaqueFormulas {
+		text := snap.In.Get(id)
+		if !strings.Contains(text, "]!") {
+			continue
+		}
+		lower := strings.ToLower(text)
+		for _, marker := range markers {
+			if strings.Contains(lower, marker) {
+				_ = wb.SetOpaqueFormula(coord, text, cell.NewError(cell.ErrRef))
+				break
+			}
+		}
+	}
 }
 
 // externalCacheResolver resolves external references from cached sheet data,
@@ -605,9 +635,9 @@ func (r *externalCacheResolver) ResolveExternalRef(book, sheet string, r1, c1, r
 	}
 	if r1 == r2 && c1 == c2 {
 		if spec, ok := cells[cell.MakeCoord(0, r1, c1)]; ok {
-			return formula.ExternalResult{Value: spec}, nil
+			return formula.ExternalResult{Value: spec, FromCache: true}, nil
 		}
-		return formula.ExternalResult{Value: formula.SpecEmpty()}, nil
+		return formula.ExternalResult{Value: formula.SpecEmpty(), FromCache: true}, nil
 	}
 	rows := uint64(r2-r1) + 1
 	cols := uint64(c2-c1) + 1
@@ -626,7 +656,7 @@ func (r *externalCacheResolver) ResolveExternalRef(book, sheet string, r1, c1, r
 			}
 		}
 	}
-	return formula.ExternalResult{Rows: out}, nil
+	return formula.ExternalResult{Rows: out, FromCache: true}, nil
 }
 
 func parseExternalCellSpec(t, raw, inline string) (formula.ValueSpec, bool) {

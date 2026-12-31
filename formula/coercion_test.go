@@ -41,6 +41,29 @@ func TestAggregateReferenceVsLiteralSemantics(t *testing.T) {
 	wantNum(t, run(t, in, src, `=COUNT("5")`), 1)
 }
 
+// Criteria functions return #VALUE! when a range argument is a bare error
+// value (an unresolvable external reference); a reference to a cell that holds
+// an error stays a reference and is treated as a regular non-matching cell.
+func TestCriteriaFunctionsErrorValueRange(t *testing.T) {
+	in := intern.New()
+	src := mapSource{
+		cell.MakeCoord(0, 0, 0): cell.NewError(cell.ErrRef),     // A1
+		cell.MakeCoord(0, 0, 1): cell.NewString(in.Intern("x")), // B1
+	}
+	wantErr(t, run(t, in, src, `=SUMIF(#REF!,1,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=SUMIF(#REF!,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=COUNTIF(#REF!,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=AVERAGEIF(#REF!,1,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=SUMIFS(1,#REF!,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=COUNTIFS(#REF!,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=AVERAGEIFS(1,#REF!,1)`), cell.ErrValue)
+	wantErr(t, run(t, in, src, `=COUNTBLANK(#REF!)`), cell.ErrValue)
+	wantNum(t, run(t, in, src, `=SUMIF(A1,1)`), 0)
+	wantNum(t, run(t, in, src, `=COUNTIF(A1,1)`), 0)
+	wantNum(t, run(t, in, src, `=SUMIF(A1,"x",A1)`), 0)
+	wantNum(t, run(t, in, src, `=SUMIF(A1:B1,"x",A1:B1)`), 0)
+}
+
 // Compact month+year tokens ("1-JAN2026" from DATEVALUE("1-JAN"&year)) are
 // accepted by Excel.
 func TestDateValueCompactMonthYear(t *testing.T) {
