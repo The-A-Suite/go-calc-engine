@@ -41,6 +41,7 @@ const (
 	OpMakeUnion       // A = area count (pops references; pushes a multi-area reference)
 	OpLoadRange3D     // A = 3D range index (pushes a multi-sheet reference)
 	OpLoadExternalRef // A = external reference index (pushes a host-resolved value)
+	OpLoadShapeRange  // A = shape-range index (reference used for geometry only)
 	OpHalt
 )
 
@@ -142,6 +143,7 @@ type Program struct {
 	Consts       []Const
 	Refs         []cell.Coord
 	Ranges       []RangeRect
+	ShapeRanges  []RangeRect // references used only for geometry (ROW/COLUMN/ROWS/COLUMNS)
 	Ranges3D     []Range3D
 	ExternalRefs []ExternalRef
 	Thunks       []ArgThunk

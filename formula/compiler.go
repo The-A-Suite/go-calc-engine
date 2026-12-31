@@ -370,7 +370,18 @@ func (c *compiler) compileCall(v *CallNode) error {
 	}
 	tail := c.tail
 	c.tail = false
+	shapeOnly := fn.Name == "ROW" || fn.Name == "COLUMN" || fn.Name == "ROWS" || fn.Name == "COLUMNS"
 	for i, arg := range v.Args {
+		if shapeOnly && i == 0 {
+			handled, err := c.compileShapeArg(arg)
+			if err != nil {
+				c.tail = tail
+				return err
+			}
+			if handled {
+				continue
+			}
+		}
 		if (i == 0 && fn.RefArg0) || (i == 1 && fn.RefArg1) {
 			if err := c.compileRefArg(arg); err != nil {
 				c.tail = tail
@@ -491,6 +502,38 @@ func (c *compiler) compileLambda(v *CallNode) error {
 	c.prog.Lambdas = append(c.prog.Lambdas, LambdaDef{Params: params, Body: sub.prog})
 	c.emit(OpMakeLambda, uint32(len(c.prog.Lambdas)-1), 0)
 	return nil
+}
+
+// compileShapeArg compiles a reference used only for its geometry (ROW, COLUMN,
+// ROWS, COLUMNS). Shape ranges are kept out of the value-precedent pool so a
+// formula like =COLUMNS($G6:G6) in G6 is not treated as a circular reference.
+func (c *compiler) compileShapeArg(n Node) (bool, error) {
+	switch v := n.(type) {
+	case *RefNode:
+		if v.ExtBook != "" || (v.HasSheetSpan && uint16(v.SheetEnd) != v.Coord.Sheet()) {
+			return false, nil
+		}
+		c.prog.ShapeRanges = append(c.prog.ShapeRanges, RangeRect{
+			Sheet: v.Coord.Sheet(),
+			R1:    v.Coord.Row(), C1: v.Coord.Col(),
+			R2: v.Coord.Row(), C2: v.Coord.Col(),
+		})
+		c.emit(OpLoadShapeRange, uint32(len(c.prog.ShapeRanges)-1), 0)
+		return true, nil
+	case *RangeNode:
+		if v.ExtBook != "" || v.From.Sheet() != v.To.Sheet() {
+			return false, nil
+		}
+		r1, r2, c1, c2 := rangeBounds(v)
+		c.prog.ShapeRanges = append(c.prog.ShapeRanges, RangeRect{
+			Sheet: v.From.Sheet(),
+			R1:    r1, C1: c1,
+			R2: r2, C2: c2,
+		})
+		c.emit(OpLoadShapeRange, uint32(len(c.prog.ShapeRanges)-1), 0)
+		return true, nil
+	}
+	return false, nil
 }
 
 // compileRefArg compiles a function's reference argument. A bare cell

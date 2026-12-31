@@ -41,6 +41,28 @@ func TestCircularReferencesFindsCycles(t *testing.T) {
 		t.Fatalf("second cycle = %+v, want [A2]", cycles[1])
 	}
 
+	// Geometry-only references (ROW/COLUMN/ROWS/COLUMNS) do not create value
+	// dependencies, so a self-overlapping geometry range is not circular.
+	wbGeom := New()
+	if err := wbGeom.SetFormula(cell.MakeCoord(0, 0, 0), "=COLUMNS(A1:A5)+ROW(A1)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := wbGeom.SetFormula(cell.MakeCoord(0, 0, 1), "=ROWS($B$1:B1)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := wbGeom.Calculate(); err != nil {
+		t.Fatalf("Calculate geometry: %v", err)
+	}
+	if cycles := wbGeom.CircularReferences(); len(cycles) != 0 {
+		t.Fatalf("geometry references reported as cycles: %+v", cycles)
+	}
+	if got := wbGeom.Get(cell.MakeCoord(0, 0, 0)); got.Type != cell.TypeNumber || got.Num != 2 {
+		t.Fatalf("A1 = %+v, want 2", got)
+	}
+	if got := wbGeom.Get(cell.MakeCoord(0, 0, 1)); got.Type != cell.TypeNumber || got.Num != 1 {
+		t.Fatalf("B1 = %+v, want 1", got)
+	}
+
 	// Breaking the cycle clears it from the report.
 	if err := wb.SetValue(at(0, 1), cell.NewNumber(5)); err != nil {
 		t.Fatal(err)

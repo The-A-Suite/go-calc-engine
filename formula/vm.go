@@ -628,6 +628,10 @@ func (vm *VM) exec(start, end int) (Value, error) {
 				rect := p.Ranges[ins.A]
 				vm.push(Value{Ref: &rect})
 
+			case OpLoadShapeRange:
+				rect := p.ShapeRanges[ins.A]
+				vm.push(Value{Ref: &rect})
+
 			case OpLoadRange3D:
 				rects := p.Ranges3D[ins.A].Rects()
 				if len(rects) == 1 {
