@@ -75,6 +75,27 @@ func (vm *VM) refArray(rect RangeRect) (*ArrayMatrix, cell.ErrorCode) {
 	return &ArrayMatrix{Rows: rows, Cols: cols, Data: data}, cell.ErrNone
 }
 
+// ReferenceArray materializes a reference result as a row-major array of its
+// cell values, for CSE array formulas whose body is a plain reference
+// ({=Sheet1!A1:C3}). Blank cells become 0, which is how Excel evaluates empty
+// cells in an array context. It reports false for a non-reference, a 3-D
+// reference, or a rectangle beyond the array working-set cap.
+func (vm *VM) ReferenceArray(v Value) (rows, cols int, data []cell.CellValue, ok bool) {
+	if v.Ref == nil || v.Span3D {
+		return 0, 0, nil, false
+	}
+	arr, ec := vm.refArray(*v.Ref)
+	if ec != cell.ErrNone {
+		return 0, 0, nil, false
+	}
+	for i, cv := range arr.Data {
+		if cv.Type == cell.TypeEmpty {
+			arr.Data[i] = cell.NewNumber(0)
+		}
+	}
+	return arr.Rows, arr.Cols, arr.Data, true
+}
+
 // liftArg converts a scalar, single-cell reference, array-backed value, or
 // multi-cell reference into a scalar-or-array operand. Multi-cell references
 // materialize into an ArrayMatrix for array lifting/broadcasting.

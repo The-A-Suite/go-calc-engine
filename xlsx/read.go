@@ -1366,18 +1366,19 @@ func (r workbookSheetResolver) SheetID(name string) (uint16, bool) {
 // xlsxFormulaSupported reports whether a formula compiles against the
 // workbook's current built-ins and defined names. Calls to unknown functions
 // are rejected here instead of being deferred so unsupported workbook formulas
-// keep their cached values as opaque formulas.
-func xlsxFormulaSupported(wb *engine.Workbook, sheet uint16, text string) bool {
+// keep their cached values as opaque formulas; unknownFunc reports that the
+// failure was an unknown function name, which Excel evaluates to #NAME?.
+func xlsxFormulaSupported(wb *engine.Workbook, sheet uint16, text string) (supported, unknownFunc bool) {
 	text = strings.TrimSpace(text)
 	if text == "" {
-		return false
+		return false, false
 	}
 	if !strings.HasPrefix(text, "=") {
 		text = "=" + text
 	}
 	node, err := formula.ParseWithSheets(text, sheet, workbookSheetResolver{sheets: wb.Sheets()})
 	if err != nil {
-		return false
+		return false, false
 	}
 	names := make(map[string]bool)
 	for _, n := range wb.Names() {
@@ -1386,7 +1387,10 @@ func xlsxFormulaSupported(wb *engine.Workbook, sheet uint16, text string) bool {
 	_, err = formula.CompileWithNames(node, func(n string) bool {
 		return names[strings.ToUpper(strings.TrimSpace(n))]
 	})
-	return err == nil
+	if err != nil {
+		return false, strings.Contains(err.Error(), "unknown function")
+	}
+	return true, false
 }
 
 // applySheetCell applies one streamed cell to the workbook.
@@ -1425,7 +1429,8 @@ func applySheetCell(wb *engine.Workbook, sheet uint16, c xmlCell, shared, shared
 			}
 		}
 		if text != "" {
-			if xlsxFormulaSupported(wb, sheet, text) {
+			supported, unknownFunc := xlsxFormulaSupported(wb, sheet, text)
+			if supported {
 				if isArrayFormula(c.F) {
 					if dynamicAnchors[coord] {
 						if err := wb.SetFormula(coord, text); err == nil {
@@ -1446,6 +1451,10 @@ func applySheetCell(wb *engine.Workbook, sheet uint16, c xmlCell, shared, shared
 			cached := cell.NewEmpty()
 			if v, ok := cellValueOf(wb, c, shared); ok {
 				cached = v
+			} else if unknownFunc {
+				// Excel evaluates a call to an unknown function to #NAME?, so
+				// a cell without a cached value reads as that error.
+				cached = cell.NewError(cell.ErrName)
 			}
 			if err := wb.SetOpaqueFormula(coord, text, cached); err == nil {
 				return nil

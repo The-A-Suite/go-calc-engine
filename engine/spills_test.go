@@ -236,6 +236,29 @@ func TestCSEArrayFormula(t *testing.T) {
 	}
 }
 
+func TestCSEArrayReferenceBody(t *testing.T) {
+	wb := New()
+	mustSetValue(t, wb, at(0, 3), cell.NewNumber(7))
+	mustSetValue(t, wb, at(1, 3), cell.NewNumber(8))
+	// A CSE array whose body is a plain reference materializes the referenced
+	// rectangle instead of collapsing to a scalar: {=D1:D2} fills both cells.
+	if err := wb.SetArrayFormula(at(0, 0), "=D1:D2", 2, 1); err != nil {
+		t.Fatalf("SetArrayFormula: %v", err)
+	}
+	// A referenced blank contributes 0, and a result larger than the footprint
+	// is clipped to the footprint rather than filled with #N/A.
+	if err := wb.SetArrayFormula(at(0, 1), "=D1:E2", 2, 1); err != nil {
+		t.Fatalf("SetArrayFormula truncate: %v", err)
+	}
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatalf("Calculate: %v", err)
+	}
+	wantNumber(t, wb, at(0, 0), 7)
+	wantNumber(t, wb, at(1, 0), 8)
+	wantNumber(t, wb, at(0, 1), 7)
+	wantNumber(t, wb, at(1, 1), 8)
+}
+
 func TestSpillRefOnFootprintRange(t *testing.T) {
 	wb := New()
 	mustSetFormula(t, wb, at(0, 0), "=SEQUENCE(3,2)")

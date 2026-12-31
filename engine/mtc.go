@@ -234,6 +234,22 @@ type stagedResult struct {
 	data    []cell.CellValue
 }
 
+// stageResultFor stages a formula result for a specific anchor cell. Plain
+// formulas scalarize a reference result (implicit intersection), while a CSE
+// array anchor materializes the whole referenced rectangle, matching Excel's
+// {=Sheet1!A1:C3} behaviour.
+func (wb *Workbook) stageResultFor(vm *formula.VM, anchor cell.Coord, raw formula.Value) stagedResult {
+	if raw.Ref == nil {
+		return stageResult(vm, raw)
+	}
+	if _, cse := wb.arrayRects[anchor]; cse {
+		if rows, cols, data, ok := vm.ReferenceArray(raw); ok {
+			return stagedResult{isArray: true, rows: rows, cols: cols, data: data}
+		}
+	}
+	return stagedResult{scalar: vm.Resolve(raw)}
+}
+
 func stageResult(vm *formula.VM, raw formula.Value) stagedResult {
 	if raw.Ref != nil {
 		return stagedResult{scalar: vm.Resolve(raw)}
@@ -635,7 +651,7 @@ func (wb *Workbook) evalLayerLocked(ctx context.Context, layer []cell.Coord, pro
 			}
 			acct.noteEval(c, mainVM.LookupCacheHits())
 			mainVM.ResetLookupCacheHits()
-			staged := stageResult(mainVM, raw)
+			staged := wb.stageResultFor(mainVM, c, raw)
 			wb.canonicalizeStagedLocked(&staged, mainVM.LocalStrings())
 			mainVM.ResetLocalStrings()
 			wb.applyStagedLocked(c, staged)
@@ -725,18 +741,7 @@ func (wb *Workbook) evalLayerLocked(ctx context.Context, layer []cell.Coord, pro
 					if ls := vm.LocalStrings(); len(ls) > 0 {
 						local = append([]string(nil), ls...)
 					}
-					var staged stagedResult
-					switch {
-					case raw.Ref != nil:
-						staged = stagedResult{scalar: vm.Resolve(raw)}
-					case raw.Val.Type == cell.TypeArray || raw.Val.Type == cell.TypeReference ||
-						raw.Val.Type == cell.TypeLambda || raw.Val.Type == cell.TypeEntity:
-						staged = stageResult(vm, raw)
-					case raw.Val.Type == cell.TypeOmitted:
-						staged = stagedResult{scalar: cell.NewEmpty()}
-					default:
-						staged = stagedResult{scalar: raw.Val}
-					}
+					staged := wb.stageResultFor(vm, c, raw)
 					trackDynamic := nextRanges != nil && (len(deps) > 0 || progs[idx].Dynamic || wb.hasDynamicDepsLocked(c))
 					if !staged.isArray && !trackDynamic && len(local) == 0 && len(hints) == 0 {
 						vals[idx] = staged.scalar
