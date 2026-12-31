@@ -147,7 +147,7 @@ func builtinXMatch(vm *VM, args []Value) cell.CellValue {
 		if matchMode == 2 {
 			eq, _, hasErr = lookupEqual(lookup, vals[i], vm.resolve)
 		} else {
-			eq, _, hasErr = cell.Equal(lookup, vals[i], vm.resolve)
+			eq, _, hasErr = lookupEqualLiteral(lookup, vals[i], vm.resolve)
 		}
 		return !hasErr && eq
 	}
@@ -167,7 +167,7 @@ func builtinXMatch(vm *VM, args []Value) cell.CellValue {
 	if matchMode == -1 || matchMode == 1 {
 		best := -1
 		for i, v := range vals {
-			if v.Type == cell.TypeError {
+			if v.Type == cell.TypeError || v.Type == cell.TypeEmpty {
 				continue
 			}
 			cmp, _, hasErr := cell.Compare(v, lookup, vm.resolve)

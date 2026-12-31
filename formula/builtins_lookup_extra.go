@@ -4,7 +4,7 @@ import "github.com/The-A-Suite/go-calc-engine/cell"
 
 // builtinHLookup implements HLOOKUP(lookup, table, row_index, [range_lookup]).
 func builtinHLookup(vm *VM, args []Value) cell.CellValue {
-	lookup := vm.scalar(args[0])
+	lookup := normalizeLookupKey(vm.scalar(args[0]))
 	if lookup.Type == cell.TypeError {
 		return lookup
 	}
@@ -71,6 +71,9 @@ func builtinHLookup(vm *VM, args []Value) cell.CellValue {
 		key := vm.src.CellAt(cell.MakeCoord(rect.Sheet, rect.R1, rect.C1+uint32(i)))
 		if key.Type == cell.TypeError {
 			return key
+		}
+		if key.Type == cell.TypeEmpty {
+			continue
 		}
 		cmp, ev, hasErr := cell.Compare(key, lookup, vm.resolve)
 		if hasErr {
@@ -142,7 +145,7 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 		if matchMode == 2 {
 			eq, _, hasErr = lookupEqual(lookup, lookupVals[i], vm.resolve)
 		} else {
-			eq, _, hasErr = cell.Equal(lookup, lookupVals[i], vm.resolve)
+			eq, _, hasErr = lookupEqualLiteral(lookup, lookupVals[i], vm.resolve)
 		}
 		return !hasErr && eq
 	}
@@ -177,7 +180,7 @@ func builtinXLookup(vm *VM, args []Value) cell.CellValue {
 	if matchMode == -1 || matchMode == 1 {
 		best := -1
 		for i, v := range lookupVals {
-			if v.Type == cell.TypeError {
+			if v.Type == cell.TypeError || v.Type == cell.TypeEmpty {
 				continue
 			}
 			cmp, _, hasErr := cell.Compare(v, lookup, vm.resolve)

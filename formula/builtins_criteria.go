@@ -50,7 +50,9 @@ func parseCriteria(v cell.CellValue, res cell.StringResolver) criteria {
 	case cell.TypeError:
 		return criteria{op: critEq, kind: critErrorKind, err: v.Err}
 	case cell.TypeEmpty:
-		return criteria{op: critEq, kind: critEmptyKind}
+		// A blank criteria cell behaves like the criterion 0 (Excel matches
+		// numeric zeros, not blank or empty-text cells).
+		return criteria{op: critEq, kind: critNumberKind, num: 0}
 	case cell.TypeString:
 		return parseCriteriaText(res(v.Handle))
 	}

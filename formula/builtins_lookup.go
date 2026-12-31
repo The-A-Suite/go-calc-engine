@@ -17,8 +17,13 @@ func (vm *VM) intArg(v Value) (int, *cell.CellValue) {
 }
 
 // lookupEqual compares a lookup key to an array element. Text lookups support
-// Excel wildcards; everything else follows the equality rules.
+// Excel wildcards; everything else follows the equality rules, except that a
+// blank cell only matches a blank lookup value (never 0, "" or FALSE), which
+// is how Excel lookup functions treat empty cells.
 func lookupEqual(lookup, v cell.CellValue, res cell.StringResolver) (bool, cell.CellValue, bool) {
+	if lookup.Type == cell.TypeEmpty || v.Type == cell.TypeEmpty {
+		return lookup.Type == cell.TypeEmpty && v.Type == cell.TypeEmpty, cell.CellValue{}, false
+	}
 	if lookup.Type == cell.TypeString && v.Type == cell.TypeString {
 		pat := res(lookup.Handle)
 		if containsWildcard(pat) || strings.IndexByte(pat, '~') >= 0 {
@@ -26,6 +31,25 @@ func lookupEqual(lookup, v cell.CellValue, res cell.StringResolver) (bool, cell.
 		}
 	}
 	return cell.Equal(lookup, v, res)
+}
+
+// lookupEqualLiteral is lookupEqual without wildcard expansion, for exact
+// XLOOKUP/XMATCH matching where "*" and "?" are ordinary characters.
+func lookupEqualLiteral(lookup, v cell.CellValue, res cell.StringResolver) (bool, cell.CellValue, bool) {
+	if lookup.Type == cell.TypeEmpty || v.Type == cell.TypeEmpty {
+		return lookup.Type == cell.TypeEmpty && v.Type == cell.TypeEmpty, cell.CellValue{}, false
+	}
+	return cell.Equal(lookup, v, res)
+}
+
+// normalizeLookupKey coerces a blank lookup value to 0 for the classic lookup
+// functions (MATCH/VLOOKUP/HLOOKUP/LOOKUP): Excel matches a blank lookup value
+// against numeric 0, but not against blank cells or empty text.
+func normalizeLookupKey(lookup cell.CellValue) cell.CellValue {
+	if lookup.Type == cell.TypeEmpty {
+		return cell.NewNumber(0)
+	}
+	return lookup
 }
 
 // rectValues materializes a single-row or single-column reference. It returns
@@ -67,7 +91,7 @@ func (vm *VM) rectValues(v Value) ([]cell.CellValue, bool) {
 // builtinMatch implements MATCH(lookup, array, [match_type]) for exact and
 // approximate ascending/descending searches.
 func builtinMatch(vm *VM, args []Value) cell.CellValue {
-	lookup := vm.scalar(args[0])
+	lookup := normalizeLookupKey(vm.scalar(args[0]))
 	if lookup.Type == cell.TypeError {
 		return lookup
 	}
@@ -124,6 +148,9 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 		if v.Type == cell.TypeError {
 			return v
 		}
+		if v.Type == cell.TypeEmpty {
+			continue
+		}
 		cmp, ev, hasErr := cell.Compare(v, lookup, vm.resolve)
 		if hasErr {
 			return ev
@@ -143,7 +170,7 @@ func builtinMatch(vm *VM, args []Value) cell.CellValue {
 // builtinVLookup implements VLOOKUP(lookup, table, col_index, [range_lookup]).
 // Approximate mode assumes the first column is sorted ascending, as Excel does.
 func builtinVLookup(vm *VM, args []Value) cell.CellValue {
-	lookup := vm.scalar(args[0])
+	lookup := normalizeLookupKey(vm.scalar(args[0]))
 	if lookup.Type == cell.TypeError {
 		return lookup
 	}
@@ -212,6 +239,9 @@ func builtinVLookup(vm *VM, args []Value) cell.CellValue {
 		if key.Type == cell.TypeError {
 			return key
 		}
+		if key.Type == cell.TypeEmpty {
+			continue
+		}
 		cmp, ev, hasErr := cell.Compare(key, lookup, vm.resolve)
 		if hasErr {
 			return ev
@@ -256,7 +286,7 @@ func lookupVector(vm *VM, v Value) ([]cell.CellValue, bool) {
 // builtinLookup implements LOOKUP(value, lookup_vector, [result_vector]) and
 // the array form LOOKUP(value, array) using approximate ascending matching.
 func builtinLookup(vm *VM, args []Value) cell.CellValue {
-	key := vm.scalar(args[0])
+	key := normalizeLookupKey(vm.scalar(args[0]))
 	if key.Type == cell.TypeError {
 		return key
 	}
