@@ -77,6 +77,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | 16×16 tile storage compaction (large-workbook memory) | `1.27.0` |
 | Shared snapshot formula maps + CELL-gated style dirtying (fast style edits on large formula sheets) | `1.27.1` |
 | Sparse delta undo for `PasteSpecial` (redo re-applies paste) | `1.27.2` |
+| First-class column formulas (`ColumnFormula` model, `xl/asheet-column-formulas.json`) + parser-level `CELL!`/`COL!` syntax | `1.27.3` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.
