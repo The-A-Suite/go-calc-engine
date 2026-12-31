@@ -107,6 +107,7 @@ type Snapshot struct {
 	Reports               []ReportSpec
 	MaxJoinRows           int
 	Tables                []Table
+	ColumnFormulas        []ColumnFormula
 	ColumnarTables        []*columnar.Table
 	Pivots                []PivotTable
 	Date1904              bool
@@ -225,130 +226,132 @@ func (s *Snapshot) SpillRange(c cell.Coord) (formula.RangeRect, bool) {
 
 // Workbook is a mutable workbook state that publishes immutable snapshots.
 type Workbook struct {
-	mu                   sync.Mutex
-	tiles                map[storage.TileKey]*storage.Tile
-	shared               map[storage.TileKey]bool // tiles referenced by the published snapshot
-	tileGen              uint64                   // bumped when a tile map entry is replaced or the map is swapped
-	writeTileKey         storage.TileKey          // last writable tile cache (guarded by writeTileGen)
-	writeTile            *storage.Tile
-	writeTileGen         uint64
-	formulas             map[cell.Coord]uint32        // cell -> interned formula text
-	opaqueFormulas       map[cell.Coord]uint32        // unsupported formulas preserved verbatim
-	richText             map[cell.Coord][]byte        // cell -> raw rich-text run XML
-	cellStyles           map[cell.Coord]uint32        // cell -> style index (0 = default)
-	colStyles            map[uint16]map[uint32]uint32 // sheet -> column -> default style index
-	rowStyles            map[uint16]map[uint32]uint32 // sheet -> row -> default style index
-	sheetMeta            map[uint16]SheetMeta         // per-sheet layout metadata
-	names                map[string]*nameEntry        // defined names, keyed by scope+name
-	nameProgs            sync.Map                     // nameProgKey -> per-sheet compiled workbook-name programs
-	namedFuncs           map[string]NamedFunction     // named-function metadata keyed by uppercase name
-	validations          map[uint32]DataValidation
-	validationMode       DataValidationMode
-	validationIssues     map[cell.Coord][]DataValidationIssue
-	conditionalFormats   map[uint32]ConditionalFormat
-	protectedRanges      map[uint32]ProtectedRange
-	filterViews          map[uint32]FilterView
-	autoFilters          map[uint32]AutoFilter
-	sortStates           map[sortStateKey]SortState
-	comments             map[cell.Coord]Comment
-	threadedComments     map[string]ThreadedComment
-	hyperlinks           map[cell.Coord]Hyperlink
-	charts               map[string]Chart
-	renderHints          map[cell.Coord]RenderHint
-	externalResolver     formula.ExternalResolver
-	externalRefResolver  formula.ExternalRefResolver
-	externalBookCaches   map[string]*ExternalBookCache
-	phoneticResolver     formula.PhoneticResolver
-	actor                string
-	relationships        map[string]Relationship
-	joins                map[string]JoinSpec
-	reports              map[string]ReportSpec
-	tables               map[string]Table           // tables, keyed by lowercase name
-	columnarTables       map[string]*columnar.Table // named columnar analytics tables, keyed by lowercase name
-	pivots               map[string]PivotTable      // pivot table models, keyed by lowercase name
-	stylesXML            []byte                     // imported xl/styles.xml, preserved verbatim
-	styleFormats         []string                   // style index -> number-format code
-	styleSpecs           map[uint32]CellStyleSpec
-	baseStyleSpecs       map[uint32]CellStyleSpec
-	importedStyles       *importedStyleCache // parsed imported styles; nil when invalidated
-	namedStyles          []NamedCellStyle
-	namedStylesModeled   bool
-	theme                Theme // imported workbook theme color scheme
-	sheets               []Sheet
-	in                   *intern.Interner
-	programs             map[progKey]*formula.Program // (formula text, sheet) -> compiled program
-	pubFormulas          map[cell.Coord]uint32        // shared snapshot formula map (rebuilt when formulas change)
-	pubAggregates        map[cell.Coord]formula.AggregateSet
-	pubFormulasValid     bool
-	styleMetaKnown       bool
-	styleMetaAny         bool
-	inputLocale          format.InputLocale
-	date1904             bool
-	clock                func() time.Time
-	randomSeed           uint64
-	randomEntropy        bool
-	rngSalt              uint64
-	epoch                uint64
-	spills               map[cell.Coord]*spillRecord
-	spillBlockers        map[cell.Coord]cell.Coord
-	arrayRects           map[cell.Coord]formula.RangeRect // CSE array-formula footprints
-	segments             map[storage.ColumnKey][]*storage.ColumnSegment
-	segShared            map[*storage.ColumnSegment]bool
-	segDirtyCols         map[storage.ColumnKey]struct{}
-	segGen               uint64
-	segCacheKey          storage.ColumnKey
-	segCacheList         []*storage.ColumnSegment
-	segCacheGen          uint64
-	segCacheOK           bool
-	segWriteKey          storage.ColumnKey
-	segWriteSeg          *storage.ColumnSegment
-	segWriteGen          uint64
-	segWriteOK           bool
-	initialValsBuf       []cell.CellValue
-	durable              *storage.DurableSlab
-	spillSlabHandles     map[storage.Handle]struct{}
-	dataTables           map[cell.Coord]DataTable // what-if data tables keyed by corner formula
-	scenarios            map[string]Scenario      // named what-if scenario inputs
-	iterate              bool
-	iterateCount         int
-	iterateDelta         float64
-	maxCalcPasses        int
-	maxJoinRows          int
-	workers              int
-	dynamicDeps          map[cell.Coord][]formula.RangeRect // cached per-formula dynamic reference targets
-	graphDirty           bool
-	volatileKnown        bool
-	volatileFlag         bool
-	staticAdjCache       map[cell.Coord][]cell.Coord
-	nodesCache           []cell.Coord
-	formulaCols          []colCount
-	formulaRangeIdx      *formulaRangeIndex
-	staticSchedule       []passTask
-	staticMaxSCC         int
-	stats                EngineStats
-	dirtyCells           map[cell.Coord]struct{}
-	dirtyFormulas        map[cell.Coord]struct{}
-	dirtyAll             bool
-	depIndex             *depIndex
-	closureQueueBuf      []uint32
-	calcMode             CalcMode
-	referenceStyle       ReferenceStyle
-	batchDepth           int
-	precisionAsDisplayed bool
-	structureProtected   bool
-	structureHash        PasswordHash
-	lockWindows          bool
-	lockRevision         bool
-	fileName             string
-	tablesDirty          bool
-	undoLimit            int
-	undoGroups           []undoGroup
-	snap                 atomic.Pointer[Snapshot]
-	snaps                []weak.Pointer[Snapshot]
-	undoEnabled          bool
-	undoStack            []EditCommand
-	redoStack            []EditCommand
-	extras               PackageExtras
+	mu                    sync.Mutex
+	tiles                 map[storage.TileKey]*storage.Tile
+	shared                map[storage.TileKey]bool // tiles referenced by the published snapshot
+	tileGen               uint64                   // bumped when a tile map entry is replaced or the map is swapped
+	writeTileKey          storage.TileKey          // last writable tile cache (guarded by writeTileGen)
+	writeTile             *storage.Tile
+	writeTileGen          uint64
+	formulas              map[cell.Coord]uint32        // cell -> interned formula text
+	opaqueFormulas        map[cell.Coord]uint32        // unsupported formulas preserved verbatim
+	richText              map[cell.Coord][]byte        // cell -> raw rich-text run XML
+	cellStyles            map[cell.Coord]uint32        // cell -> style index (0 = default)
+	colStyles             map[uint16]map[uint32]uint32 // sheet -> column -> default style index
+	rowStyles             map[uint16]map[uint32]uint32 // sheet -> row -> default style index
+	sheetMeta             map[uint16]SheetMeta         // per-sheet layout metadata
+	names                 map[string]*nameEntry        // defined names, keyed by scope+name
+	nameProgs             sync.Map                     // nameProgKey -> per-sheet compiled workbook-name programs
+	namedFuncs            map[string]NamedFunction     // named-function metadata keyed by uppercase name
+	validations           map[uint32]DataValidation
+	validationMode        DataValidationMode
+	validationIssues      map[cell.Coord][]DataValidationIssue
+	conditionalFormats    map[uint32]ConditionalFormat
+	protectedRanges       map[uint32]ProtectedRange
+	filterViews           map[uint32]FilterView
+	autoFilters           map[uint32]AutoFilter
+	sortStates            map[sortStateKey]SortState
+	comments              map[cell.Coord]Comment
+	threadedComments      map[string]ThreadedComment
+	hyperlinks            map[cell.Coord]Hyperlink
+	charts                map[string]Chart
+	renderHints           map[cell.Coord]RenderHint
+	externalResolver      formula.ExternalResolver
+	externalRefResolver   formula.ExternalRefResolver
+	externalBookCaches    map[string]*ExternalBookCache
+	phoneticResolver      formula.PhoneticResolver
+	actor                 string
+	relationships         map[string]Relationship
+	joins                 map[string]JoinSpec
+	reports               map[string]ReportSpec
+	tables                map[string]Table                    // tables, keyed by lowercase name
+	columnFormulas        map[uint16]map[uint32]ColumnFormula // worksheet column formula rules
+	syncingColumnFormulas bool
+	columnarTables        map[string]*columnar.Table // named columnar analytics tables, keyed by lowercase name
+	pivots                map[string]PivotTable      // pivot table models, keyed by lowercase name
+	stylesXML             []byte                     // imported xl/styles.xml, preserved verbatim
+	styleFormats          []string                   // style index -> number-format code
+	styleSpecs            map[uint32]CellStyleSpec
+	baseStyleSpecs        map[uint32]CellStyleSpec
+	importedStyles        *importedStyleCache // parsed imported styles; nil when invalidated
+	namedStyles           []NamedCellStyle
+	namedStylesModeled    bool
+	theme                 Theme // imported workbook theme color scheme
+	sheets                []Sheet
+	in                    *intern.Interner
+	programs              map[progKey]*formula.Program // (formula text, sheet) -> compiled program
+	pubFormulas           map[cell.Coord]uint32        // shared snapshot formula map (rebuilt when formulas change)
+	pubAggregates         map[cell.Coord]formula.AggregateSet
+	pubFormulasValid      bool
+	styleMetaKnown        bool
+	styleMetaAny          bool
+	inputLocale           format.InputLocale
+	date1904              bool
+	clock                 func() time.Time
+	randomSeed            uint64
+	randomEntropy         bool
+	rngSalt               uint64
+	epoch                 uint64
+	spills                map[cell.Coord]*spillRecord
+	spillBlockers         map[cell.Coord]cell.Coord
+	arrayRects            map[cell.Coord]formula.RangeRect // CSE array-formula footprints
+	segments              map[storage.ColumnKey][]*storage.ColumnSegment
+	segShared             map[*storage.ColumnSegment]bool
+	segDirtyCols          map[storage.ColumnKey]struct{}
+	segGen                uint64
+	segCacheKey           storage.ColumnKey
+	segCacheList          []*storage.ColumnSegment
+	segCacheGen           uint64
+	segCacheOK            bool
+	segWriteKey           storage.ColumnKey
+	segWriteSeg           *storage.ColumnSegment
+	segWriteGen           uint64
+	segWriteOK            bool
+	initialValsBuf        []cell.CellValue
+	durable               *storage.DurableSlab
+	spillSlabHandles      map[storage.Handle]struct{}
+	dataTables            map[cell.Coord]DataTable // what-if data tables keyed by corner formula
+	scenarios             map[string]Scenario      // named what-if scenario inputs
+	iterate               bool
+	iterateCount          int
+	iterateDelta          float64
+	maxCalcPasses         int
+	maxJoinRows           int
+	workers               int
+	dynamicDeps           map[cell.Coord][]formula.RangeRect // cached per-formula dynamic reference targets
+	graphDirty            bool
+	volatileKnown         bool
+	volatileFlag          bool
+	staticAdjCache        map[cell.Coord][]cell.Coord
+	nodesCache            []cell.Coord
+	formulaCols           []colCount
+	formulaRangeIdx       *formulaRangeIndex
+	staticSchedule        []passTask
+	staticMaxSCC          int
+	stats                 EngineStats
+	dirtyCells            map[cell.Coord]struct{}
+	dirtyFormulas         map[cell.Coord]struct{}
+	dirtyAll              bool
+	depIndex              *depIndex
+	closureQueueBuf       []uint32
+	calcMode              CalcMode
+	referenceStyle        ReferenceStyle
+	batchDepth            int
+	precisionAsDisplayed  bool
+	structureProtected    bool
+	structureHash         PasswordHash
+	lockWindows           bool
+	lockRevision          bool
+	fileName              string
+	tablesDirty           bool
+	undoLimit             int
+	undoGroups            []undoGroup
+	snap                  atomic.Pointer[Snapshot]
+	snaps                 []weak.Pointer[Snapshot]
+	undoEnabled           bool
+	undoStack             []EditCommand
+	redoStack             []EditCommand
+	extras                PackageExtras
 }
 
 // spillRecord tracks the rectangle claimed by a dynamic-array formula anchor
@@ -410,6 +413,7 @@ func NewBlank() *Workbook {
 		joins:              make(map[string]JoinSpec),
 		reports:            make(map[string]ReportSpec),
 		tables:             make(map[string]Table),
+		columnFormulas:     make(map[uint16]map[uint32]ColumnFormula),
 		columnarTables:     make(map[string]*columnar.Table),
 		pivots:             make(map[string]PivotTable),
 		spills:             make(map[cell.Coord]*spillRecord),
@@ -709,10 +713,10 @@ func (wb *Workbook) SetValue(c cell.Coord, v cell.CellValue) error {
 	if verr != nil {
 		return verr
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	wb.setValueLocked(c, v)
 	wb.applyValidationIssuesLocked(c, issues)
-	wb.commitCellEditLocked("SetValue", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetValue", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 
@@ -841,12 +845,15 @@ func (wb *Workbook) SetFormula(c cell.Coord, text string) error {
 			return verr
 		}
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	if err := wb.setFormulaLocked(c, text); err != nil {
+		if full && preFull != nil {
+			wb.restoreStateLocked(preFull)
+		}
 		return err
 	}
 	wb.applyValidationIssuesLocked(c, issues)
-	wb.commitCellEditLocked("SetFormula", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetFormula", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 
@@ -874,12 +881,15 @@ func (wb *Workbook) SetLocalizedFormula(c cell.Coord, text string) error {
 			return verr
 		}
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	if err := wb.setFormulaLocked(c, canonical); err != nil {
+		if full && preFull != nil {
+			wb.restoreStateLocked(preFull)
+		}
 		return err
 	}
 	wb.applyValidationIssuesLocked(c, issues)
-	wb.commitCellEditLocked("SetLocalizedFormula", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetLocalizedFormula", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 
@@ -921,6 +931,11 @@ func (wb *Workbook) ensureProgramLocked(c cell.Coord, id uint32) {
 }
 
 func (wb *Workbook) setFormulaLocked(c cell.Coord, text string) error {
+	expanded, err := formula.ExpandColumnRefs(text, c.Sheet(), c.Row(), c.Col(), wb.sheetResolverLocked())
+	if err != nil {
+		return err
+	}
+	text = expanded
 	node, err := formula.ParseWithSheets(text, c.Sheet(), wb.sheetResolverLocked())
 	if err != nil {
 		return err
@@ -972,12 +987,15 @@ func (wb *Workbook) SetOpaqueFormula(c cell.Coord, text string, cached cell.Cell
 	if verr != nil {
 		return verr
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	if err := wb.setOpaqueFormulaLocked(c, text, cached); err != nil {
+		if full && preFull != nil {
+			wb.restoreStateLocked(preFull)
+		}
 		return err
 	}
 	wb.applyValidationIssuesLocked(c, issues)
-	wb.commitCellEditLocked("SetOpaqueFormula", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetOpaqueFormula", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 
@@ -1115,8 +1133,11 @@ func (wb *Workbook) SetArrayFormula(c cell.Coord, text string, rows, cols int) e
 		wb.commitFullEditLocked("SetArrayFormula", pre)
 		return nil
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	if err := wb.setFormulaLocked(c, text); err != nil {
+		if full && preFull != nil {
+			wb.restoreStateLocked(preFull)
+		}
 		return err
 	}
 	wb.arrayRects[c] = formula.RangeRect{
@@ -1125,7 +1146,7 @@ func (wb *Workbook) SetArrayFormula(c cell.Coord, text string, rows, cols int) e
 		R2: uint32(r2), C2: uint32(c2),
 	}
 	wb.markAllDirtyLocked()
-	wb.commitCellEditLocked("SetArrayFormula", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetArrayFormula", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 
@@ -1290,6 +1311,7 @@ func (wb *Workbook) publishLocked() *Snapshot {
 		Reports:               wb.reportsListLocked(),
 		MaxJoinRows:           wb.joinRowLimitLocked(),
 		Tables:                wb.tablesListLocked(),
+		ColumnFormulas:        wb.columnFormulasListLocked(),
 		ColumnarTables:        wb.columnarTablesListLocked(),
 		Pivots:                wb.pivotsListLocked(),
 		Date1904:              wb.date1904,

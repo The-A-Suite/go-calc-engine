@@ -67,12 +67,15 @@ func (wb *Workbook) SetR1C1Formula(c cell.Coord, text string) error {
 			return verr
 		}
 	}
-	pre := wb.beginCellEditLocked(c)
+	full, preFull, pre := wb.beginFormulaAwareEditLocked(c.Sheet(), c)
 	if err := wb.setFormulaLocked(c, canonical); err != nil {
+		if full && preFull != nil {
+			wb.restoreStateLocked(preFull)
+		}
 		return err
 	}
 	wb.applyValidationIssuesLocked(c, issues)
-	wb.commitCellEditLocked("SetR1C1Formula", []cell.Coord{c}, pre)
+	wb.commitFormulaAwareEditLocked("SetR1C1Formula", full, preFull, []cell.Coord{c}, pre)
 	return nil
 }
 

@@ -126,6 +126,9 @@ func (wb *Workbook) reshapeLocked(name string, sheet uint16, axis formula.Axis, 
 	if err := wb.rewriteTableCalculatedColumnsLocked(sheet, axis, at, count, insert, oldResolver, removedTables, removedColumns); err != nil {
 		return rollback(err)
 	}
+	if err := wb.rewriteColumnFormulasLocked(sheet, axis, at, count, insert, oldResolver); err != nil {
+		return rollback(err)
+	}
 	if err := wb.transformSheetDataLocked(sheet, axis, at, count, insert); err != nil {
 		return rollback(err)
 	}
@@ -1363,6 +1366,9 @@ func (wb *Workbook) DeleteSheet(sheet uint16) error {
 		newNames[key] = &nameEntry{def: def, key: key, contextSheet: ctx, opaque: e.opaque}
 	}
 	wb.names = newNames
+	if err := wb.rewriteColumnFormulasDeleteSheetLocked(sheet, oldResolver); err != nil {
+		return rollback(err)
+	}
 
 	// Cell styles.
 	newStyles := make(map[cell.Coord]uint32, len(wb.cellStyles))

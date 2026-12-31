@@ -72,6 +72,7 @@ type wbState struct {
 	joins                map[string]JoinSpec
 	reports              map[string]ReportSpec
 	tables               map[string]Table
+	columnFormulas       map[uint16]map[uint32]ColumnFormula
 	columnarTables       map[string]*columnar.Table
 	pivots               map[string]PivotTable
 	stylesXML            []byte
@@ -289,6 +290,7 @@ func (wb *Workbook) captureStateLocked() *wbState {
 		joins:                joins,
 		reports:              reports,
 		tables:               tables,
+		columnFormulas:       cloneColumnFormulas(wb.columnFormulas),
 		columnarTables:       columnarTables,
 		pivots:               pivots,
 		stylesXML:            wb.stylesXML,
@@ -466,6 +468,10 @@ func (wb *Workbook) restoreStateLocked(st *wbState) {
 		tables[k] = v.clone()
 	}
 	wb.tables = tables
+	wb.columnFormulas = cloneColumnFormulas(st.columnFormulas)
+	if wb.columnFormulas == nil {
+		wb.columnFormulas = make(map[uint16]map[uint32]ColumnFormula)
+	}
 	columnarTables := make(map[string]*columnar.Table, len(st.columnarTables))
 	for k, v := range st.columnarTables {
 		columnarTables[k] = v
@@ -1096,6 +1102,9 @@ func (wb *Workbook) beginFullEditLocked() *wbState {
 }
 
 func (wb *Workbook) commitFullEditLocked(name string, pre *wbState) {
+	if len(wb.columnFormulas) > 0 {
+		wb.syncColumnFormulasLocked()
+	}
 	if pre != nil && wb.undoEnabled {
 		post := wb.captureStateLocked()
 		cmd := EditCommand{
@@ -1222,6 +1231,9 @@ func (wb *Workbook) EndUndoGroup() bool {
 	}
 	if !wb.undoEnabled || g.pre == nil {
 		return false
+	}
+	if len(wb.columnFormulas) > 0 {
+		wb.syncColumnFormulasLocked()
 	}
 	post := wb.captureStateLocked()
 	cmd := EditCommand{

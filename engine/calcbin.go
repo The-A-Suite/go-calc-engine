@@ -965,6 +965,7 @@ func UnmarshalCalcBin(data []byte) (*Workbook, error) {
 	for _, dt := range payload.DataTables {
 		wb.dataTables[dt.Formula] = dt.clone()
 	}
+	wb.loadColumnFormulasFromExtrasLocked()
 	if err := wb.recompileProgramsLocked(); err != nil {
 		return nil, err
 	}

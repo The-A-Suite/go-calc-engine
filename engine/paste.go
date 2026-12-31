@@ -279,6 +279,20 @@ func (wb *Workbook) ClearContents(sheet uint16, r1, c1, r2, c2 uint32) error {
 	if len(anchors) == 0 {
 		return nil
 	}
+	if wb.sheetHasColumnFormulasLocked(sheet) {
+		preFull := wb.beginFullEditLocked()
+		wb.clearCellsLocked(anchors)
+		wb.syncColumnFormulasLocked()
+		if _, err := wb.calculateLocked(context.Background()); err != nil {
+			if preFull != nil {
+				wb.restoreStateLocked(preFull)
+			}
+			wb.invalidateGraphLocked()
+			return err
+		}
+		wb.commitFullEditLocked("Clear", preFull)
+		return nil
+	}
 	pre := wb.captureCellDeltaLocked(anchors...)
 	wb.clearCellsLocked(anchors)
 	if _, err := wb.calculateLocked(context.Background()); err != nil {

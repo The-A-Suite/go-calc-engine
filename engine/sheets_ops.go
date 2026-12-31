@@ -50,6 +50,9 @@ func (wb *Workbook) RenameSheet(sheet uint16, newName string) error {
 	if err := wb.rewriteAllTextsLocked(rewrite); err != nil {
 		return rollback(err)
 	}
+	if err := wb.rewriteColumnFormulasRenameSheetLocked(sheet, newName, oldResolver); err != nil {
+		return rollback(err)
+	}
 	wb.sheets[sheet].Name = newName
 	if err := wb.recompileProgramsLocked(); err != nil {
 		return rollback(err)
@@ -142,6 +145,18 @@ func (wb *Workbook) DuplicateSheet(sheet uint16, newName string) (uint16, error)
 		if c.Sheet() == sheet {
 			wb.cellStyles[cell.MakeCoord(newID, c.Row(), c.Col())] = style
 		}
+	}
+	if cols := wb.columnFormulas[sheet]; len(cols) > 0 {
+		if wb.columnFormulas == nil {
+			wb.columnFormulas = make(map[uint16]map[uint32]ColumnFormula)
+		}
+		cp := make(map[uint32]ColumnFormula, len(cols))
+		for col, cf := range cols {
+			cf.Sheet = newID
+			cp[col] = cf
+		}
+		wb.columnFormulas[newID] = cp
+		_ = wb.writeColumnFormulasExtrasLocked()
 	}
 	if cols := wb.colStyles[sheet]; len(cols) > 0 {
 		wb.colStyles[newID] = cloneSheetStyleEntry(cols)

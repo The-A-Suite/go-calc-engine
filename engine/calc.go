@@ -218,6 +218,9 @@ func (wb *Workbook) calculateLockedOpts(ctx context.Context, skipTables bool) (P
 	if err := ctx.Err(); err != nil {
 		return Patch{}, err
 	}
+	if len(wb.columnFormulas) > 0 {
+		wb.syncColumnFormulasLocked()
+	}
 
 	wb.epoch++
 	if wb.randomEntropy {

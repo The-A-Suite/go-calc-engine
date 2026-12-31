@@ -742,6 +742,7 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 		return nil, fmt.Errorf("xlsx: scenario models: %w", err)
 	}
 	wb.SetPackageExtras(extras)
+	wb.LoadColumnFormulasFromExtras()
 	loadExternalLinkCaches(wb, extras)
 
 	if hash := passwordHashFromXML(
