@@ -696,6 +696,8 @@ func (vm *VM) exec(start, end int) (Value, error) {
 				}
 				vm.stack = vm.stack[:top-2]
 				apply := func(av, bv cell.CellValue) cell.CellValue {
+					av = vm.coerceDateArith(av)
+					bv = vm.coerceDateArith(bv)
 					switch ins.Op {
 					case OpAdd:
 						return cell.Add(av, bv, vm.resolve)
@@ -772,7 +774,9 @@ func (vm *VM) exec(start, end int) (Value, error) {
 
 			case OpNegate:
 				a := vm.pop()
-				apply := func(av cell.CellValue) cell.CellValue { return cell.Negate(av, vm.resolve) }
+				apply := func(av cell.CellValue) cell.CellValue {
+					return cell.Negate(vm.coerceDateArith(av), vm.resolve)
+				}
 				if res, lifted := vm.liftUnary(a, apply); lifted {
 					vm.push(Value{Val: res})
 				} else {
@@ -781,7 +785,9 @@ func (vm *VM) exec(start, end int) (Value, error) {
 
 			case OpPercent:
 				a := vm.pop()
-				apply := func(av cell.CellValue) cell.CellValue { return cell.Percent(av, vm.resolve) }
+				apply := func(av cell.CellValue) cell.CellValue {
+					return cell.Percent(vm.coerceDateArith(av), vm.resolve)
+				}
 				if res, lifted := vm.liftUnary(a, apply); lifted {
 					vm.push(Value{Val: res})
 				} else {

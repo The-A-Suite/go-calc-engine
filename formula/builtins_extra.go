@@ -57,6 +57,27 @@ func (vm *VM) numOf(v Value) (float64, *cell.CellValue) {
 	return f, nil
 }
 
+// coerceDateArith converts date/time text operands to their serial value for
+// arithmetic operators. Excel coerces recognized date/time strings in numeric
+// contexts (e.g. =--"1 January 2023" and ="1 January 2023"+0), while plain
+// numeric text stays a string for the cell operators to parse themselves.
+func (vm *VM) coerceDateArith(cv cell.CellValue) cell.CellValue {
+	if cv.Type != cell.TypeString {
+		return cv
+	}
+	s := vm.resolve(cv.Handle)
+	if strings.TrimSpace(s) == "" {
+		return cv
+	}
+	if _, ec := cell.ToNumber(cv, vm.resolve); ec == cell.ErrNone {
+		return cv
+	}
+	if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem); ok {
+		return cell.NewNumber(f)
+	}
+	return cv
+}
+
 // utf16Len counts UTF-16 code units (Excel's character unit), so an astral
 // character such as an emoji counts as 2.
 func utf16Len(s string) int {

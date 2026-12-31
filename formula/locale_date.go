@@ -190,7 +190,7 @@ func expandTwoDigitYear(y, digits int) int {
 }
 
 func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool) {
-	trimmed := stripWeekdayPrefix(strings.TrimSpace(s), loc.Locale)
+	trimmed := stripWeekdayPrefix(separateCompactDateParts(strings.TrimSpace(s)), loc.Locale)
 	tokens := strings.FieldsFunc(trimmed, func(r rune) bool {
 		return isDateDelimiter(r) || r == '\''
 	})
@@ -255,6 +255,63 @@ func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool)
 func isDateDelimiter(r rune) bool {
 	switch r {
 	case ' ', '\t', '\n', '\r', '\u00A0', ',', '/', '-', '.':
+		return true
+	}
+	return false
+}
+
+// separateCompactDateParts inserts a space at letter/digit boundaries so
+// compact month-year forms Excel accepts ("1-JAN2026", "1JAN2026",
+// "JAN2026") tokenize like their delimited equivalents. Ordinal suffixes
+// ("1st", "2nd", "3rd", "4th") stay attached to their number.
+func separateCompactDateParts(s string) string {
+	runes := []rune(s)
+	var b strings.Builder
+	for i, r := range runes {
+		if i > 0 {
+			prev := runes[i-1]
+			prevDigit := prev >= '0' && prev <= '9'
+			curDigit := r >= '0' && r <= '9'
+			prevLetter := !prevDigit && (prev >= 'A' && prev <= 'Z' || prev >= 'a' && prev <= 'z')
+			curLetter := !curDigit && (r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z')
+			if (prevLetter && curDigit) || (prevDigit && curLetter) {
+				if prevDigit && curLetter && hasOrdinalSuffix(runes[i:]) {
+					b.WriteRune(r)
+					continue
+				}
+				b.WriteByte(' ')
+			}
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// hasOrdinalSuffix reports whether runes starts with a day ordinal suffix
+// (English st/nd/rd/th, French er/e/eme, Spanish/Portuguese º/ª) that must
+// stay attached to its number.
+func hasOrdinalSuffix(runes []rune) bool {
+	if len(runes) == 0 {
+		return false
+	}
+	switch runes[0] {
+	case 'º', 'ª':
+		return true
+	}
+	n := 0
+	for n < len(runes) {
+		r := runes[n]
+		if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') {
+			n++
+			continue
+		}
+		break
+	}
+	if n == 0 {
+		return false
+	}
+	switch strings.ToLower(string(runes[:n])) {
+	case "st", "nd", "rd", "th", "er", "e", "eme":
 		return true
 	}
 	return false
