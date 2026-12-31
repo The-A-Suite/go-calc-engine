@@ -92,7 +92,7 @@ formula package owns all parsing/evaluation semantics.
 .
 ├── README.md                 # Project overview, status, quickstart, doc links
 ├── HOW_TO_USE.md             # Tutorial and maintainer workflow
-├── VERSION                   # Current version (1.27.11)
+├── VERSION                   # Current version (1.27.12)
 ├── VERSIONING.md             # Semantic versioning & release checklist
 ├── LICENSE                   # PolyForm Internal Use License 1.0.0
 ├── go.mod                    # Module path + Go 1.27.5

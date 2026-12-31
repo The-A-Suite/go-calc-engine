@@ -28,7 +28,7 @@ import (
 	"github.com/The-A-Suite/go-calc-engine/xlsx"
 )
 
-const version = "1.27.11"
+const version = "1.27.12"
 
 const (
 	maxEvalBodyBytes   = 1 << 20
