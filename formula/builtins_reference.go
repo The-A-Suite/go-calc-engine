@@ -40,6 +40,19 @@ func builtinColumns(vm *VM, args []Value) cell.CellValue {
 	return cell.NewNumber(float64(args[0].Ref.C2-args[0].Ref.C1) + 1)
 }
 
+// refRect returns the rectangle behind a reference argument. External
+// workbook references resolved from a closed workbook's cache carry their
+// values as an array, but their address is still known through ExtShape.
+func refRect(v Value) (RangeRect, bool) {
+	if v.Ref != nil {
+		return *v.Ref, true
+	}
+	if v.ExtShape != nil {
+		return *v.ExtShape, true
+	}
+	return RangeRect{}, false
+}
+
 // builtinRow implements ROW([reference]). With no argument it reports the row
 // of the cell being evaluated.
 func builtinRow(vm *VM, args []Value) cell.CellValue {
@@ -53,10 +66,10 @@ func builtinRow(vm *VM, args []Value) cell.CellValue {
 	if len(args[0].Areas) > 1 {
 		return cell.NewError(cell.ErrValue)
 	}
-	if args[0].Ref == nil {
+	rect, ok := refRect(args[0])
+	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}
-	rect := *args[0].Ref
 	height := int(rect.R2-rect.R1) + 1
 	if height == 1 {
 		return cell.NewNumber(float64(rect.R1) + 1)
@@ -86,10 +99,10 @@ func builtinColumn(vm *VM, args []Value) cell.CellValue {
 	if len(args[0].Areas) > 1 {
 		return cell.NewError(cell.ErrValue)
 	}
-	if args[0].Ref == nil {
+	rect, ok := refRect(args[0])
+	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}
-	rect := *args[0].Ref
 	width := int(rect.C2-rect.C1) + 1
 	if width == 1 {
 		return cell.NewNumber(float64(rect.C1) + 1)

@@ -294,6 +294,17 @@ func TestExternalWorkbookReferenceEvaluation(t *testing.T) {
 	wantErr(t, runExternal(t, in, cached, `=COUNTIF([Book1.xlsx]Sheet1!A1:A2,">1")`), cell.ErrValue)
 	wantNum(t, runExternal(t, in, cached, `=SUM([Book1.xlsx]Sheet1!A1:A2)`), 4)
 
+	// ROW/COLUMN over a closed-workbook range report the reference's own
+	// geometry even though the values come from the cached array.
+	geomRows := &extRefStub{result: ExternalResult{Rows: [][]ValueSpec{
+		{SpecNumber(1)}, {SpecNumber(2)}, {SpecNumber(3)},
+	}, FromCache: true}}
+	wantNum(t, runExternal(t, in, geomRows, `=SUM(ROW([Book1.xlsx]Sheet1!D5:D7))`), 18)
+	geomCols := &extRefStub{result: ExternalResult{Rows: [][]ValueSpec{
+		{SpecNumber(1), SpecNumber(2), SpecNumber(3)},
+	}, FromCache: true}}
+	wantNum(t, runExternal(t, in, geomCols, `=SUM(COLUMN([Book1.xlsx]Sheet1!B5:D5))`), 9)
+
 	// A resolver installed through SetExternalResolver is used when it also
 	// implements ExternalRefResolver.
 	n, err := Parse("=[Book1.xlsx]Sheet1!A1", 0)

@@ -24,6 +24,10 @@ func promoteValue(v Value, promote func(storage.Handle) storage.Handle) Value {
 		cp := *v.Ref
 		out.Ref = &cp
 	}
+	if v.ExtShape != nil {
+		cp := *v.ExtShape
+		out.ExtShape = &cp
+	}
 	if len(v.Areas) > 0 {
 		out.Areas = append([]RangeRect(nil), v.Areas...)
 	}

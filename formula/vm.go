@@ -92,6 +92,10 @@ type Value struct {
 	// ExternalCache marks a value resolved from a closed workbook's
 	// external-link cache (see ExternalResult.FromCache).
 	ExternalCache bool
+	// ExtShape is the rectangle of an external workbook reference resolved to
+	// cached values. The values live in Val, but ROW/COLUMN still report the
+	// reference's own geometry.
+	ExtShape *RangeRect
 }
 
 // VM executes compiled bytecode against a CellSource.
@@ -673,7 +677,8 @@ func (vm *VM) exec(start, end int) (Value, error) {
 					vm.push(Value{Val: cell.NewError(cell.ErrRef)})
 					break
 				}
-				vm.push(Value{Val: vm.externalResultValue(out), ExternalCache: out.FromCache})
+				shape := RangeRect{R1: ref.R1, C1: ref.C1, R2: ref.R2, C2: ref.C2}
+				vm.push(Value{Val: vm.externalResultValue(out), ExternalCache: out.FromCache, ExtShape: &shape})
 
 			case OpAdd, OpSub, OpMul, OpDiv, OpPow:
 				top := len(vm.stack)
