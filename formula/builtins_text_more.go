@@ -329,7 +329,7 @@ func builtinValue(vm *VM, args []Value) cell.CellValue {
 	case cell.TypeBool:
 		return cell.NewError(cell.ErrValue)
 	}
-	f, ok := parseValueText(vm.resolve(v.Handle), vm.inputLocale, vm.dateSystem)
+	f, ok := parseValueText(vm.resolve(v.Handle), vm.inputLocale, vm.dateSystem, vm.currentYear())
 	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}
@@ -339,7 +339,7 @@ func builtinValue(vm *VM, args []Value) cell.CellValue {
 // parseValueText parses the text forms VALUE accepts: decimals with grouping,
 // currency symbols and percents, parentheses for negatives, ISO/en-US dates,
 // clocks (with optional AM/PM) and date-time combinations.
-func parseValueText(s string, loc format.InputLocale, sys cell.DateSystem) (float64, bool) {
+func parseValueText(s string, loc format.InputLocale, sys cell.DateSystem, currentYear int) (float64, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, false
@@ -350,7 +350,7 @@ func parseValueText(s string, loc format.InputLocale, sys cell.DateSystem) (floa
 		s = strings.TrimSpace(s[1 : len(s)-1])
 	}
 
-	if f, ok := parseDateTimeText(s, loc, sys); ok {
+	if f, ok := parseDateTimeText(s, loc, sys, currentYear); ok {
 		if neg {
 			f = -f
 		}

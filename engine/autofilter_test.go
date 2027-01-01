@@ -8,6 +8,41 @@ import (
 	"github.com/The-A-Suite/go-calc-engine/cell"
 )
 
+func TestSubtotalSkipsFilterHiddenRows(t *testing.T) {
+	wb := New()
+	mustSetValue(t, wb, cell.MakeCoord(0, 0, 0), cell.NewString(wb.Intern("Color")))
+	mustSetValue(t, wb, cell.MakeCoord(0, 0, 1), cell.NewString(wb.Intern("Value")))
+	colors := []string{"Purple", "Blue", "Green", "Purple"}
+	for i, c := range colors {
+		mustSetValue(t, wb, cell.MakeCoord(0, uint32(i+1), 0), cell.NewString(wb.Intern(c)))
+		mustSetValue(t, wb, cell.MakeCoord(0, uint32(i+1), 1), cell.NewNumber(float64(i+1)))
+	}
+	id, err := wb.SetAutoFilter(AutoFilter{
+		Sheet: 0, R1: 0, C1: 0, R2: 4, C2: 1, HasHeader: true,
+		Columns: []AutoFilterColumn{{
+			Column:     0,
+			Conditions: []FilterCondition{{Operator: FilterEqual, Value: "Purple"}},
+		}},
+	})
+	if err != nil {
+		t.Fatalf("SetAutoFilter: %v", err)
+	}
+	if err := wb.ApplyAutoFilter(id); err != nil {
+		t.Fatalf("ApplyAutoFilter: %v", err)
+	}
+	// Row 2 (Purple) is hidden manually; rows 3 and 4 are hidden by the filter.
+	if err := wb.SetRowHidden(0, 1, true); err != nil {
+		t.Fatalf("SetRowHidden: %v", err)
+	}
+	mustSetFormula(t, wb, cell.MakeCoord(0, 0, 3), "=SUBTOTAL(3,A2:A5)")   // D1: skips only filter-hidden rows -> 2
+	mustSetFormula(t, wb, cell.MakeCoord(0, 1, 3), "=SUBTOTAL(103,A2:A5)") // D2: skips all hidden rows -> 1
+	if _, err := wb.Calculate(); err != nil {
+		t.Fatalf("Calculate: %v", err)
+	}
+	wantNumber(t, wb, cell.MakeCoord(0, 0, 3), 2)
+	wantNumber(t, wb, cell.MakeCoord(0, 1, 3), 1)
+}
+
 func TestAutoFilterEvaluationMaterializeAndCalcBin(t *testing.T) {
 	wb := New()
 	header := []string{"Name", "Score"}

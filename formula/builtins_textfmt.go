@@ -26,7 +26,7 @@ func builtinText(vm *VM, args []Value) cell.CellValue {
 	case cell.TypeString:
 		s := vm.resolve(val.Handle)
 		if format.IsDatePattern(pat) {
-			if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem); ok {
+			if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem, vm.currentYear()); ok {
 				out, err := format.DateLocaleSystem(f, pat, format.English, formatSys(vm.dateSystem))
 				if err == nil {
 					return vm.strResult(out)
@@ -40,7 +40,7 @@ func builtinText(vm *VM, args []Value) cell.CellValue {
 		haveNum := false
 		if f, ec := cell.ToNumber(val, vm.resolve); ec == cell.ErrNone {
 			num, haveNum = f, true
-		} else if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem); ok {
+		} else if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem, vm.currentYear()); ok {
 			num, haveNum = f, true
 		}
 		if haveNum {

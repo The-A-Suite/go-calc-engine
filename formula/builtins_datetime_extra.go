@@ -172,7 +172,7 @@ func builtinDateValue(vm *VM, args []Value) cell.CellValue {
 	if errv != nil {
 		return *errv
 	}
-	f, ok := parseDateValueText(s, vm.inputLocale, vm.dateSystem)
+	f, ok := parseDateValueText(s, vm.inputLocale, vm.dateSystem, vm.currentYear())
 	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}
@@ -184,7 +184,7 @@ func builtinTimeValue(vm *VM, args []Value) cell.CellValue {
 	if errv != nil {
 		return *errv
 	}
-	f, ok := parseDateTimeText(strings.TrimSpace(s), vm.inputLocale, vm.dateSystem)
+	f, ok := parseDateTimeText(strings.TrimSpace(s), vm.inputLocale, vm.dateSystem, vm.currentYear())
 	if !ok {
 		return cell.NewError(cell.ErrValue)
 	}

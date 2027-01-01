@@ -369,6 +369,7 @@ func (c *compiler) compileCall(v *CallNode) error {
 	tail := c.tail
 	c.tail = false
 	shapeOnly := fn.Name == "ROW" || fn.Name == "COLUMN" || fn.Name == "ROWS" || fn.Name == "COLUMNS"
+	arrayCtx := legacyArrayContextArg(fn.Name)
 	for i, arg := range v.Args {
 		if shapeOnly && i == 0 {
 			handled, err := c.compileShapeArg(arg)
@@ -380,14 +381,20 @@ func (c *compiler) compileCall(v *CallNode) error {
 				continue
 			}
 		}
-		if fn.RefArgs || (i == 0 && fn.RefArg0) || (i == 1 && fn.RefArg1) {
-			if err := c.compileRefArg(arg); err != nil {
-				c.tail = tail
-				return err
-			}
-			continue
+		suspend := arrayCtx == legacyArrayAllArgs || (arrayCtx == legacyArrayArg0 && i == 0)
+		if suspend {
+			c.emit(OpLegacySuspend, 0, 0)
 		}
-		if err := c.compile(arg); err != nil {
+		var err error
+		if fn.RefArgs || (i == 0 && fn.RefArg0) || (i == 1 && fn.RefArg1) {
+			err = c.compileRefArg(arg)
+		} else {
+			err = c.compile(arg)
+		}
+		if suspend {
+			c.emit(OpLegacyResume, 0, 0)
+		}
+		if err != nil {
 			c.tail = tail
 			return err
 		}

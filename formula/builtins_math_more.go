@@ -253,9 +253,10 @@ func builtinSubtotal(vm *VM, args []Value) cell.CellValue {
 		return vm.newArray(rows, cols, data)
 	}
 	items, errp := vm.aggregateItems(args[1:], aggFilter{
-		ignoreNested: true,
-		subtotalOnly: true,
-		ignoreHidden: ignoreHidden,
+		ignoreNested:     true,
+		subtotalOnly:     true,
+		ignoreHidden:     ignoreHidden,
+		skipFilterHidden: !ignoreHidden,
 	})
 	if errp != nil {
 		return *errp

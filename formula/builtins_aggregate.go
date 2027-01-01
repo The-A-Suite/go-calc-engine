@@ -132,10 +132,11 @@ func (vm *VM) isSubtotalCell(coord cell.Coord) bool {
 }
 
 type aggFilter struct {
-	ignoreNested bool
-	subtotalOnly bool
-	ignoreHidden bool
-	ignoreErrors bool
+	ignoreNested     bool
+	subtotalOnly     bool
+	ignoreHidden     bool
+	skipFilterHidden bool
+	ignoreErrors     bool
 }
 
 // aggregateItems flattens the reference/array arguments of SUBTOTAL/AGGREGATE,
@@ -164,8 +165,15 @@ func (vm *VM) aggregateItems(args []Value, f aggFilter) ([]aggItem, *cell.CellVa
 				areas = []RangeRect{*arg.Ref}
 			}
 			for _, rect := range areas {
+				var filterMask map[uint32]bool
+				if f.skipFilterHidden {
+					filterMask = vm.filterHiddenRows(rect.Sheet)
+				}
 				for r := rect.R1; r <= rect.R2; r++ {
 					if f.ignoreHidden && vm.rowHidden(rect.Sheet, r) {
+						continue
+					}
+					if filterMask[r] {
 						continue
 					}
 					for col := rect.C1; col <= rect.C2; col++ {

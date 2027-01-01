@@ -97,6 +97,29 @@ func TestAutoFilterUnsupportedPreservedVerbatim(t *testing.T) {
 	}
 }
 
+func TestAutoFilterEmptyExtLstModeled(t *testing.T) {
+	sheet := xmlHeader + `<worksheet xmlns="` + nsSpreadsheetML + `"><sheetData>` +
+		`<row r="1"><c r="A1" t="str"><v>Name</v></c><c r="B1" t="str"><v>Score</v></c></row>` +
+		`<row r="2"><c r="A2" t="str"><v>Alice</v></c><c r="B2"><v>10</v></c></row>` +
+		`<row r="3"><c r="A3" t="str"><v>Bob</v></c><c r="B3"><v>20</v></c></row>` +
+		`</sheetData><autoFilter ref="A1:B3"><filterColumn colId="1"><customFilters>` +
+		`<customFilter operator="equal" val="10"/></customFilters></filterColumn><extLst/></autoFilter></worksheet>`
+	parts := minimalWorkbookParts(sheet, nil)
+	raw := buildZip(t, parts)
+	wb, err := Read(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	filters := wb.AutoFilters()
+	if len(filters) != 1 || len(filters[0].Columns) != 1 || len(filters[0].Columns[0].Conditions) != 1 {
+		t.Fatalf("empty extLst autoFilter not modeled: %+v", filters)
+	}
+	cond := filters[0].Columns[0].Conditions[0]
+	if cond.Operator != engine.FilterEqual || cond.Value != "10" {
+		t.Fatalf("condition = %+v", cond)
+	}
+}
+
 func TestAutoFilterExtendedShapesXLSXRoundTrip(t *testing.T) {
 	wb := engine.New()
 	for i, h := range []string{"Top", "Avg", "Color", "Icon"} {

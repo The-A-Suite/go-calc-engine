@@ -464,6 +464,7 @@ func Read(r io.ReaderAt, size int64) (*engine.Workbook, error) {
 	}
 
 	wb := engine.NewBlank()
+	wb.SetLegacyFormulaOps(true)
 	wb.SetUndoEnabled(false)
 	calcMode := engine.CalcManual
 	switch strings.ToLower(strings.TrimSpace(wbDoc.CalcPr.CalcMode)) {
@@ -1434,6 +1435,7 @@ func applySheetCell(wb *engine.Workbook, sheet uint16, c xmlCell, shared, shared
 				if isArrayFormula(c.F) {
 					if dynamicAnchors[coord] {
 						if err := wb.SetFormula(coord, text); err == nil {
+							wb.MarkDynamicArrayAnchor(coord)
 							return nil
 						}
 					} else if rows, cols, ok := arrayRefDims(c.F.Ref, coord, sheet); ok {

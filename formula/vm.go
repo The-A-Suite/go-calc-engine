@@ -148,6 +148,106 @@ type VM struct {
 	aborted          error
 	instrCount       uint32
 	localStrings     []string
+	legacyOps        bool
+	legacySuppress   int
+}
+
+func (vm *VM) currentYear() int {
+	if vm.now != nil {
+		return vm.now().Year()
+	}
+	return time.Now().Year()
+}
+
+// SetLegacyOps enables legacy Excel implicit intersection for range operands
+// of operators and criteria arguments in non-CSE formulas loaded from .xlsx
+// workbooks authored for pre-dynamic-array Excel.
+func (vm *VM) SetLegacyOps(enabled bool) { vm.legacyOps = enabled }
+
+// legacyArrayContext describes which arguments of a legacy array-context
+// function suspend implicit intersection.
+type legacyArrayContext uint8
+
+const (
+	legacyArrayNoArgs legacyArrayContext = iota
+	legacyArrayArg0
+	legacyArrayAllArgs
+)
+
+// legacyArrayContextFuncs lists functions whose arguments Excel evaluates in
+// array context even in legacy (non-CSE, non-dynamic) formulas. Range operands
+// inside them never implicit-intersect: SUMPRODUCT and LOOKUP are the classic
+// legacy array functions, INDEX(array, ...) wraps an array expression without
+// CSE, and the dynamic-array-era functions only exist in array-evaluated
+// formulas.
+var legacyArrayContextFuncs = map[string]legacyArrayContext{
+	"SUMPRODUCT": legacyArrayAllArgs,
+	"LOOKUP":     legacyArrayAllArgs,
+	"INDEX":      legacyArrayArg0,
+
+	"FILTER":          legacyArrayAllArgs,
+	"SORT":            legacyArrayAllArgs,
+	"SORTBY":          legacyArrayAllArgs,
+	"UNIQUE":          legacyArrayAllArgs,
+	"HSTACK":          legacyArrayAllArgs,
+	"VSTACK":          legacyArrayAllArgs,
+	"TOCOL":           legacyArrayAllArgs,
+	"TOROW":           legacyArrayAllArgs,
+	"WRAPROWS":        legacyArrayAllArgs,
+	"WRAPCOLS":        legacyArrayAllArgs,
+	"TAKE":            legacyArrayAllArgs,
+	"DROP":            legacyArrayAllArgs,
+	"EXPAND":          legacyArrayAllArgs,
+	"CHOOSECOLS":      legacyArrayAllArgs,
+	"CHOOSEROWS":      legacyArrayAllArgs,
+	"SEQUENCE":        legacyArrayAllArgs,
+	"RANDARRAY":       legacyArrayAllArgs,
+	"TEXTSPLIT":       legacyArrayAllArgs,
+	"TEXTBEFORE":      legacyArrayAllArgs,
+	"TEXTAFTER":       legacyArrayAllArgs,
+	"VALUETOTEXT":     legacyArrayAllArgs,
+	"ARRAYTOTEXT":     legacyArrayAllArgs,
+	"MAP":             legacyArrayAllArgs,
+	"REDUCE":          legacyArrayAllArgs,
+	"SCAN":            legacyArrayAllArgs,
+	"BYROW":           legacyArrayAllArgs,
+	"BYCOL":           legacyArrayAllArgs,
+	"MAKEARRAY":       legacyArrayAllArgs,
+	"GROUPBY":         legacyArrayAllArgs,
+	"PIVOTBY":         legacyArrayAllArgs,
+	"ANCHORARRAY":     legacyArrayAllArgs,
+	"TRIMRANGE":       legacyArrayAllArgs,
+	"XLOOKUP":         legacyArrayAllArgs,
+	"XMATCH":          legacyArrayAllArgs,
+	"TEXTJOIN":        legacyArrayAllArgs,
+	"CONCAT":          legacyArrayAllArgs,
+	"AGGREGATE":       legacyArrayAllArgs,
+	"MAXIFS":          legacyArrayAllArgs,
+	"MINIFS":          legacyArrayAllArgs,
+	"ARRAYFORMULA":    legacyArrayAllArgs,
+	"ARRAY_CONSTRAIN": legacyArrayAllArgs,
+	"FLATTEN":         legacyArrayAllArgs,
+	"PERCENTOF":       legacyArrayAllArgs,
+	"STOCKHISTORY":    legacyArrayAllArgs,
+}
+
+func legacyArrayContextArg(name string) legacyArrayContext {
+	return legacyArrayContextFuncs[name]
+}
+
+// legacyRangeOperand collapses a multi-cell range reference used as an
+// operand to the implicit-intersection cell, matching legacy Excel formulas.
+// Array-context function arguments (SUMPRODUCT, LOOKUP, INDEX, modern
+// dynamic-array functions) suspend the conversion.
+func (vm *VM) legacyRangeOperand(v Value) Value {
+	if !vm.legacyOps || vm.legacySuppress > 0 || v.Ref == nil || v.Span3D || len(v.Areas) > 0 {
+		return v
+	}
+	ref := *v.Ref
+	if ref.R1 == ref.R2 && ref.C1 == ref.C2 {
+		return v
+	}
+	return Value{Val: vm.implicitIntersect(v)}
 }
 
 // NewVM returns an execution context.
@@ -493,6 +593,7 @@ func (vm *VM) RunRaw(p *Program) (Value, error) {
 		clear(vm.nameStack)
 	}
 	vm.nameDepth = 0
+	vm.legacySuppress = 0
 	vm.resetVolatile()
 	v, err := vm.exec(0, len(p.Code))
 	if vm.waveLocal {
@@ -684,6 +785,10 @@ func (vm *VM) exec(start, end int) (Value, error) {
 				top := len(vm.stack)
 				b := vm.stack[top-1]
 				a := vm.stack[top-2]
+				if vm.legacyOps {
+					a = vm.legacyRangeOperand(a)
+					b = vm.legacyRangeOperand(b)
+				}
 				if a.Ref == nil && b.Ref == nil && len(a.Areas) == 0 && len(b.Areas) == 0 &&
 					a.Val.Type == cell.TypeNumber && b.Val.Type == cell.TypeNumber {
 					x, y := a.Val.Num, b.Val.Num
@@ -744,6 +849,10 @@ func (vm *VM) exec(start, end int) (Value, error) {
 			case OpConcat:
 				b := vm.pop()
 				a := vm.pop()
+				if vm.legacyOps {
+					a = vm.legacyRangeOperand(a)
+					b = vm.legacyRangeOperand(b)
+				}
 				apply := func(av, bv cell.CellValue) cell.CellValue {
 					s, ec := cell.ConcatStrings(av, bv, vm.resolve)
 					if ec != cell.ErrNone {
@@ -760,6 +869,10 @@ func (vm *VM) exec(start, end int) (Value, error) {
 			case OpEq, OpNeq, OpLt, OpLte, OpGt, OpGte:
 				b := vm.pop()
 				a := vm.pop()
+				if vm.legacyOps {
+					a = vm.legacyRangeOperand(a)
+					b = vm.legacyRangeOperand(b)
+				}
 				apply := func(av, bv cell.CellValue) cell.CellValue {
 					switch ins.Op {
 					case OpEq:
@@ -798,6 +911,9 @@ func (vm *VM) exec(start, end int) (Value, error) {
 
 			case OpNegate:
 				a := vm.pop()
+				if vm.legacyOps {
+					a = vm.legacyRangeOperand(a)
+				}
 				apply := func(av cell.CellValue) cell.CellValue {
 					return cell.Negate(vm.coerceDateArith(av), vm.resolve)
 				}
@@ -809,6 +925,9 @@ func (vm *VM) exec(start, end int) (Value, error) {
 
 			case OpPercent:
 				a := vm.pop()
+				if vm.legacyOps {
+					a = vm.legacyRangeOperand(a)
+				}
 				apply := func(av cell.CellValue) cell.CellValue {
 					return cell.Percent(vm.coerceDateArith(av), vm.resolve)
 				}
@@ -973,6 +1092,14 @@ func (vm *VM) exec(start, end int) (Value, error) {
 					}
 				}
 				vm.push(Value{Val: cell.NewError(ec)})
+
+			case OpLegacySuspend:
+				vm.legacySuppress++
+
+			case OpLegacyResume:
+				if vm.legacySuppress > 0 {
+					vm.legacySuppress--
+				}
 
 			case OpPushOmitted:
 				vm.push(Value{Val: cell.CellValue{Type: cell.TypeOmitted}})

@@ -329,6 +329,22 @@ func wildcardMatch(pattern, s string) bool {
 // criteria argument is an array or multi-cell reference. The callback receives
 // one scalar criterion per lifted axis; mismatched shapes pad with #N/A.
 func (vm *VM) liftCriteriaArgs(args []Value, critIdx []int, eval func([]cell.CellValue) cell.CellValue) (cell.CellValue, bool) {
+	if vm.legacyOps {
+		// Legacy Excel scalarizes multi-cell criteria references in ordinary
+		// formulas by implicit intersection; a failed intersection becomes an
+		// error criterion that matches no ordinary cell.
+		for _, idx := range critIdx {
+			v := args[idx]
+			if v.Ref == nil || v.Span3D || len(v.Areas) > 0 {
+				continue
+			}
+			ref := *v.Ref
+			if ref.R1 == ref.R2 && ref.C1 == ref.C2 {
+				continue
+			}
+			args[idx] = Value{Val: vm.implicitIntersect(v)}
+		}
+	}
 	lifted := make([]liftArg, len(critIdx))
 	anyArray := false
 	for j, idx := range critIdx {

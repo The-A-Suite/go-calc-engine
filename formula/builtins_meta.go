@@ -86,10 +86,30 @@ type ColumnVisibilityResolver interface {
 	ColHidden(sheet uint16, col uint32) bool
 }
 
+// FilterHiddenRowsResolver optionally exposes rows hidden specifically by an
+// active AutoFilter (not manually hidden rows). SUBTOTAL 1-11 ignores these
+// rows while still counting manually hidden rows, whereas 101-111 ignore both.
+type FilterHiddenRowsResolver interface {
+	FilterHiddenRows(sheet uint16) map[uint32]bool
+}
+
 // SetRowVisibility installs a hidden-row resolver used by SUBTOTAL/AGGREGATE
 // hidden-row filtering. When nil, the VM uses its cell source or metadata
 // resolver if it implements RowVisibilityResolver.
 func (vm *VM) SetRowVisibility(r RowVisibilityResolver) { vm.rowVisibility = r }
+
+func (vm *VM) filterHiddenRows(sheet uint16) map[uint32]bool {
+	if r, ok := vm.rowVisibility.(FilterHiddenRowsResolver); ok {
+		return r.FilterHiddenRows(sheet)
+	}
+	if r, ok := vm.src.(FilterHiddenRowsResolver); ok {
+		return r.FilterHiddenRows(sheet)
+	}
+	if r, ok := vm.meta.(FilterHiddenRowsResolver); ok {
+		return r.FilterHiddenRows(sheet)
+	}
+	return nil
+}
 
 // SetColumnVisibility installs a hidden-column resolver used by
 // SUBTOTAL/AGGREGATE hidden-column filtering. When nil, the VM uses its cell

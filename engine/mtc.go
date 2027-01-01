@@ -627,6 +627,7 @@ func (wb *Workbook) evalLayerLocked(ctx context.Context, layer []cell.Coord, pro
 			}
 			mainVM.ResetLocalStrings()
 			mainVM.SetCurrentCell(c)
+			mainVM.SetLegacyOps(wb.legacyOpsFor(c))
 			prog := progs[i]
 			if prog == nil {
 				return fmt.Errorf("engine: missing compiled program for %v (formula id %d, sheet %d, formulas=%v)", c, wb.formulas[c], c.Sheet(), wb.formulas)
@@ -728,6 +729,7 @@ func (wb *Workbook) evalLayerLocked(ctx context.Context, layer []cell.Coord, pro
 					c := layer[idx]
 					vm.ResetLocalStrings()
 					vm.SetCurrentCell(c)
+					vm.SetLegacyOps(wb.legacyOpsFor(c))
 					raw, err := vm.RunRaw(progs[idx])
 					if err != nil {
 						out.extras = append(out.extras, taskExtra{idx: idx, err: err})
@@ -879,6 +881,7 @@ func (wb *Workbook) resolveLazyCycleLocked(ctx context.Context, comp []cell.Coor
 			}
 			vm.ResetLocalStrings()
 			vm.SetCurrentCell(c)
+			vm.SetLegacyOps(wb.legacyOpsFor(c))
 			prog := wb.programs[progKey{id: wb.formulas[c], sheet: c.Sheet()}]
 			raw, err := vm.RunRaw(prog)
 			if err != nil {
@@ -1013,6 +1016,7 @@ func (wb *Workbook) solveCyclicCompLocked(ctx context.Context, comp []cell.Coord
 			old := wb.cellLocked(c)
 			vm.ResetLocalStrings()
 			vm.SetCurrentCell(c)
+			vm.SetLegacyOps(wb.legacyOpsFor(c))
 			prog := wb.programs[progKey{id: wb.formulas[c], sheet: c.Sheet()}]
 			raw, err := vm.RunRaw(prog)
 			if err != nil {

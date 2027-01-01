@@ -619,6 +619,50 @@ func autoFilterListMatch(ctx filterEvalContext, v cell.CellValue, col AutoFilter
 	return false
 }
 
+// rebuildFilterHiddenLocked recomputes the set of rows hidden specifically by
+// an active AutoFilter (rows that both fail the filter and carry hidden-row
+// metadata). Manually hidden rows inside a filter range that still match the
+// filter stay out of the set, matching Excel's SUBTOTAL 1-11 semantics.
+func (wb *Workbook) rebuildFilterHiddenLocked() {
+	wb.filterHidden = nil
+	if len(wb.autoFilters) == 0 {
+		return
+	}
+	var ctx filterEvalContext
+	haveCtx := false
+	for _, af := range wb.autoFilters {
+		if len(af.Columns) == 0 {
+			continue
+		}
+		hidden := wb.sheetMeta[af.Sheet].HiddenRows
+		if len(hidden) == 0 {
+			continue
+		}
+		if !haveCtx {
+			ctx = wb.filterEvalContextLocked()
+			haveCtx = true
+		}
+		res, err := evaluateAutoFilterContext(ctx, af)
+		if err != nil {
+			continue
+		}
+		for _, row := range res.HiddenRows {
+			if !hidden[row] {
+				continue
+			}
+			if wb.filterHidden == nil {
+				wb.filterHidden = make(map[uint16]map[uint32]bool)
+			}
+			m := wb.filterHidden[af.Sheet]
+			if m == nil {
+				m = make(map[uint32]bool)
+				wb.filterHidden[af.Sheet] = m
+			}
+			m[row] = true
+		}
+	}
+}
+
 // ApplyAutoFilter materializes an AutoFilter's visibility by updating the
 // sheet's hidden-row metadata for the filtered data range.
 func (wb *Workbook) ApplyAutoFilter(id uint32) error {

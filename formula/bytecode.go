@@ -42,6 +42,8 @@ const (
 	OpLoadRange3D     // A = 3D range index (pushes a multi-sheet reference)
 	OpLoadExternalRef // A = external reference index (pushes a host-resolved value)
 	OpLoadShapeRange  // A = shape-range index (reference used for geometry only)
+	OpLegacySuspend   // suspend legacy implicit intersection (array-context function args)
+	OpLegacyResume    // resume legacy implicit intersection
 	OpHalt
 )
 

@@ -25,6 +25,17 @@ func TestDateConstructor(t *testing.T) {
 	wantErr(t, run(t, in, src, "=DATE(9999,12,32)"), cell.ErrNum)
 	wantErr(t, run(t, in, src, "=DATE(10000,1,1)"), cell.ErrNum)
 	wantErr(t, run(t, in, src, "=DATE(-1,1,1)"), cell.ErrNum)
+
+	// Excel limits DATE's month argument to -32767..32766 (#NUM! outside) and
+	// clamps day arguments outside -32768..32767 to 32767.
+	wantErr(t, run(t, in, src, "=DATE(2025,32767,1)"), cell.ErrNum)
+	wantErr(t, run(t, in, src, "=DATE(2025,-32768,1)"), cell.ErrNum)
+	dayClamp := run(t, in, src, "=DATE(2025,1,32767)")
+	if dayClamp.Type != cell.TypeNumber {
+		t.Fatalf("DATE(2025,1,32767) = %+v, want number", dayClamp)
+	}
+	wantNum(t, run(t, in, src, "=DATE(2025,1,32768)"), dayClamp.Num)
+	wantNum(t, run(t, in, src, "=DATE(2025,1,-32769)"), dayClamp.Num)
 }
 
 func TestDateParts(t *testing.T) {

@@ -11,9 +11,15 @@ func builtinDate(vm *VM, args []Value) cell.CellValue {
 	if errv != nil {
 		return *errv
 	}
+	if m < -32767 || m > 32766 {
+		return cell.NewError(cell.ErrNum)
+	}
 	d, errv := vm.intArg(args[2])
 	if errv != nil {
 		return *errv
+	}
+	if d < -32768 || d > 32767 {
+		d = 32767
 	}
 	serial, ec := vm.dateToSerial(y, m, d)
 	if ec != cell.ErrNone {
@@ -29,7 +35,7 @@ func builtinDay(vm *VM, args []Value) cell.CellValue   { return datePart(vm, arg
 func datePart(vm *VM, v Value, part int) cell.CellValue {
 	f, errv := vm.numOf(v)
 	if sv := vm.scalar(v); sv.Type == cell.TypeString {
-		if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem); ok {
+		if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem, vm.currentYear()); ok {
 			f, errv = df, nil
 		}
 	}

@@ -295,6 +295,9 @@ type Workbook struct {
 	spills                map[cell.Coord]*spillRecord
 	spillBlockers         map[cell.Coord]cell.Coord
 	arrayRects            map[cell.Coord]formula.RangeRect // CSE array-formula footprints
+	dynArrayAnchors       map[cell.Coord]bool              // dynamic-array anchors (xlsx cm/XLDAPR metadata)
+	legacyFormulaOps      bool                             // legacy implicit intersection for plain xlsx formulas
+	filterHidden          map[uint16]map[uint32]bool       // rows hidden by an active AutoFilter (current calc wave)
 	segments              map[storage.ColumnKey][]*storage.ColumnSegment
 	segShared             map[*storage.ColumnSegment]bool
 	segDirtyCols          map[storage.ColumnKey]struct{}
@@ -421,6 +424,7 @@ func NewBlank() *Workbook {
 		spills:             make(map[cell.Coord]*spillRecord),
 		spillBlockers:      make(map[cell.Coord]cell.Coord),
 		arrayRects:         make(map[cell.Coord]formula.RangeRect),
+		dynArrayAnchors:    make(map[cell.Coord]bool),
 		segments:           make(map[storage.ColumnKey][]*storage.ColumnSegment),
 		segShared:          make(map[*storage.ColumnSegment]bool),
 		dataTables:         make(map[cell.Coord]DataTable),
@@ -1068,6 +1072,38 @@ func (wb *Workbook) CellRichText(c cell.Coord) []byte {
 // require re-setting existing formulas.
 func compileDeferredFormula(node formula.Node) (*formula.Program, error) {
 	return formula.CompileWithNames(node, func(string) bool { return true })
+}
+
+// SetLegacyFormulaOps enables legacy Excel implicit intersection for range
+// operands in plain formulas. xlsx import enables it for workbooks authored for
+// pre-dynamic-array Excel; CSE and dynamic-array formulas are exempt.
+func (wb *Workbook) SetLegacyFormulaOps(enabled bool) {
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	wb.legacyFormulaOps = enabled
+}
+
+// MarkDynamicArrayAnchor records that the formula at c is a dynamic-array
+// formula (xlsx cell metadata cm -> XLDAPR fDynamic). Dynamic-array formulas
+// evaluate in array mode and never implicit-intersect, like CSE array formulas.
+func (wb *Workbook) MarkDynamicArrayAnchor(c cell.Coord) {
+	wb.mu.Lock()
+	defer wb.mu.Unlock()
+	wb.dynArrayAnchors[c] = true
+}
+
+// legacyOpsFor reports whether the formula anchored at c evaluates with legacy
+// implicit intersection (plain formulas in legacy-mode workbooks). CSE array
+// formulas and dynamic-array formulas are exempt.
+func (wb *Workbook) legacyOpsFor(c cell.Coord) bool {
+	if !wb.legacyFormulaOps {
+		return false
+	}
+	if wb.dynArrayAnchors[c] {
+		return false
+	}
+	_, cse := wb.arrayRects[c]
+	return !cse
 }
 
 // SetArrayFormula stores a legacy CSE array formula anchored at c whose fixed

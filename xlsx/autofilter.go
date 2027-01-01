@@ -9,6 +9,17 @@ import (
 	"github.com/The-A-Suite/go-calc-engine/engine"
 )
 
+// xmlExtLst captures an extension list; Excel writes an empty <extLst/>
+// routinely, which is harmless, while a populated one carries features the
+// model does not understand.
+type xmlExtLst struct {
+	Inner string `xml:",innerxml"`
+}
+
+func (x *xmlExtLst) hasContent() bool {
+	return x != nil && strings.TrimSpace(x.Inner) != ""
+}
+
 type xmlAutoFilter struct {
 	Ref           string            `xml:"ref,attr"`
 	FilterColumn  []xmlFilterColumn `xml:"filterColumn"`
@@ -17,7 +28,7 @@ type xmlAutoFilter struct {
 	DynamicFilter *struct{}         `xml:"dynamicFilter"`
 	ColorFilter   *struct{}         `xml:"colorFilter"`
 	IconFilter    *struct{}         `xml:"iconFilter"`
-	ExtLst        *struct{}         `xml:"extLst"`
+	ExtLst        *xmlExtLst        `xml:"extLst"`
 }
 
 type xmlFilterColumn struct {
@@ -30,7 +41,7 @@ type xmlFilterColumn struct {
 	DynamicFilter *xmlDynamicFilter `xml:"dynamicFilter"`
 	ColorFilter   *xmlColorFilter   `xml:"colorFilter"`
 	IconFilter    *xmlIconFilter    `xml:"iconFilter"`
-	ExtLst        *struct{}         `xml:"extLst"`
+	ExtLst        *xmlExtLst        `xml:"extLst"`
 }
 
 type xmlTop10 struct {
@@ -170,12 +181,12 @@ func parseAutoFilterColumns(xaf *xmlAutoFilter, dxfs []engine.ConditionalFormatS
 		return nil, false
 	}
 	if xaf.Top10 != nil || xaf.DynamicFilter != nil || xaf.ColorFilter != nil ||
-		xaf.IconFilter != nil || xaf.ExtLst != nil || xaf.SortState != nil {
+		xaf.IconFilter != nil || xaf.ExtLst.hasContent() || xaf.SortState != nil {
 		return nil, false
 	}
 	cols := make([]engine.AutoFilterColumn, 0, len(xaf.FilterColumn))
 	for _, fc := range xaf.FilterColumn {
-		if fc.ExtLst != nil {
+		if fc.ExtLst.hasContent() {
 			return nil, false
 		}
 		colID := uint32(0)
@@ -472,7 +483,7 @@ func rawAutoFilterColumns(xaf *xmlAutoFilter, dxfs []engine.ConditionalFormatSty
 	}
 	if len(xaf.FilterColumn) == 0 {
 		if xaf.Top10 != nil || xaf.DynamicFilter != nil || xaf.ColorFilter != nil ||
-			xaf.IconFilter != nil || xaf.ExtLst != nil || xaf.SortState != nil {
+			xaf.IconFilter != nil || xaf.ExtLst.hasContent() || xaf.SortState != nil {
 			return nil, false
 		}
 		return nil, true

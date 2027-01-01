@@ -88,6 +88,7 @@ function parity, dynamic arrays, concurrency, file fidelity). Those names are
 | LOOKUP over computed array vectors and SUMIF over OFFSET area grids (corpus fixes) | `1.27.11` |
 | CSE array formulas whose body is a plain reference (`{=Sheet1!A1:C3}`) and `#NAME?` for unknown functions (corpus fixes) | `1.27.12` |
 | External table references and broken external sheet references as `#REF!` values inside formulas; ROW/COLUMN geometry over closed-workbook external ranges (corpus fixes) | `1.27.13` |
+| DATE month/day limits; legacy implicit intersection for plain .xlsx formulas; SUBTOTAL skips AutoFilter-hidden rows; empty AutoFilter `extLst` modeled; fixed clock in date-text parsing (corpus fixes) | `1.27.14` |
 
 If a release must break the public API, it becomes `2.0.0` (with the module-path
 change described above) rather than being hidden inside a MINOR bump.

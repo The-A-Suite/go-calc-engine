@@ -13,15 +13,15 @@ import (
 
 // parseDateValueText parses DATEVALUE text, accepting localized numeric dates,
 // localized month names/weekdays, and optional trailing times.
-func parseDateValueText(s string, loc format.InputLocale, sys cell.DateSystem) (float64, bool) {
+func parseDateValueText(s string, loc format.InputLocale, sys cell.DateSystem, currentYear int) (float64, bool) {
 	s = strings.TrimSpace(s)
 	loc = loc.WithDefaults()
-	if d, ok := parseDateSerial(s, loc, sys); ok {
+	if d, ok := parseDateSerial(s, loc, sys, currentYear); ok {
 		return float64(d), true
 	}
 	for i := 0; i < len(s); i++ {
 		if s[i] == ' ' || s[i] == 'T' {
-			if d, ok := parseDateSerial(strings.TrimSpace(s[:i]), loc, sys); ok {
+			if d, ok := parseDateSerial(strings.TrimSpace(s[:i]), loc, sys, currentYear); ok {
 				return float64(d), true
 			}
 		}
@@ -30,11 +30,11 @@ func parseDateValueText(s string, loc format.InputLocale, sys cell.DateSystem) (
 }
 
 // parseDateTimeText parses localized date/time text for VALUE and TIMEVALUE.
-func parseDateTimeText(s string, loc format.InputLocale, sys cell.DateSystem) (float64, bool) {
+func parseDateTimeText(s string, loc format.InputLocale, sys cell.DateSystem, currentYear int) (float64, bool) {
 	s = strings.TrimSpace(s)
 	loc = loc.WithDefaults()
 	if i := strings.IndexByte(s, 'T'); i > 0 {
-		if d, ok := parseDateSerial(s[:i], loc, sys); ok {
+		if d, ok := parseDateSerial(s[:i], loc, sys, currentYear); ok {
 			if t, ok := parseClock(strings.TrimSpace(s[i+1:]), loc); ok {
 				return float64(d) + t, true
 			}
@@ -42,7 +42,7 @@ func parseDateTimeText(s string, loc format.InputLocale, sys cell.DateSystem) (f
 	}
 	for i := 0; i < len(s); i++ {
 		if s[i] == ' ' {
-			if d, ok := parseDateSerial(strings.TrimSpace(s[:i]), loc, sys); ok {
+			if d, ok := parseDateSerial(strings.TrimSpace(s[:i]), loc, sys, currentYear); ok {
 				if t, ok := parseClock(strings.TrimSpace(s[i+1:]), loc); ok {
 					return float64(d) + t, true
 				}
@@ -53,12 +53,12 @@ func parseDateTimeText(s string, loc format.InputLocale, sys cell.DateSystem) (f
 		return parseClock(s, loc)
 	}
 	if loc.TimeSep != 0 && loc.TimeSep != ':' && strings.ContainsRune(s, loc.TimeSep) {
-		if d, ok := parseDateSerial(s, loc, sys); ok {
+		if d, ok := parseDateSerial(s, loc, sys, currentYear); ok {
 			return float64(d), true
 		}
 		return parseClock(s, loc)
 	}
-	if d, ok := parseDateSerial(s, loc, sys); ok {
+	if d, ok := parseDateSerial(s, loc, sys, currentYear); ok {
 		return float64(d), true
 	}
 	if t, ok := parseClock(s, loc); ok {
@@ -68,7 +68,7 @@ func parseDateTimeText(s string, loc format.InputLocale, sys cell.DateSystem) (f
 }
 
 // parseDateSerial parses a localized date into an Excel date serial.
-func parseDateSerial(s string, loc format.InputLocale, sys cell.DateSystem) (int, bool) {
+func parseDateSerial(s string, loc format.InputLocale, sys cell.DateSystem, currentYear int) (int, bool) {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return 0, false
@@ -80,7 +80,7 @@ func parseDateSerial(s string, loc format.InputLocale, sys cell.DateSystem) (int
 		}
 		return dateSerialFromYMD(y, m, d, sys)
 	}
-	if y, m, d, ok := parseNamedMonthDate(s, loc); ok {
+	if y, m, d, ok := parseNamedMonthDate(s, loc, currentYear); ok {
 		if !validDateYMD(y, m, d, sys) {
 			return 0, false
 		}
@@ -209,7 +209,7 @@ func expandTwoDigitYear(y, digits int) int {
 	return 1900 + y
 }
 
-func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool) {
+func parseNamedMonthDate(s string, loc format.InputLocale, currentYear int) (int, int, int, bool) {
 	trimmed := stripWeekdayPrefix(separateCompactDateParts(strings.TrimSpace(s)), loc.Locale)
 	tokens := strings.FieldsFunc(trimmed, func(r rune) bool {
 		return isDateDelimiter(r) || r == '\''
@@ -248,7 +248,10 @@ func parseNamedMonthDate(s string, loc format.InputLocale) (int, int, int, bool)
 		if !ok {
 			return 0, 0, 0, false
 		}
-		year, day := time.Now().Year(), 1
+		year, day := currentYear, 1
+		if year <= 0 {
+			year = time.Now().Year()
+		}
 		switch {
 		case len(n) >= 4:
 			year = v

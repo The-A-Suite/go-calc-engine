@@ -158,6 +158,12 @@ func (s liveSource) RowHidden(sheet uint16, row uint32) bool {
 	return s.wb.sheetMeta[sheet].HiddenRows[row]
 }
 
+// FilterHiddenRows exposes rows hidden specifically by an active AutoFilter
+// for SUBTOTAL/AGGREGATE filter-hidden row semantics.
+func (s liveSource) FilterHiddenRows(sheet uint16) map[uint32]bool {
+	return s.wb.filterHidden[sheet]
+}
+
 func (s liveSource) ColHidden(sheet uint16, col uint32) bool {
 	return s.wb.sheetMeta[sheet].HiddenCols[col]
 }
@@ -237,6 +243,7 @@ func (wb *Workbook) calculateLockedOpts(ctx context.Context, skipTables bool) (P
 	if wb.in.NeedsSweep() {
 		wb.sweepInternerLocked(wb.epoch)
 	}
+	wb.rebuildFilterHiddenLocked()
 	if !skipTables && wb.tablesDirty {
 		wb.tablesDirty = false
 		wb.markAllDirtyLocked()

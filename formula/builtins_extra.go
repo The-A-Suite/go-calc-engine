@@ -55,7 +55,7 @@ func (vm *VM) numOf(v Value) (float64, *cell.CellValue) {
 	f, ec := cell.ToNumber(sv, vm.resolve)
 	if ec != cell.ErrNone {
 		if sv.Type == cell.TypeString {
-			if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem); ok {
+			if df, ok := parseDateTimeText(vm.resolve(sv.Handle), vm.inputLocale, vm.dateSystem, vm.currentYear()); ok {
 				return df, nil
 			}
 		}
@@ -80,7 +80,7 @@ func (vm *VM) coerceDateArith(cv cell.CellValue) cell.CellValue {
 	if _, ec := cell.ToNumber(cv, vm.resolve); ec == cell.ErrNone {
 		return cv
 	}
-	if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem); ok {
+	if f, ok := parseDateTimeText(s, vm.inputLocale, vm.dateSystem, vm.currentYear()); ok {
 		return cell.NewNumber(f)
 	}
 	return cv
