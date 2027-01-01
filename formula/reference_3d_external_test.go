@@ -405,3 +405,18 @@ func TestThreeDAndExternalRewrite(t *testing.T) {
 		t.Errorf("RewriteMove 3D = %q, %v", got, err)
 	}
 }
+
+func TestExternalTableAndBrokenSheetRefs(t *testing.T) {
+	in := intern.New()
+	src := mapSource{}
+	// A closed workbook's table definitions are not part of the link cache,
+	// so [Book]!Table[...] evaluates to #REF! inside the expression, which
+	// IFERROR can catch (Excel: IFERROR(VLOOKUP(...),[1]!T[#Data],...),"") is "").
+	wantErr(t, run(t, in, src, "=[1]!BinLookup[#Data]"), cell.ErrRef)
+	wantString(t, in, run(t, in, src, `=IFERROR([1]!BinLookup[#Data],"")`), "")
+	wantString(t, in, run(t, in, src, `=IFERROR(VLOOKUP("x",[1]!BinLookup[#Data],3,FALSE),"")`), "")
+	wantErr(t, run(t, in, src, "=[1]!Table1[[#This Row],[Col]]"), cell.ErrRef)
+	// A broken external sheet reference ('[1]Book'!#REF!) is an error value;
+	// COUNTA counts error values as one non-empty cell.
+	wantNum(t, run(t, in, src, "=COUNTA('[1]MSI-Charleston CMM Porgram Find'!#REF!)"), 1)
+}

@@ -521,7 +521,7 @@ func (l *Lexer) qualifiedExternal(book, sheet string) (Token, error) {
 		return Token{}, l.errAt(l.pos, "missing reference after external workbook qualifier")
 	}
 	switch tok.Kind {
-	case TokRef, TokIdent, TokNumber:
+	case TokRef, TokIdent, TokNumber, TokError:
 	default:
 		return Token{}, l.errAt(tok.Pos, "invalid reference after external workbook qualifier")
 	}
@@ -622,7 +622,16 @@ func (l *Lexer) tryExternalRef() (Token, bool, error) {
 		}
 		j++
 	}
-	if j >= len(l.src) || j == sheetStart {
+	if j >= len(l.src) {
+		return Token{}, false, nil
+	}
+	if j == sheetStart {
+		// [Book]!Table[...] is an external structured (table) reference. A
+		// closed workbook's table definitions are not part of the link cache,
+		// so Excel evaluates it to #REF!; lex it as that error value.
+		if tok, ok := l.lexExternalTableRef(start, book); ok {
+			return tok, true, nil
+		}
 		return Token{}, false, nil
 	}
 	sheet := l.src[sheetStart:j]
@@ -632,6 +641,64 @@ func (l *Lexer) tryExternalRef() (Token, bool, error) {
 		return Token{}, false, err
 	}
 	return tok, true, nil
+}
+
+// lexExternalTableRef scans an external structured reference written as
+// [Book]!Table[Column] (or [Book]!#REF!) starting at start. It reports false
+// without consuming input when the text after the qualifier is not one.
+func (l *Lexer) lexExternalTableRef(start int, book string) (Token, bool) {
+	j := start + len(book) + 2 // past "[book]"
+	if j >= len(l.src) || l.src[j] != '!' {
+		return Token{}, false
+	}
+	j++
+	if j < len(l.src) && l.src[j] == '#' {
+		saved := l.pos
+		l.pos = j
+		tok, ok, _ := l.tryLexError()
+		if !ok {
+			l.pos = saved
+			return Token{}, false
+		}
+		tok.Pos = start
+		tok.Text = l.src[start:l.pos]
+		return tok, true
+	}
+	nameStart := j
+	for j < len(l.src) && isIdentPart(l.src[j]) {
+		j++
+	}
+	if j == nameStart {
+		return Token{}, false
+	}
+	for j < len(l.src) && l.src[j] == '[' {
+		depth := 0
+		closed := false
+		for k := j; k < len(l.src); k++ {
+			switch l.src[k] {
+			case '\'':
+				if k+1 < len(l.src) {
+					k++
+				}
+			case '[':
+				depth++
+			case ']':
+				depth--
+				if depth == 0 {
+					j = k + 1
+					closed = true
+				}
+			}
+			if closed {
+				break
+			}
+		}
+		if !closed {
+			return Token{}, false
+		}
+	}
+	l.pos = j
+	return Token{Kind: TokError, Text: l.src[start:j], Err: cell.ErrRef, Pos: start}, true
 }
 
 // peekBang returns the position of a '!' after optional spaces, or -1.
